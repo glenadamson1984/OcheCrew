@@ -9,7 +9,7 @@ test('discovery files include public pages and exclude account and demo pages',(
   assert.ok(read('robots.txt').includes('Sitemap: '+origin+'sitemap.xml'))
   const locations=[...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1])
   const titles=new Set()
-  for(const name of ['index.html','darts-scorer.html','darts-practice.html','darts-checkout-chart.html','counties.html','501.html','camera.html','guide.html','matches.html','player.html','planner.html','admin.html']){
+  for(const name of ['index.html','darts-average-calculator.html','darts-scorer.html','darts-practice.html','darts-checkout-chart.html','counties.html','501.html','camera.html','guide.html','matches.html','player.html','planner.html','admin.html']){
     const body=read(name)
     const url=origin+(name==='index.html'?'':name)
     const privatePage=['player.html','matches.html','planner.html','admin.html'].includes(name)
@@ -23,11 +23,26 @@ test('discovery files include public pages and exclude account and demo pages',(
     for(const [,target] of body.matchAll(/(?:href|src)="\/?([\w.-]+\.[a-z]+)(?:[#?][^"]*)?"/g))
       assert.ok(existsSync(file(target)),target)
   }
-  assert.equal(titles.size,8)
-  assert.equal(new Set(locations).size,40)
-  assert.equal(locations.length,40)
+  assert.equal(titles.size,9)
+  assert.equal(new Set(locations).size,41)
+  assert.equal(locations.length,41)
   assert.match(read('index.html').split('</head>')[0],/<head>\s*<meta charset="utf-8">\s*<meta name="google-site-verification"/)
   assert.equal(JSON.parse(read('index.html').match(/application\/ld\+json">([\s\S]+?)<\/script>/)[1])['@graph'][0].url,origin)
+})
+test('every sitemap page is reachable in two links from home without scripts',()=>{
+  const pages=new Set([...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]))
+  const reached=new Set([origin])
+  for(let depth=0;depth<2;depth++){
+    for(const url of [...reached]){
+      const html=read(url.slice(origin.length)||'index.html').replace(/<script[^>]*>[\s\S]*?<\/script>/g,'')
+      for(const [,href] of html.matchAll(/<a\s[^>]*?href="([^"]+)"/g)){
+        const target=new URL(href,url)
+        target.hash=''
+        if(pages.has(target.href))reached.add(target.href)
+      }
+    }
+  }
+  assert.deepEqual([...pages].filter(url=>!reached.has(url)),[])
 })
 test('guide chapters resolve and players can reach the guide from each stage',()=>{
   const guide=read('guide.html')

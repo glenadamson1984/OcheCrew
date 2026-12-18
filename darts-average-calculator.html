@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Darts Average Calculator for 501 and 301 | OcheCrew</title>
+<meta name="description" content="Calculate your three-dart and one-dart averages for a single leg or a full match. Include unfinished legs and compare 501 finishes from 9 to 36 darts.">
+<link rel="canonical" href="https://ochecrew.ie/darts-average-calculator.html">
+<meta property="og:url" content="https://ochecrew.ie/darts-average-calculator.html">
+<meta property="og:title" content="Free Darts Average Calculator for 501 and 301">
+<meta property="og:description" content="Calculate your three-dart and one-dart averages for a single leg or a full match. Include unfinished legs and compare 501 finishes from 9 to 36 darts.">
+<meta property="og:image" content="https://ochecrew.ie/league-preview.png">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/guide.css">
+<link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+<header><a href="/"><img src="/favicon.svg" alt="" width="34" height="34"> OcheCrew</a><a href="counties.html">Find your county</a></header>
+<main>
+<h1>Darts average calculator</h1>
+<p>Enter your own scores for each leg. If your opponent won, enter the points you had left when they finished.</p>
+<form id="average">
+<label>Starting score<select id="base"><option>501</option><option>301</option></select></label>
+<label>Points left<input type="number" id="left" inputmode="numeric" min="0" max="501" required value="0"></label>
+<label>Darts thrown<input type="number" id="thrown" inputmode="numeric" min="1" required value="21"></label>
+<output id="current" for="base left thrown" aria-live="polite"></output>
+<button class="primary">Add leg to match</button>
+</form>
+<section id="match" hidden>
+<h2>Match average</h2>
+<p id="totals" role="status"></p>
+<ol id="legs"></ol>
+<button id="undoLeg">Undo last leg</button>
+</section>
+<noscript>Enable JavaScript for the calculator or use the formula below.</noscript>
+<p>Count misses and darts thrown during a bust, and only the darts you used on your final visit. Nothing is saved when you leave this page.</p>
+<h2>How do you calculate a three-dart average?</h2>
+<p>Subtract your remaining score from your starting score. Divide those points by your darts thrown for your one-dart average. Multiply by three for your three-dart average.</p>
+<p>For example, if you start on 501 and have 81 left after 18 darts, you scored 420. That gives you a three-dart average of 70. For a match, add up all your points and all your darts before dividing.</p>
+<h2>501 checkout averages</h2>
+<table class="averages">
+<caption>Average for a completed leg of 501</caption>
+<thead><tr><th scope="col">Darts used</th><th scope="col">Three-dart average</th></tr></thead>
+<tbody>
+<tr><td>9</td><td>167.00</td></tr>
+<tr><td>12</td><td>125.25</td></tr>
+<tr><td>15</td><td>100.20</td></tr>
+<tr><td>18</td><td>83.50</td></tr>
+<tr><td>21</td><td>71.57</td></tr>
+<tr><td>24</td><td>62.63</td></tr>
+<tr><td>27</td><td>55.67</td></tr>
+<tr><td>30</td><td>50.10</td></tr>
+<tr><td>36</td><td>41.75</td></tr>
+</tbody></table>
+<h2>Why does my scorer show a different number?</h2>
+<p>OcheCrew’s <a href="/darts-scorer.html">practice scorer</a> counts visits. A 20-dart finish takes seven visits. For 501 that’s 71.57 points per visit, but a three-dart average of 75.15.</p>
+<p>To practise your finishing, try the <a href="/darts-practice.html">32-county challenge</a>.</p>
+<script type="module" src="/average.js"></script>
+<aside><h2>Ready for an opponent?</h2>
+<p>Join OcheCrew free across all 32 counties of Ireland. Choose your county and share when you can play an online darts match from home.</p>
+<nav><a href="counties.html">Choose your county ↗</a><a href="501.html">Checkout calculator</a><a href="darts-scorer.html">Free darts scorer</a></nav></aside>
+</main>
+<footer><a href="/">OcheCrew Ireland</a><a href="/guide.html">Player guide</a></footer>
+</body>
+</html>
