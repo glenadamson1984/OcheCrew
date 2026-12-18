@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {visit,undo,checkout,playerRecord,visitStats,recentForm} from '../score.mjs'
+import {visit,undo,checkout,playerRecord,visitStats,recentForm,confirmedLeg,validFinish} from '../score.mjs'
+
+test('result replay validates both totals and the final double before counting a leg',()=>{
+  const m={players:['a','b'],status:'accepted',confirmed:['a','b'],left:[0,501],visits:[180,0,180,0,141]}
+  assert.equal(confirmedLeg(m),true)
+  assert.equal(validFinish({...m,confirmed:[]}),true)
+  for(const change of [
+    {left:[0,500]},{visits:[180,0,180,0,141,0]},{visits:[179,0,180,0,142]},
+    {visits:[180,0,152,0,169]},{visits:[180,0,180,0,140,0,1]},
+    {visits:[]},{confirmed:['a','a']},{players:['a','a']},{status:'cancelled'}
+  ]){
+    assert.equal(confirmedLeg({...m,...change}),false)
+    assert.equal(playerRecord([{...m,...change}],'a').played,0)
+  }
+})
 
 test('recent form keeps the latest five confirmed legs in order with personal stats',()=>{
   const matches=[5,6,1,4,2,3].map(n=>({at:{toMillis:()=>n},players:['a','b'],names:['A','B'],status:'accepted',

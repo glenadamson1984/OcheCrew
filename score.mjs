@@ -1,7 +1,24 @@
 // Only completed, mutually confirmed legs contribute to personal statistics.
+// Replay net visit totals. Busts are stored as zero. This can check that a
+// double finish is possible, but only the players can verify what was thrown.
+export function validFinish(m){
+  if(m?.status!=='accepted'||!Array.isArray(m.players)||m.players.length!==2||
+    m.players[0]===m.players[1]||!Array.isArray(m.left)||m.left.length!==2||
+    !Array.isArray(m.visits)||!m.visits.length)return false
+  const left=[501,501]
+  for(const [i,points] of m.visits.entries()){
+    if(!totals.has(points))return false
+    const remaining=left[i%2]-=points
+    if(remaining<2&&(remaining!==0||i!==m.visits.length-1||!finishes.has(points)))return false
+  }
+  return left.includes(0)&&left.every((n,i)=>n===m.left[i])
+}
+export function confirmedLeg(m){
+  return Array.isArray(m?.confirmed)&&m.confirmed.length===2&&validFinish(m)&&
+    m.players.every(id=>m.confirmed.includes(id))
+}
 function confirmedSide(match,uid){
-  return match.status==='accepted'&&match.left.includes(0)&&match.players.every(id=>match.confirmed.includes(id))
-    ? match.players.indexOf(uid) : -1
+  return confirmedLeg(match)?match.players.indexOf(uid):-1
 }
 export function recentForm(matches,uid){
   return matches.flatMap(m=>{

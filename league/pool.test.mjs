@@ -20,7 +20,7 @@ test('county breakaway needs over 100 and eight locals, never strands a single p
   assert.ok(launchGroups(roster).every(g=>g.players.length>1))
 })
 test('a welcome review requires the reviewer to have played a confirmed leg',()=>{
-  const match={status:'accepted',players:['a','b'],left:[0,81],confirmed:['b','a']}
+  const match={status:'accepted',players:['a','b'],left:[0,361],visits:[180,60,180,80,141],confirmed:['b','a']}
   assert.equal(welcomeOpponent(match,'a'),'b')
   assert.equal(welcomeOpponent(match,'c'),null)
   for(const patch of [{confirmed:['a']},{left:[1,42]},{status:'cancelled'}])

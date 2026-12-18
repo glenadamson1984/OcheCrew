@@ -1,3 +1,4 @@
+import {confirmedLeg} from '../score.mjs'
 export const colours=['Red','Blue','Green']
 // Use only approved opt-ins. Never pool private availability in the public directory.
 export function launchGroups(players){
@@ -21,7 +22,6 @@ export function launchGroups(players){
   return groups
 }
 export function welcomeOpponent(fixture,reviewer){
-  if(fixture.status!=='accepted'||!fixture.players.includes(reviewer)||!fixture.left.includes(0)
-    ||!fixture.players.every(uid=>fixture.confirmed.includes(uid)))return null
+  if(!confirmedLeg(fixture)||!fixture.players.includes(reviewer))return null
   return fixture.players.find(id=>id!==reviewer)
 }

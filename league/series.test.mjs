@@ -6,7 +6,7 @@ const key='bo3_abcdefghijklmnopqrst_'
 function leg(n,winner,confirmed=['a','b']){
   const players=n%2===0?['b','a']:['a','b']
   return {id:key+n,data:()=>({players,names:players.map(id=>id.toUpperCase()),status:'accepted',confirmed,
-    left:players.map(p=>p===winner?0:361),visits:[180,60,180,80,141]})}
+    left:players.map(p=>p===winner?0:361),visits:players[0]===winner?[180,60,180,80,141]:[60,180,80,180,0,141]})}
 }
 test('dashboard points only the next starter to an unfinished series',()=>{
   const a=leg(1,'a'),b=leg(2,'b'),c=leg(3,'a')

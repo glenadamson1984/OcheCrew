@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout,recordLine,visitStats} from './score.mjs'
+import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs'
 import {seriesTable,formats} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
@@ -320,7 +320,9 @@ function render(){
         next=Math.min(next,at+4*3600000)
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
       }
-      if(winner>=0){
+      if(winner>=0&&!validFinish(m)){
+        node(card,'p','The recorded visits do not match a valid 501 finish. Check Visit history, undo the last visit if possible or use Report a problem. This leg is excluded from statistics.').setAttribute('role','alert')
+      }else if(winner>=0){
         node(card,'p',name(winner)+' won · '+(over?'Confirmed by both players':m.confirmed.includes(uid)?'Waiting for opponent confirmation':'Check the score before confirming'))
         if(!m.confirmed.includes(uid))button(card,'Confirm result',()=>change({confirmed:[...m.confirmed,uid]}),true)
       }else if(turn===me){

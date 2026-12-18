@@ -1,4 +1,5 @@
 import {launchGroups} from './pool.mjs'
+import {confirmedLeg} from '../score.mjs'
 import {countyRound} from './round.mjs'
 
 export function weekOffset(monday,weeks){
@@ -49,7 +50,7 @@ export function schedule(division,round,options){
 export function placementStats(matches){
   const stats=new Map()
   for(const m of matches){
-    if(m.status!=='accepted'||!m.visits?.length||!m.left.includes(0)||!m.players.every(id=>m.confirmed.includes(id)))continue
+    if(!confirmedLeg(m))continue
     for(const [side,id] of m.players.entries()){
       const s=stats.get(id)||{legs:0,visits:0,points:0}
       s.legs++

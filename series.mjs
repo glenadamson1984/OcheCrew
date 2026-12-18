@@ -1,5 +1,6 @@
 // Each leg uses the existing invitation, scoring and two-party confirmation rules.
 // The series ID links legs and fixes the format. Never infer a series from dates.
+import {confirmedLeg} from './score.mjs'
 export const formats={three:3,five:5,seven:7}
 export function pendingLegs(records,uid){
   const table=seriesTable(records)
@@ -45,7 +46,7 @@ export function seriesTable(records){
       }
       const m=leg.data()
       const winner=players.indexOf(m.players[m.left.indexOf(0)])
-      const confirmed=m.status==='accepted'&&winner>=0&&players.every(p=>m.confirmed.includes(p))
+      const confirmed=winner>=0&&confirmedLeg(m)
       if(confirmed)wins[winner]++
       const result=wins.indexOf((bestOf+1)/2)
       const next=confirmed&&result<0&&!legs[i+1]?.has(0)?key+'_'+(i+2):null
@@ -65,7 +66,7 @@ export function callStep(current,records,table,now){
   const m=leg.data()
   if(m.status!=='accepted'||now<m.at.toMillis()||now>=m.at.toMillis()+14400000)return null
   if(m.confirmed.length<2)return {id:current,waiting:false}
-  if(!m.left.includes(0)||!m.players.every(id=>m.confirmed.includes(id)))return null
+  if(!confirmedLeg(m))return null
   if(round.next)return {id:current,waiting:true}
   const next=records.find(r=>{
     const s=table.get(r.id)
