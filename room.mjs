@@ -14,11 +14,12 @@ export function attachRoom(parent,id,first,channel){
     <p role="status">Camera and microphone off</p>
     <button type="button" class="primary">Join with camera</button>
     <button type="button" hidden>Turn mic on</button>
+    <button type="button" hidden>Switch camera (live)</button>
     <button type="button" hidden>Play sound</button>
     <button type="button" hidden>Reconnect</button>
     <button type="button" hidden>Leave call</button>`
   parent.append(box)
-  const [join,mic,play,retry,end]=box.querySelectorAll('button')
+  const [join,mic,swap,play,retry,end]=box.querySelectorAll('button')
   const [local,remote]=box.querySelectorAll('video')
   const status=box.querySelector('[role=status]'),boards=box.querySelector('.boards')
   const say=text=>status.textContent=text
@@ -37,7 +38,7 @@ export function attachRoom(parent,id,first,channel){
       stream?.getTracks().forEach(t=>t.stop())
       audio?.stop()
       local.srcObject=remote.srcObject=null
-      boards.hidden=end.hidden=mic.hidden=retry.hidden=play.hidden=true
+      boards.hidden=end.hidden=mic.hidden=swap.hidden=retry.hidden=play.hidden=true
       mic.textContent='Turn mic on'
       join.hidden=false
       say(message)
@@ -54,10 +55,66 @@ export function attachRoom(parent,id,first,channel){
     try{
       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:960}},audio:false})
       if(closed)return stream.getTracks().forEach(t=>t.stop())
-      stream.getVideoTracks()[0].onended=()=>leave('Camera disconnected. Rejoin to try again.')
+      const disconnected=()=>leave('Camera disconnected. Rejoin to try again.')
+      stream.getVideoTracks()[0].onended=disconnected
       local.srcObject=stream
       boards.hidden=mic.hidden=retry.hidden=false
       say('Camera on · Waiting for your opponent to join…')
+      // Only offer other cameras after permission. Never request audio during a switch.
+      async function cameras(){
+        return (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)
+      }
+      cameras().then(list=>{
+        if(!closed&&list.length>1&&stream.getVideoTracks()[0].getSettings().deviceId){
+          swap.disabled=false
+          swap.hidden=false
+        }
+      }).catch(()=>{})
+      swap.onclick=async()=>{
+        swap.disabled=true
+        const old=stream.getVideoTracks()[0],previous=old.getSettings().deviceId
+        let candidate
+        const capture=deviceId=>navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:deviceId},width:{ideal:960}},audio:false})
+        try{
+          const list=await cameras()
+          if(closed)return
+          const next=list[(list.findIndex(d=>d.deviceId===previous)+1)%list.length]
+          if(!next||next.deviceId===previous)return say('No other camera available.')
+          let restored=false
+          try{candidate=await capture(next.deviceId)}
+          catch(error){
+            // Some phones allow only one active lens. Restore the original on failure.
+            if(closed||!['NotReadableError','AbortError'].includes(error.name))throw error
+            old.stop()
+            try{candidate=await capture(next.deviceId)}
+            catch{
+              if(closed)return
+              restored=true
+              candidate=await capture(previous)
+            }
+          }
+          if(closed)return
+          const track=candidate.getVideoTracks()[0]
+          const link=pc
+          if(link)await link.videoSender.replaceTrack(track)
+          if(closed)return
+          if(link!==pc||track.readyState==='ended')return leave('Camera changed during reconnection. Please rejoin.')
+          old.onended=null
+          old.stop()
+          track.onended=disconnected
+          stream=candidate
+          candidate=null
+          local.srcObject=stream
+          say(restored?'Original camera restored.':'Camera switched. Check your board is in frame.')
+        }catch{
+          if(closed)return
+          if(old.readyState==='ended')leave('Could not restart camera. Please rejoin.')
+          else say('Could not switch. Your original camera is still on.')
+        }finally{
+          candidate?.getTracks().forEach(track=>track.stop())
+          if(!closed)swap.disabled=false
+        }
+      }
       mic.onclick=async()=>{
         if(audio){audio.enabled=!audio.enabled;mic.textContent=audio.enabled?'Mute mic':'Turn mic on';return}
         mic.disabled=true
@@ -87,7 +144,7 @@ export function attachRoom(parent,id,first,channel){
           if(link.connectionState==='connected'){clearTimeout(timer);say('Connected · Live boards')}
           if(['failed','disconnected'].includes(link.connectionState))say('Connection interrupted. Try Reconnect or switch networks.')
         }
-        link.addTrack(stream.getVideoTracks()[0],stream)
+        link.videoSender=link.addTrack(stream.getVideoTracks()[0],stream)
         link.audioSender=link.addTransceiver('audio',{direction:'sendrecv'}).sender
         if(audio)await link.audioSender.replaceTrack(audio)
         if(offer)await link.setRemoteDescription({type:'offer',sdp:offer.sdp})
