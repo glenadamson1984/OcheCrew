@@ -224,10 +224,18 @@ function render(){
         button(card,'Bust · 0',()=>change(visit(m,0)))
       }else node(card,'p','Waiting for '+name(turn)+' to throw.')
       if(m.visits.length){
+        const last=m.visits.length-1
+        node(card,'p','Last visit · '+name(last%2)+' · '+m.visits[last])
         const log=node(card,'details','')
         node(log,'summary','Visit history · '+m.visits.length)
         const list=node(log,'ol','')
-        m.visits.forEach((points,i)=>node(list,'li',name(i%2)+' · '+points))
+        const remaining=[501,501]
+        m.visits.forEach((points,i)=>{
+          const side=i%2
+          remaining[side]-=points
+          const balance=remaining[side]===0?'Checkout':remaining[side]+' left'
+          node(list,'li',name(side)+' · '+points+' · '+balance)
+        })
         if(!over&&turn!==me)button(card,'Undo my last visit',()=>change(undo(m)))
       }
     }
