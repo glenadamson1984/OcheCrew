@@ -24,6 +24,7 @@ button:disabled{opacity:.4;cursor:default}
 progress{width:100%;height:10px;accent-color:#bbf883}
 #summary{margin:12px 0 0;font-weight:600}
 #jump{margin-bottom:14px;font-size:14px}
+#restore,#status{overflow-wrap:anywhere;max-width:100%}
 .primary{background:#bbf883;color:#122326;border:0;padding:12px 18px}
 main{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
 section,form{padding:clamp(14px,2vw,26px);border-radius:18px;background:#1a2d30;border:1px solid #31494b}
@@ -64,7 +65,9 @@ footer{max-width:none;flex-wrap:wrap;margin-top:18px;font-size:14px}
 <table><thead><tr><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>+/−</th><th>Pts</th></tr></thead><tbody></tbody></table>
 <p>Win 2 pts · Draw 1 pt · Loss 0 pts<br>Level on points? Leg difference decides.</p></section>
 </main>
-<footer>One league saved in this browser only. No account or syncing.<button onclick="window.print()">Print round & table</button></footer>
+<footer>Saved in this browser only. No account or syncing.
+<button id="restore" hidden></button>
+<button onclick="window.print()">Print round & table</button></footer>
 <script>
 const $=s=>document.querySelector(s), key='ms-darts-v1'
 function schedule(name,players){
@@ -77,7 +80,9 @@ function schedule(name,players){
   }
   return {name,players,rounds,index:0}
 }
-let state
+let state,previous
+const backupKey=key+'-previous'
+try{previous=JSON.parse(localStorage.getItem(backupKey))}catch{}
 try{state=JSON.parse(localStorage.getItem(key))}catch{}
 state??=schedule('Sample league',['Aoife','Conor','Niamh','Patrick','Orla','Finn'])
 function element(tag,value){
@@ -126,6 +131,8 @@ function standings(){
   catch{$('#status').textContent='Browser storage unavailable. Changes will be lost on reload.'}
 }
 function render(){
+  $('#restore').hidden=!previous
+  if(previous)$('#restore').textContent='Switch back to '+previous.name
   const {rounds,index,players}=state
   $('#title').textContent=state.name
   $('#round').textContent='Round '+(index+1)+' of '+rounds.length
@@ -164,6 +171,28 @@ function render(){
 $('#next').onclick=()=>{state.index++;render()}
 $('#prev').onclick=()=>{state.index--;render()}
 const form=$('form')
+function switchLeague(next){
+  let oldBackup
+  try{
+    oldBackup=localStorage.getItem(backupKey)
+    localStorage.setItem(backupKey,JSON.stringify(state))
+    try{localStorage.setItem(key,JSON.stringify(next))}
+    catch(error){
+      if(oldBackup===null)localStorage.removeItem(backupKey)
+      else localStorage.setItem(backupKey,oldBackup)
+      throw error
+    }
+  }catch{
+    $('#status').textContent='Could not save a backup. Your current league is still open.'
+    return
+  }
+  previous=state
+  state=next
+  form.hidden=true
+  $('#status').textContent='Opened '+state.name+'. Switch back to '+previous.name+' below the table.'
+  render()
+}
+$('#restore').onclick=()=>switchLeague(previous)
 $('#create').onclick=()=>{form.hidden=false;form.elements.league.focus()}
 $('#cancel').onclick=()=>form.hidden=true
 form.onsubmit=e=>{
@@ -172,10 +201,8 @@ form.onsubmit=e=>{
   const title=form.elements.league.value.trim()
   if(!title||names.length<2||names.length>32||new Set(names.map(n=>n.toLowerCase())).size!==names.length)
     return alert('Enter a league name and 2–32 distinct player names.')
-  if(!confirm('Replace the current league and its scores on this device?'))return
-  state=schedule(title,names)
-  form.hidden=true
-  render()
+  if(previous&&!confirm('Creating this league will delete the older backup of '+previous.name+'. Your current league will become the new backup. Continue?'))return
+  switchLeague(schedule(title,names))
 }
 render()
 </script>
