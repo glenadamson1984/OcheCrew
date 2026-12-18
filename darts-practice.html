@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two-Dart Checkout Practice | 32 Counties of Ireland | OcheCrew</title>
+<meta name="description" content="Practise two-dart finishes from 41 to 72 with a free printable scorecard. Track all 32 Irish county challenges and open a board diagram for each route.">
+<link rel="canonical" href="https://ochecrew.ie/darts-practice.html">
+<meta property="og:url" content="https://ochecrew.ie/darts-practice.html">
+<meta property="og:title" content="Two-Dart Checkout Practice | 32 Counties of Ireland">
+<meta property="og:description" content="Practise two-dart finishes from 41 to 72 with a free printable scorecard. Track all 32 Irish county challenges and open a board diagram for each route.">
+<meta property="og:image" content="https://ochecrew.ie/league-preview.png">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/guide.css">
+<link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+<header><a href="/"><img src="/favicon.svg" alt="" width="34" height="34"> OcheCrew</a><a href="counties.html">Find your county</a></header>
+<main>
+<h1>32 counties in two darts</h1>
+<p>Start at 41 in Antrim and work up to 72 in Wicklow, or start in your own county. Take two darts per attempt and finish on a double. Missed it? Reset to the same score and try again. Any legal route counts.</p>
+<p>S means single, T treble and D double. Choose a county to see the targets on a dartboard.</p>
+<div id="practiceControls" hidden>
+<strong id="practiceProgress" role="status"></strong>
+<progress max="32" value="0" aria-label="County finishes completed"></progress>
+<div class="row"><a id="resume">Next finish</a><button id="printCard">Print scorecard</button></div>
+</div>
+<noscript>Print this scorecard and tick each finish on paper.</noscript>
+<ol id="scorecard">
+<li data-id="0"><b>41</b><a href="/counties/antrim.html#challenge">Antrim</a><span>S9 → D16</span><input type="checkbox" disabled aria-label="Completed Antrim"></li>
+<li data-id="1"><b>42</b><a href="/counties/armagh.html#challenge">Armagh</a><span>S10 → D16</span><input type="checkbox" disabled aria-label="Completed Armagh"></li>
+<li data-id="2"><b>43</b><a href="/counties/carlow.html#challenge">Carlow</a><span>S11 → D16</span><input type="checkbox" disabled aria-label="Completed Carlow"></li>
+<li data-id="3"><b>44</b><a href="/counties/cavan.html#challenge">Cavan</a><span>S12 → D16</span><input type="checkbox" disabled aria-label="Completed Cavan"></li>
+<li data-id="4"><b>45</b><a href="/counties/clare.html#challenge">Clare</a><span>S13 → D16</span><input type="checkbox" disabled aria-label="Completed Clare"></li>
+<li data-id="5"><b>46</b><a href="/counties/cork.html#challenge">Cork</a><span>S6 → D20</span><input type="checkbox" disabled aria-label="Completed Cork"></li>
+<li data-id="6"><b>47</b><a href="/counties/derry-londonderry.html#challenge">Derry/Londonderry</a><span>S15 → D16</span><input type="checkbox" disabled aria-label="Completed Derry/Londonderry"></li>
+<li data-id="7"><b>48</b><a href="/counties/donegal.html#challenge">Donegal</a><span>S16 → D16</span><input type="checkbox" disabled aria-label="Completed Donegal"></li>
+<li data-id="8"><b>49</b><a href="/counties/down.html#challenge">Down</a><span>S17 → D16</span><input type="checkbox" disabled aria-label="Completed Down"></li>
+<li data-id="9"><b>50</b><a href="/counties/dublin.html#challenge">Dublin</a><span>S10 → D20</span><input type="checkbox" disabled aria-label="Completed Dublin"></li>
+<li data-id="10"><b>51</b><a href="/counties/fermanagh.html#challenge">Fermanagh</a><span>S19 → D16</span><input type="checkbox" disabled aria-label="Completed Fermanagh"></li>
+<li data-id="11"><b>52</b><a href="/counties/galway.html#challenge">Galway</a><span>S20 → D16</span><input type="checkbox" disabled aria-label="Completed Galway"></li>
+<li data-id="12"><b>53</b><a href="/counties/kerry.html#challenge">Kerry</a><span>S13 → D20</span><input type="checkbox" disabled aria-label="Completed Kerry"></li>
+<li data-id="13"><b>54</b><a href="/counties/kildare.html#challenge">Kildare</a><span>S14 → D20</span><input type="checkbox" disabled aria-label="Completed Kildare"></li>
+<li data-id="14"><b>55</b><a href="/counties/kilkenny.html#challenge">Kilkenny</a><span>S15 → D20</span><input type="checkbox" disabled aria-label="Completed Kilkenny"></li>
+<li data-id="15"><b>56</b><a href="/counties/laois.html#challenge">Laois</a><span>S16 → D20</span><input type="checkbox" disabled aria-label="Completed Laois"></li>
+<li data-id="16"><b>57</b><a href="/counties/leitrim.html#challenge">Leitrim</a><span>S17 → D20</span><input type="checkbox" disabled aria-label="Completed Leitrim"></li>
+<li data-id="17"><b>58</b><a href="/counties/limerick.html#challenge">Limerick</a><span>S18 → D20</span><input type="checkbox" disabled aria-label="Completed Limerick"></li>
+<li data-id="18"><b>59</b><a href="/counties/longford.html#challenge">Longford</a><span>S19 → D20</span><input type="checkbox" disabled aria-label="Completed Longford"></li>
+<li data-id="19"><b>60</b><a href="/counties/louth.html#challenge">Louth</a><span>S20 → D20</span><input type="checkbox" disabled aria-label="Completed Louth"></li>
+<li data-id="20"><b>61</b><a href="/counties/mayo.html#challenge">Mayo</a><span>T15 → D8</span><input type="checkbox" disabled aria-label="Completed Mayo"></li>
+<li data-id="21"><b>62</b><a href="/counties/meath.html#challenge">Meath</a><span>T10 → D16</span><input type="checkbox" disabled aria-label="Completed Meath"></li>
+<li data-id="22"><b>63</b><a href="/counties/monaghan.html#challenge">Monaghan</a><span>T13 → D12</span><input type="checkbox" disabled aria-label="Completed Monaghan"></li>
+<li data-id="23"><b>64</b><a href="/counties/offaly.html#challenge">Offaly</a><span>T16 → D8</span><input type="checkbox" disabled aria-label="Completed Offaly"></li>
+<li data-id="24"><b>65</b><a href="/counties/roscommon.html#challenge">Roscommon</a><span>T11 → D16</span><input type="checkbox" disabled aria-label="Completed Roscommon"></li>
+<li data-id="25"><b>66</b><a href="/counties/sligo.html#challenge">Sligo</a><span>T14 → D12</span><input type="checkbox" disabled aria-label="Completed Sligo"></li>
+<li data-id="26"><b>67</b><a href="/counties/tipperary.html#challenge">Tipperary</a><span>T17 → D8</span><input type="checkbox" disabled aria-label="Completed Tipperary"></li>
+<li data-id="27"><b>68</b><a href="/counties/tyrone.html#challenge">Tyrone</a><span>T20 → D4</span><input type="checkbox" disabled aria-label="Completed Tyrone"></li>
+<li data-id="28"><b>69</b><a href="/counties/waterford.html#challenge">Waterford</a><span>T19 → D6</span><input type="checkbox" disabled aria-label="Completed Waterford"></li>
+<li data-id="29"><b>70</b><a href="/counties/westmeath.html#challenge">Westmeath</a><span>T18 → D8</span><input type="checkbox" disabled aria-label="Completed Westmeath"></li>
+<li data-id="30"><b>71</b><a href="/counties/wexford.html#challenge">Wexford</a><span>T13 → D16</span><input type="checkbox" disabled aria-label="Completed Wexford"></li>
+<li data-id="31"><b>72</b><a href="/counties/wicklow.html#challenge">Wicklow</a><span>T16 → D12</span><input type="checkbox" disabled aria-label="Completed Wicklow"></li>
+</ol>
+<script type="module" src="practice.js"></script>
+<aside><h2>Ready for an opponent?</h2>
+<p>Join OcheCrew free across all 32 counties of Ireland. Choose your county and share when you can play an online darts match from home.</p>
+<nav><a href="counties.html">Choose your county ↗</a><a href="501.html">Checkout calculator</a><a href="darts-scorer.html">Free darts scorer</a></nav></aside>
+</main>
+<footer><a href="/">OcheCrew Ireland</a><a href="/guide.html">Player guide</a></footer>
+</body>
+</html>

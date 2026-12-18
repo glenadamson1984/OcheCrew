@@ -9,7 +9,7 @@ test('discovery files include public pages and exclude account and demo pages',(
   assert.ok(read('robots.txt').includes('Sitemap: '+origin+'sitemap.xml'))
   const locations=[...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1])
   const titles=new Set()
-  for(const name of ['index.html','darts-scorer.html','darts-checkout-chart.html','counties.html','501.html','camera.html','guide.html','matches.html','player.html','planner.html','admin.html']){
+  for(const name of ['index.html','darts-scorer.html','darts-practice.html','darts-checkout-chart.html','counties.html','501.html','camera.html','guide.html','matches.html','player.html','planner.html','admin.html']){
     const body=read(name)
     const url=origin+(name==='index.html'?'':name)
     const privatePage=['player.html','matches.html','planner.html','admin.html'].includes(name)
@@ -23,9 +23,9 @@ test('discovery files include public pages and exclude account and demo pages',(
     for(const [,target] of body.matchAll(/(?:href|src)="\/?([\w.-]+\.[a-z]+)(?:[#?][^"]*)?"/g))
       assert.ok(existsSync(file(target)),target)
   }
-  assert.equal(titles.size,7)
-  assert.equal(new Set(locations).size,39)
-  assert.equal(locations.length,39)
+  assert.equal(titles.size,8)
+  assert.equal(new Set(locations).size,40)
+  assert.equal(locations.length,40)
   assert.match(read('index.html').split('</head>')[0],/<head>\s*<meta charset="utf-8">\s*<meta name="google-site-verification"/)
   assert.equal(JSON.parse(read('index.html').match(/application\/ld\+json">([\s\S]+?)<\/script>/)[1])['@graph'][0].url,origin)
 })
@@ -56,6 +56,9 @@ test('each county page is discoverable, links to its stored profile index and of
     assert.ok(+n>=1&&+n<=20&&+last>=1&&+last<=20)
     const total=+n*(type==='Single'?1:3)+2*last
     assert.equal(total,i+41)
+    const target=(type==='Single'?'S':'T')+n+' → D'+last
+    assert.ok(read('darts-practice.html').includes(`data-id="${i}"><b>${total}</b><a href="/${path}#challenge">${name}</a><span>${target}</span>`))
+    assert.ok(page.includes('href="/darts-practice.html"'))
     assert.ok(page.includes('Finish '+total+' in two darts'))
     scores.add(total)
   })

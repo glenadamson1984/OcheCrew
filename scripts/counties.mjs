@@ -112,6 +112,7 @@ ${board(first,last)}
 <p>Try it on your board. Leave ${last*2} after your first dart, then hit the outer double.</p>
 <button id="finish" hidden>Mark as completed</button>
 <p id="progress" role="status"></p>
+<p><a href="/darts-practice.html">All 32 finishes and printable scorecard</a></p>
 <a href="${path((id+1)%32)}#challenge">Next challenge · ${names[(id+1)%32]} →</a>
 </aside>
 </div>
@@ -135,6 +136,11 @@ ${board(first,last)}
 }
 export function generate(){
   const pages=new Map(data.map(row=>[path(row[0]).slice(1),render(row)]))
+  const card=data.map(([id,,,,,first,last])=>{
+    const total=Number(first.slice(1))*(first[0]==='T'?3:1)+last*2
+    return `<li data-id="${id}"><b>${total}</b><a href="${path(id)}#challenge">${names[id]}</a><span>${first} → D${last}</span><input type="checkbox" disabled aria-label="Completed ${names[id]}"></li>`
+  }).join('\n')
+  pages.set('darts-practice.html',read('darts-practice.html').replace(/<ol id="scorecard">[\s\S]*?<\/ol>/,'<ol id="scorecard">\n'+card+'\n</ol>'))
   const extra={0:'Belfast',8:'Belfast Newry',1:'Newry',19:'Drogheda',21:'Drogheda',24:'Athlone',29:'Athlone'}
   const nav=data.map(([id,province,places])=>link(id).replace('<a ',`<a data-places="${province} ${places} ${extra[id]||''}" `)).join('\n')
   pages.set('counties.html',read('counties.html').replace(/(<nav aria-label="Choose a county">)[\s\S]*?<\/nav>/,(_,tag)=>tag+'\n'+nav+'\n</nav>'))
