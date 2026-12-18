@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en-IE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Darts League Planner · Modern Software</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px 5vw 60px;max-width:1240px;background:#101d20;color:#f7f5ea;font:16px/1.5 system-ui}
+header,nav,.match,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,footer{padding:14px 0;border-bottom:1px solid #405154}
+a,small{color:#bbf883;font-weight:700;text-decoration:none}
+small,header{letter-spacing:2px;font-size:12px;text-transform:uppercase}
+.hero{position:relative;overflow:hidden;padding:48px 0}
+.board{position:absolute;right:3%;top:7%;width:26%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#f65 3%,#398 3% 7%,transparent 7%),repeating-conic-gradient(from -9deg,#f5ebcd 0 18deg,#253336 18deg 36deg);border:10px solid #071113;transform:rotate(18deg)}
+.board:after{content:"";position:absolute;inset:17%;border:10px solid #129775;border-radius:50%;box-shadow:0 0 0 4vw #101d2044,0 0 0 5vw #ff7053}
+h1{font:900 clamp(42px,6.8vw,86px)/1 system-ui;letter-spacing:-.065em;margin:14px 0}
+p,footer{color:#bed0ce;max-width:60ch}
+.hero p{width:63%}
+button,input,textarea{font:inherit;color:inherit;border:1px solid #527072;background:#112225;border-radius:9px;padding:10px}
+button{cursor:pointer;font-weight:700}
+button:hover{border-color:#bbf883}
+.primary{background:#bbf883;color:#122326;border:0;padding:12px 18px}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+section,form{padding:clamp(14px,2vw,26px);border-radius:18px;background:#1a2d30;border:1px solid #31494b}
+h2{margin:0 0 16px;letter-spacing:-1px}
+.match{padding:16px 0;border-top:1px solid #385054;display:grid;grid-template-columns:1fr 56px 56px 1fr}
+.match span:last-child{text-align:right}
+span,td{overflow-wrap:anywhere}
+input{width:100%;text-align:center;font-weight:800;padding:10px 0;color:#bbf883}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:10px 4px;border-bottom:1px solid #385054}
+th{font-size:13px;color:#bed0ce}
+td:first-child,th:first-child{text-align:left;width:46%}
+td:last-child{color:#bbf883;font-weight:bold}
+textarea{display:block;width:100%;margin:10px 0}
+footer{max-width:none;flex-wrap:wrap;margin-top:18px;font-size:14px}
+@media(max-width:820px){main{grid-template-columns:1fr}.board{width:110px;right:-30px;top:12px}.hero{padding:22px 0}.hero p{width:auto}h1{max-width:70%}.match{gap:5px;grid-template-columns:1fr 44px 44px 1fr}header{letter-spacing:1px}}
+@media print{body,td:last-child,th,p,small,input{color:black}button,form,.board,footer{display:none}section{break-inside:avoid}}
+</style>
+<header><a href="/">↖ Modern Software</a> Ireland / Preview</header>
+<div class="hero"><div class="board" aria-hidden="true"></div>
+<small>Grassroots darts</small><h1>Darts League<br>Planner</h1>
+<p>Run a singles league from your phone. Add your players, get every fixture and enter legs won to update the standings.</p>
+<button class="primary" id="create">Create your league ↗</button></div>
+<form hidden>
+<label>League name<input required maxlength="60" name="league" placeholder="Thursday night singles"></label>
+<label>Players · one name per line (2–32)<textarea rows="6" required maxlength="1024" name="players"></textarea></label>
+<button class="primary">Generate fixtures</button> <button type="button" id="cancel">Cancel</button>
+</form>
+<p id="status" role="status"></p>
+<main>
+<section><small id="title"></small><h2>Fixtures</h2>
+<nav><button id="prev" aria-label="Previous round">←</button><strong id="round"></strong><button id="next" aria-label="Next round">→</button></nav>
+<div id="matches"></div><p>Enter both scores to count a match. Clear a score to reopen it.</p></section>
+<section><small>League table</small><h2>Standings</h2>
+<table><thead><tr><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>+/−</th><th>Pts</th></tr></thead><tbody></tbody></table>
+<p>Win 2 pts · Draw 1 pt · Loss 0 pts<br>Level on points? Leg difference decides.</p></section>
+</main>
+<footer>One league saved in this browser only. No account or syncing.<button onclick="window.print()">Print round & table</button></footer>
+<script>
+const $=s=>document.querySelector(s), key='ms-darts-v1'
+function schedule(name,players){
+  const order=players.map((_,i)=>i), rounds=[]
+  if(order.length%2) order.push(null)
+  for(let r=1;r<order.length;r++){
+    const pairs=order.slice(0,order.length/2).map((a,i)=>[a,order.at(-1-i),'',''])
+    rounds.push(pairs)
+    order.splice(1,0,order.pop())
+  }
+  return {name,players,rounds,index:0}
+}
+let state
+try{state=JSON.parse(localStorage.getItem(key))}catch{}
+state??=schedule('Sample league',['Aoife','Conor','Niamh','Patrick','Orla','Finn'])
+function element(tag,value){
+  const node=document.createElement(tag)
+  node.textContent=value
+  return node
+}
+function standings(){
+  const rows=state.players.map(name=>[name,0,0,0,0,0,0])
+  for(const [a,b,x,y] of state.rounds.flat()){
+    if(a===null||b===null||x===''||y==='')continue
+    for(const [id,d] of [[a,x-y],[b,y-x]]){
+      const row=rows[id]
+      row[1]++
+      row[3-Math.sign(d)]++
+      row[5]+=d
+      row[6]+=1+Math.sign(d)
+    }
+  }
+  rows.sort((a,b)=>b[6]-a[6]||b[5]-a[5])
+  $('tbody').replaceChildren()
+  for(const row of rows){
+    const tr=document.createElement('tr')
+    tr.append(...row.map(v=>element('td',v)))
+    $('tbody').append(tr)
+  }
+  try{localStorage.setItem(key,JSON.stringify(state))}
+  catch{$('#status').textContent='Browser storage unavailable. Changes will be lost on reload.'}
+}
+function render(){
+  const {rounds,index,players}=state
+  $('#title').textContent=state.name
+  $('#round').textContent='Round '+(index+1)+' of '+rounds.length
+  $('#prev').disabled=index===0
+  $('#next').disabled=index===rounds.length-1
+  $('#matches').replaceChildren()
+  for(const pair of rounds[index]){
+    const [a,b]=pair
+    if(a===null||b===null){
+      $('#matches').append(element('p',players[a??b]+' has a bye'))
+      continue
+    }
+    const line=document.createElement('div')
+    line.className='match'
+    line.append(element('span',players[a]))
+    for(const i of [0,1]){
+      const box=document.createElement('input')
+      box.inputMode='numeric'
+      box.maxLength=2
+      box.placeholder='–'
+      box.value=pair[i+2]
+      box.setAttribute('aria-label',players[pair[i]]+' legs won')
+      box.oninput=()=>{
+        if(!/^\d{0,2}$/.test(box.value))box.value=pair[i+2]
+        pair[i+2]=box.value
+        standings()
+      }
+      line.append(box)
+    }
+    line.append(element('span',players[b]))
+    $('#matches').append(line)
+  }
+  standings()
+}
+$('#next').onclick=()=>{state.index++;render()}
+$('#prev').onclick=()=>{state.index--;render()}
+const form=$('form')
+$('#create').onclick=()=>{form.hidden=false;form.elements.league.focus()}
+$('#cancel').onclick=()=>form.hidden=true
+form.onsubmit=e=>{
+  e.preventDefault()
+  const names=form.elements.players.value.split('\n').map(n=>n.trim()).filter(Boolean)
+  const title=form.elements.league.value.trim()
+  if(!title||names.length<2||names.length>32||new Set(names.map(n=>n.toLowerCase())).size!==names.length)
+    return alert('Enter a league name and 2–32 distinct player names.')
+  if(!confirm('Replace the current league and its scores on this device?'))return
+  state=schedule(title,names)
+  form.hidden=true
+  render()
+}
+render()
+</script>
+</html>
