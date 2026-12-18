@@ -2,6 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {countyRound} from './round.mjs'
 
+test('dated fixtures use Irish time, skip expired slots and respect clock changes', () => {
+  const schedule = (weekOf, slots, notBefore) =>
+    countyRound(5, [player('a', slots), player('b', slots)], 1, {weekOf, notBefore}).fixtures[0]
+  assert.equal(schedule('2026-12-14', [19]).startsAt, '2026-12-14T19:00:00.000Z')
+  assert.equal(schedule('2026-06-01', [0]).startsAt, '2026-05-31T23:00:00.000Z')
+  assert.equal(schedule('2026-06-01', [167]).startsAt, '2026-06-07T22:00:00.000Z')
+  const cutoff = Date.parse('2026-06-01T18:00:00Z')
+  assert.equal(schedule('2026-06-01', [18, 19], cutoff).suggestedHour, 19)
+  assert.equal(schedule('2026-06-01', [18], cutoff).startsAt, null)
+  assert.equal(schedule('2026-03-23', [145, 146]).startsAt, '2026-03-29T01:00:00.000Z')
+  assert.equal(schedule('2026-10-19', [145, 146]).startsAt, '2026-10-25T02:00:00.000Z')
+  assert.equal(schedule('2026-10-19', [145]).startsAt, null)
+  assert.throws(() => schedule('2026-06-02', [0]))
+  assert.throws(() => schedule('2026-02-30', [0]))
+})
+
 const player = (uid, slots = [], county = 5) => ({
   uid, county, hours: Array.from({length: 168}, (_, i) => slots.includes(i) ? '1' : '0').join('')
 })
