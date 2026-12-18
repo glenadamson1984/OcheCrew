@@ -2,6 +2,12 @@
 // The series ID links legs and fixes the format. Never infer a series from dates.
 import {confirmedLeg} from './score.mjs'
 export const formats={three:3,five:5,seven:7}
+// Keep invitations and cancellations visible in the fixture list, but only
+// count legs belonging to the actual sequence through the deciding double.
+export function resultRecords(records,table=seriesTable(records)){
+  return records.filter(record=>
+    (!/^bo[357]_/.test(record.id)||table.has(record.id))&&confirmedLeg(record.data()))
+}
 export function pendingLegs(records,uid){
   const table=seriesTable(records)
   const lines=[]

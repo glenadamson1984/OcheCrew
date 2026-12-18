@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {seriesTable,pendingLegs,callStep} from '../series.mjs'
+import {seriesTable,pendingLegs,callStep,resultRecords} from '../series.mjs'
 import {recordLine} from '../score.mjs'
 const key='bo3_abcdefghijklmnopqrst_'
 function leg(n,winner,confirmed=['a','b']){
@@ -8,6 +8,17 @@ function leg(n,winner,confirmed=['a','b']){
   return {id:key+n,data:()=>({players,names:players.map(id=>id.toUpperCase()),status:'accepted',confirmed,
     left:players.map(p=>p===winner?0:361),visits:players[0]===winner?[180,60,180,80,141]:[60,180,80,180,0,141]})}
 }
+test('placement and welcome review ignore orphan, superseded and post-clincher legs',()=>{
+  const a=leg(1,'a'),b=leg(2,'a'),extra=leg(3,'b')
+  const retry={...a,id:a.id+'_r1'}
+  const single={...a,id:'standalone'}
+  assert.deepEqual(resultRecords([extra,b,a,retry,single]),[b,a,single])
+  assert.deepEqual(resultRecords([b,extra]),[])
+  assert.deepEqual(resultRecords([leg(1,'a',['a']),b]),[])
+  const cancelled={...a,data:()=>({...a.data(),status:'cancelled'})}
+  assert.deepEqual(resultRecords([cancelled,retry,b,extra]),[retry,b])
+  assert.deepEqual(resultRecords([{...a,id:key+'8'}]),[])
+})
 test('dashboard points only the next starter to an unfinished series',()=>{
   const a=leg(1,'a'),b=leg(2,'b'),c=leg(3,'a')
   assert.match(pendingLegs([a],'a')[0],/^Waiting for B to invite you for leg 2/)

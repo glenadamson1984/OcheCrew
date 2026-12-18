@@ -1,4 +1,5 @@
 import {welcomeOpponent} from './league/pool.mjs'
+import {resultRecords} from './series.mjs'
 import {fixtureReservations} from './league/round.mjs'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -48,7 +49,7 @@ async function dashboard(user){
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
   const reviewed=new Map()
-  for(const record of played.docs){
+  for(const record of resultRecords(played.docs)){
     const opponent=welcomeOpponent(record.data(),user.uid)
     if(opponent)reviewed.set(opponent,record.id)
   }
@@ -136,7 +137,8 @@ async function plan(){
   if(saved&&saved.round!==1)throw Error('That start week belongs to another cycle. Check the round number.')
   const seeds=saved?.seeds||seedGroups(players,counties)
   const {divisions,limit,waiting}=cycle(seeds,players)
-  const placement=placementStats([...existing.values()])
+  const records=Array.from(existing,([id,value])=>({id,data:()=>value}))
+  const placement=placementStats(resultRecords(records).map(record=>record.data()))
   const pairs=[],byes=[]
   if(round>limit)throw Error('Choose a round between 1 and '+limit+'.')
   for(const group of divisions){

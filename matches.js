@@ -2,7 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs'
-import {seriesTable,formats} from './series.mjs'
+import {seriesTable,formats,resultRecords} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -362,7 +362,7 @@ function render(){
     }
     if(!m.visits.length)button(card,'Cancel match',()=>confirm('Cancel for both players?')&&change({status:'cancelled'}))
   }
-  $('record').textContent=recordLine(records.map(record=>record.data()),uid)
+  $('record').textContent=recordLine(resultRecords(records,series).map(record=>record.data()),uid)
   $('historyTitle').textContent='Results and cancellations ('+$('history').childElementCount+')'
   if(!$('active').childElementCount)node($('active'),'p',$('invite')?'No upcoming matches. Propose a time above or invite someone from your player area.':'No upcoming matches yet.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))

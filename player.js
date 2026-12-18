@@ -1,7 +1,7 @@
 import {fixtureSummary,pairingPrompts} from './availability.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
-import {pendingLegs} from './series.mjs'
+import {pendingLegs,resultRecords} from './series.mjs'
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
 
@@ -241,7 +241,8 @@ async function showFixtures(){
     const list=await getDocs(query(collection(db,'fixtures'),where('players','array-contains',uid)))
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
     const matches=list.docs.map(d=>d.data())
-    showForm(recentForm(matches,uid))
+    const results=resultRecords(list.docs).map(record=>record.data())
+    showForm(recentForm(results,uid))
     if(pooled){
       getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))).then(snapshot=>{
         if(request!==summaryRequest||auth.currentUser?.uid!==uid||!pooled)return
@@ -274,7 +275,7 @@ async function showFixtures(){
       line.append(link)
       box.append(line)
     }
-    for(const text of [...fixtureSummary(matches,uid,Date.now()),recordLine(matches,uid)]){
+    for(const text of [...fixtureSummary(matches,uid,Date.now()),recordLine(results,uid)]){
       const line=document.createElement('p')
       line.textContent=text
       box.append(line)
