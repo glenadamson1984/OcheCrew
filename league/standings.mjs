@@ -5,7 +5,7 @@ import {projection,countyCutoff} from './season.mjs'
 // Read-only calculation for a single round robin. The caller must supply a
 // trusted competitive schedule, including the exact result IDs authorised
 // for that season. Never link invitations by matching names or dates.
-export function confirmedStandings({phase,ids,fixtures,county},records){
+export function confirmedStandings({phase,ids,fixtures,county},records,blocked=new Map()){
   if(phase!=='competitive')throw Error('Only competitive seasons have standings.')
   const roster=new Set(ids)
   if(roster.size!==ids.length||ids.some(id=>typeof id!=='string'||!id))
@@ -25,11 +25,11 @@ export function confirmedStandings({phase,ids,fixtures,county},records){
     matches.set(resultId,i)
   }
   const picks=new Map(),linkedIndex=new Map()
-  const review=fixtures.map(f=>f.resultId?'Result missing':'No result linked')
+  const review=fixtures.map(f=>blocked.get(f.resultId)??(f.resultId?'Result missing':'No result linked'))
   const linked=records.filter(record=>{
     const key=record.id.replace(/_[1-7](?:_r[1-9]\d{0,3})?$/,'')
     const index=matches.get(key)
-    if(index===undefined)return false
+    if(index===undefined||blocked.has(key))return false
     const isSeriesLeg=key!==record.id
     if(isSeriesLeg!==(fixtures[index].bestOf>1))return false
     if(linkedIndex.has(record.id))throw Error('Duplicate result document.')

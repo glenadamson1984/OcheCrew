@@ -1,10 +1,18 @@
 import {countyRound} from './round.mjs'
 import {confirmedStandings} from './standings.mjs'
+import {weekOffset} from './season.mjs'
+
+const irishDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'})
+export function inFixtureWeek(monday,instant){
+  if(!Number.isSafeInteger(instant)||instant<0||instant>8640000000000000)return false
+  const day=irishDay.format(instant)
+  return day>=monday&&day<weekOffset(monday,1)
+}
 
 // Private review only. A future trusted publisher must reserve each result ID
 // atomically across seasons before invitations go out. This browser calculation
 // cannot grant authority, change a schedule or label existing friendlies.
-export function competitionPlan({phase,seasonId,ids,county,bestOf}){
+export function competitionPlan({phase,seasonId,ids,county,bestOf,firstMonday}){
   if(phase!=='competitive'||typeof seasonId!=='string'||!seasonId.trim())
     throw Error('Choose an explicit competitive season.')
   if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length||
@@ -16,9 +24,10 @@ export function competitionPlan({phase,seasonId,ids,county,bestOf}){
   const rounds=ids.length-1+ids.length%2
   for(let round=1;round<=rounds;round++){
     const week=countyRound(county??0,players,round)
+    const dates=firstMonday===undefined?{}:{monday:weekOffset(firstMonday,round-1)}
     if(week.bye!==null)byes.push({round,player:week.bye})
     for(const [i,game] of week.fixtures.entries()){
-      fixtures.push({slot:round+'-'+(i+1),round,players:game.players,bestOf})
+      fixtures.push({slot:round+'-'+(i+1),round,players:game.players,bestOf,...dates})
     }
   }
   return {phase,seasonId,county,ids:[...ids],fixtures,byes,rounds}
@@ -29,6 +38,7 @@ export function competitionPlan({phase,seasonId,ids,county,bestOf}){
 export function reviewCompetition(snapshot,links,records){
   const plan=competitionPlan(snapshot)
   const slots=new Map(plan.fixtures.map(game=>[game.slot,game]))
+  const blocked=new Map()
   for(const link of links){
     const game=slots.get(link.slot)
     if(!game||link.seasonId!==plan.seasonId||link.bestOf!==game.bestOf||
@@ -37,8 +47,13 @@ export function reviewCompetition(snapshot,links,records){
       throw Error('Result link does not match the schedule.')
     if(game.resultId||!link.resultId)throw Error('Repeated or missing result link.')
     game.resultId=link.resultId
+    // Use trusted first throw time, never proposed time or last confirmation.
+    if(!game.monday)continue // undated rehearsal
+    if(link.monday!==game.monday)throw Error('Fixture week does not match the schedule.')
+    if(!inFixtureWeek(game.monday,link.startedAt))
+      blocked.set(game.resultId,link.startedAt==null?'Start unverified':'Outside fixture week')
   }
-  const {review,...result}=confirmedStandings(plan,records)
+  const {review,...result}=confirmedStandings(plan,records,blocked)
   return {...result,rounds:plan.rounds,byes:plan.byes,
     games:plan.fixtures.map(({round,players},i)=>({round,players,status:review[i]}))}
 }

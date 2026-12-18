@@ -1,6 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {competitionPlan,reviewCompetition} from './competition.mjs'
+import {competitionPlan,reviewCompetition,inFixtureWeek} from './competition.mjs'
+
+test('Irish fixture weeks close exactly at local Monday even when clocks change',()=>{
+  for(const [day,start,hours] of [['2027-03-22','2027-03-22T00:00Z',167],['2027-10-25','2027-10-24T23:00Z',169]]){
+    const open=Date.parse(start),close=open+hours*3600000
+    assert.deepEqual([open-1,open,close-1,close].map(t=>inFixtureWeek(day,t)),[false,true,true,false])
+  }
+})
+test('dated schedule requires evidence of a timely start even with a confirmed result',()=>{
+  const draft={...snapshot,ids:['a','b'],bestOf:1,firstMonday:'2027-03-22'}
+  const [game]=competitionPlan(draft).fixtures
+  const link={...game,seasonId:draft.seasonId,resultId:'abcdefghijklmnopqrst'}
+  const record={id:link.resultId,data:()=>({players:game.players,names:['A','B'],confirmed:game.players,
+    status:'accepted',visits:[180,0,180,0,141],left:[0,501]})}
+  const review=change=>reviewCompetition(draft,[{...link,...change}],[record])
+  assert.throws(()=>review({monday:'2027-03-29'}))
+  assert.equal(review({}).games[0].status,'Start unverified')
+  const deadline=Date.parse('2027-03-28T23:00Z')
+  const late=review({startedAt:deadline})
+  assert.equal(late.games[0].status,'Outside fixture week')
+  assert.equal(late.complete,false)
+  assert.ok(late.rows.every(row=>!row.points))
+  assert.equal(review({startedAt:deadline-1}).rows[0].points,2)
+})
 
 const snapshot={phase:'competitive',seasonId:'spring',ids:['a','b','c','d','e'],county:1,bestOf:3}
 const resultId='bo3_abcdefghijklmnopqrst'
