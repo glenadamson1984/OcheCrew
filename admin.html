@@ -44,6 +44,20 @@ h3{margin:0}
 <p>Six fictional players. Pick winners across five rounds to see how a tie affects the county top five. This example cannot send invitations or change the league.</p>
 <div id="demoCycle"></div>
 </details>
+<details id="reviewDemo">
+<summary>Check how a result affects the top five</summary>
+<p>Separate fictional county season with 15 fixtures. Fourteen results are confirmed. Change the last result to see which scores count. This example uses two points per win. Pre-season players earn no points.</p>
+<label>Player D v Player F
+<select id="reviewScenario">
+<option value="pending">Only D has confirmed</option>
+<option value="unlinked">No result linked to this fixture</option>
+<option value="invalid">Visits do not add up to 501</option>
+<option value="confirmed">Both confirm D won</option>
+<option value="tie">Both confirm F won</option>
+</select></label>
+<p id="reviewOutcome" role="status"></p>
+<ol id="reviewRows" aria-label="Fictional standings"></ol>
+</details>
 <p>Only approved pool members are eligible. The pool splits into Red, Blue and Green at 60. Above 100, counties with eight or more can form groups.</p>
 <p>Preview a week to see the full cycle and try out results privately. Publishing round one fixes the roster. Later rounds need that saved roster before you can publish. Select the next round each week to keep the same groups. New players wait for the next cycle and withdrawals leave a bye.</p>
 <form>

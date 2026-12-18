@@ -1,6 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {confirmedStandings} from './standings.mjs'
+import {sampleReview} from './review-demo.mjs'
+
+test('private result examples withhold cutoff until every fixture counts',()=>{
+  for(const mode of ['pending','invalid','unlinked']){
+    assert.equal(sampleReview(mode).accepted,14)
+    assert.equal(sampleReview(mode).cutoff,null)
+  }
+  assert.deepEqual(sampleReview('confirmed').cutoff.top.map(r=>r.id),['A','B','C','D','E'])
+  assert.deepEqual(sampleReview('tie').cutoff.tied.map(r=>r.id),['D','E','F'])
+})
 
 const id='abcdefghijklmnopqrst'
 const series='bo3_'+id
@@ -20,13 +30,26 @@ test('never infer a competition result from pre-season, names, unconfirmed or in
   }
   assert.equal(confirmedStandings(season,[leg(id)]).rows[0].points,2)
 })
+test('each scheduled fixture has a review reason without exposing result IDs',()=>{
+  for(const [record,reason] of [
+    [leg(id),'Counted'],[leg(id+'_1'),'Result missing'],[leg(id,['a','c']),'Players do not match'],
+    [leg(id,undefined,'a',{confirmed:['a']}),'Waiting for confirmation'],
+    [leg(id,undefined,'a',{visits:[501]}),'Check visit totals'],
+    [leg(id,undefined,'a',{status:'cancelled'}),'Cancelled'],
+    [leg(id,undefined,'a',{left:[501,501],visits:[]}), 'Not finished']
+  ])assert.deepEqual(confirmedStandings(season,[record]).review,[reason])
+  const unlinked={...season,fixtures:[{...season.fixtures[0],resultId:null}]}
+  assert.deepEqual(confirmedStandings(unlinked,[leg(id)]).review,['No result linked'])
+})
 test('a confirmed series scores once for the winner and only after the clincher',()=>{
   const draft={...season,fixtures:[{players:['a','b'],bestOf:3,resultId:series}]}
   const records=[leg(series+'_1'),leg(series+'_2',['b','a'],'b')]
   assert.equal(confirmedStandings(draft,records).complete,false)
+  assert.deepEqual(confirmedStandings(draft,records).review,['Series incomplete'])
   records.push(leg(series+'_3',['a','b'],'b'))
   const result=confirmedStandings(draft,records.reverse())
   assert.equal(result.complete,true)
+  assert.deepEqual(result.review,['Counted'])
   assert.deepEqual(result.rows.map(r=>[r.id,r.played,r.points]),[['b',1,2],['a',1,0]])
 })
 test('reject duplicate records, pairing, result links and mismatched formats',()=>{

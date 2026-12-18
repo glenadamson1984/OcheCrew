@@ -1,5 +1,5 @@
 import {seriesTable} from '../series.mjs'
-import {confirmedLeg} from '../score.mjs'
+import {confirmedLeg,validFinish} from '../score.mjs'
 import {projection,countyCutoff} from './season.mjs'
 
 // Read-only calculation for a single round robin. The caller must supply a
@@ -24,12 +24,16 @@ export function confirmedStandings({phase,ids,fixtures,county},records){
     if(typeof resultId!=='string'||!valid||matches.has(resultId))throw Error('Invalid or repeated result link.')
     matches.set(resultId,i)
   }
-  const picks=new Map(),seen=new Set()
+  const picks=new Map(),linkedIndex=new Map()
+  const review=fixtures.map(f=>f.resultId?'Result missing':'No result linked')
   const linked=records.filter(record=>{
     const key=record.id.replace(/_[1-7](?:_r[1-9]\d{0,3})?$/,'')
-    if(!matches.has(key))return false
-    if(seen.has(record.id))throw Error('Duplicate result document.')
-    seen.add(record.id)
+    const index=matches.get(key)
+    if(index===undefined)return false
+    const isSeriesLeg=key!==record.id
+    if(isSeriesLeg!==(fixtures[index].bestOf>1))return false
+    if(linkedIndex.has(record.id))throw Error('Duplicate result document.')
+    linkedIndex.set(record.id,index)
     const data=record.data()
     if(!Array.isArray(data?.players)||data.players.length!==2||
       !Array.isArray(data.left)||data.left.length!==2||
@@ -39,17 +43,28 @@ export function confirmedStandings({phase,ids,fixtures,county},records){
   const table=seriesTable(linked)
   for(const record of linked){
     const series=table.get(record.id)
-    if(series&&!series.winnerId)continue
-    const i=matches.get(series?.key??record.id)
-    if(i===undefined)continue
+    const i=linkedIndex.get(record.id)
+    if(fixtures[i].bestOf>1){
+      if(review[i]==='Result missing')review[i]='Series incomplete'
+      if(!series?.winnerId)continue
+    }
     const m=record.data()
-    if(!confirmedLeg(m)||!m.players.every(id=>fixtures[i].players.includes(id)))continue
+    if(!m.players.every(id=>fixtures[i].players.includes(id))||m.players[0]===m.players[1]){
+      review[i]='Players do not match'
+      continue
+    }
+    if(!confirmedLeg(m)){
+      review[i]=m.status==='cancelled'?'Cancelled':validFinish(m)?'Waiting for confirmation':
+        m.left.includes(0)?'Check visit totals':'Not finished'
+      continue
+    }
     // The deciding leg winner wins the series, even with identical aliases.
     picks.set(i,series?.winnerId??m.players[m.left.indexOf(0)])
+    review[i]='Counted'
   }
   const rows=projection(ids,fixtures,picks)
   const outstanding=fixtures.length-picks.size
   const complete=ids.length>=2&&!outstanding&&pairs.size===ids.length*(ids.length-1)/2
   const local=Number.isInteger(county)&&county>=0&&county<32
-  return {rows,outstanding,complete,cutoff:local&&complete?countyCutoff(rows):null}
+  return {rows,outstanding,complete,review,cutoff:local&&complete?countyCutoff(rows):null}
 }
