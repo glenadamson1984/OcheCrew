@@ -58,7 +58,37 @@ $('undoHours').onclick=()=>{
   resetRepeat()
   paint()
 }
+function warnBeforeLeaving(event){
+  event.preventDefault()
+  event.returnValue=true
+}
+function trackChanges(){
+  const dirty=saved && ($('alias').value.trim()!==saved.alias || $('age').value!==saved.ageBand ||
+    $('level').value!==saved.level || hours.join('')!==saved.hours)
+  $('dirty').textContent=dirty?'Unsaved profile changes. Save to update your playing hours and details.':''
+  $('restore').hidden=!dirty
+  if(dirty)window.addEventListener('beforeunload',warnBeforeLeaving)
+  else window.removeEventListener('beforeunload',warnBeforeLeaving)
+}
+$('profile').addEventListener('input',trackChanges)
+function loadSavedProfile(){
+  $('alias').value=saved.alias
+  $('county').value=saved.county
+  $('county').disabled=true
+  $('age').value=saved.ageBand
+  $('level').value=saved.level
+  hours.splice(0,168,...saved.hours)
+  $('profileTitle').textContent='My player profile'
+  resetRepeat()
+}
+$('restore').onclick=()=>{
+  if(!saved || !confirm('Discard edits and restore your last saved profile and hours?'))return
+  loadSavedProfile()
+  paint()
+  notice('Restored your saved profile.')
+}
 function paint(){
+  trackChanges()
   $('repeatHours').textContent='Repeat '+days[day]+' hours '+(day<5?'Mon–Fri':'Sat–Sun')
   $('repeatHours').disabled=!hours.slice(day*24,day*24+24).includes('1')
   Array.from($('days').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(day===i)))
@@ -168,15 +198,7 @@ async function start(){
     return
   }
   saved=(await getDoc(player())).data()
-  if(saved){
-    $('alias').value=saved.alias
-    $('county').value=saved.county
-    $('county').disabled=true
-    $('age').value=saved.ageBand
-    $('level').value=saved.level
-    hours.splice(0,168,...saved.hours)
-    $('profileTitle').textContent='My player profile'
-  }
+  if(saved)loadSavedProfile()
   paint()
   $('profile').hidden=false
   $('save').textContent=saved?'Save changes':'Join my county league'
@@ -214,16 +236,22 @@ action('profile',async()=>{
   batch.set(member(),{county:data.county,alias:data.alias})
   await batch.commit()
   saved=data
+  trackChanges()
   resetRepeat()
   $('county').disabled=true
   $('save').textContent='Save changes'
   $('profileTitle').textContent='My player profile'
   await table()
-  notice('Saved. You’re in the '+counties[data.county]+' league.')
+  notice($('restore').hidden?'Saved. You’re in the '+counties[data.county]+' league.':'Earlier changes saved. Your latest edits still need saving.')
   window.scrollTo(0,0)
 })
 action('reload',async()=>{await table();notice('Table updated.')})
-action('logout',async()=>{await signOut(auth);location.replace('player.html')})
+action('logout',async()=>{
+  if(!$('restore').hidden&&!confirm('Discard unsaved edits and sign out?'))return notice('')
+  await signOut(auth)
+  window.removeEventListener('beforeunload',warnBeforeLeaving)
+  location.replace('player.html')
+})
 action('remove',async()=>{
   if(!confirm('Permanently remove your profile, county entry and login?'))return notice('')
   const user=auth.currentUser
@@ -233,6 +261,7 @@ action('remove',async()=>{
   batch.delete(player())
   await batch.commit()
   await deleteUser(user)
+  window.removeEventListener('beforeunload',warnBeforeLeaving)
   location.replace('./')
 })
 await auth.authStateReady()
