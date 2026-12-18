@@ -13,6 +13,47 @@ service cloud.firestore {
         return d.keys().hasOnly(['alias','county','ageBand','level','hours']) && d.alias is string && d.alias.size() >= 2 && d.alias.size() <= 32 && d.county is int && d.county >= 0 && d.county < 32 && d.ageBand in ['18–24','25–34','35–44','45–54','55–64','65+'] && d.level in ['New player','Pub player','League player'] && d.hours is string && d.hours.matches('^[01]{168}$');
       }
     }
+    match /fixtures/{id} {
+      function participant() {
+        return verified() && request.auth.uid in resource.data.players;
+      }
+      function member(uid) {
+        return get(/databases/$(db)/documents/members/$(uid)).data;
+      }
+      function validInvite(d) {
+        let p = d.players;
+        return d.keys().hasOnly(['players','names','at','status','visits','confirmed','left']) && d.left == [501,501]
+          && p is list && p.size() == 2 && p[0] == request.auth.uid && p[1] is string && p[1] != p[0]
+          && member(p[0]).county == member(p[1]).county
+          && d.names == [member(p[0]).alias, member(p[1]).alias]
+          && d.at is timestamp && d.at > request.time && d.at < request.time + duration.value(31,'d')
+          && d.status == 'invited' && d.visits == [] && d.confirmed == [];
+      }
+      function validChange(a,b) {
+        let uid = request.auth.uid;
+        let diff = b.diff(a).affectedKeys();
+        let n = a.visits.size();
+        let i = n % 2;
+        return (diff.hasOnly(['status']) && n == 0 &&
+          ((a.status == 'invited' && b.status == 'accepted' && uid == a.players[1])
+          || (a.status in ['invited','accepted'] && b.status == 'cancelled')))
+          || (a.status == 'accepted' && request.time >= a.at && a.confirmed.size() < 2 && (
+            (diff.hasOnly(['visits','left']) && !(0 in a.left) && a.confirmed == [] && uid == a.players[n % 2]
+              && b.visits.size() == n+1 && b.visits[n] is int && b.visits[n] >= 0 && b.visits[n] <= 180
+              && b.left is list && b.left.size() == 2 && b.left[1-i] == a.left[1-i]
+              && b.left[i] == a.left[i] - b.visits[n] && b.left[i] >= 0 && b.left[i] != 1
+              && b.visits == a.visits.concat([b.visits[n]]))
+            || (diff.hasOnly(['visits','confirmed','left']) && n > 0 && uid == a.players[(n-1) % 2]
+              && b.confirmed == [] && b.left is list && b.left.size() == 2 && b.left[i] == a.left[i]
+              && b.left[1-i] == a.left[1-i] + a.visits[n-1] && a.visits == b.visits.concat([a.visits[n-1]]))
+            || (diff.hasOnly(['confirmed']) && 0 in a.left && !(uid in a.confirmed)
+              && b.confirmed == a.confirmed.concat([uid]))
+          ));
+      }
+      allow read: if participant();
+      allow create: if verified() && validInvite(request.resource.data);
+      allow update: if participant() && validChange(resource.data, request.resource.data);
+    }
     match /members/{uid} {
       allow read: if verified() && get(profile(request.auth.uid)).data.county == resource.data.county;
       allow create, update: if verified() && owner(uid) && request.resource.data.keys().hasOnly(['county','alias']) && request.resource.data.county == getAfter(profile(uid)).data.county && request.resource.data.alias == getAfter(profile(uid)).data.alias;
