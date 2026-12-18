@@ -1,0 +1,85 @@
+import {launchGroups} from './pool.mjs'
+import {countyRound} from './round.mjs'
+
+export function weekOffset(monday,weeks){
+  const date=new Date(monday+'T00:00:00Z')
+  if(!Number.isInteger(weeks)||date.getUTCDay()!==1||date.toISOString().slice(0,10)!==monday)
+    throw Error('Choose a Monday and a whole round number.')
+  date.setUTCDate(date.getUTCDate()+weeks*7)
+  return date.toISOString().slice(0,10)
+}
+
+// Store only group membership on the private admin round, never an availability snapshot.
+export function seedGroups(players,counties){
+  return launchGroups(players).map(g=>({name:g.name||counties[g.county],ids:g.players.map(p=>p.uid)}))
+}
+
+export function cycle(groups,players){
+  const current=new Map(players.map(p=>[p.uid,p]))
+  const seeded=new Set()
+  const divisions=groups.map(({name,ids})=>{
+    const roster=ids.map(uid=>{
+      if(!uid||seeded.has(uid))throw Error('A roster entry is missing or duplicated.')
+      seeded.add(uid)
+      const player=current.get(uid)
+      // Preserve the original slot when someone leaves. Do not publish their identity.
+      return {uid,county:0,hours:player?.hours??'0'.repeat(168)}
+    })
+    const rounds=ids.length-1+ids.length%2
+    return {name,roster,rounds,active:ids.filter(id=>current.has(id))}
+  })
+  return {divisions,limit:Math.max(0,...divisions.map(d=>d.rounds)),waiting:players.filter(p=>!seeded.has(p.uid)).length}
+}
+
+export function schedule(division,round,options){
+  if(round>division.rounds)return {fixtures:[],byes:[]}
+  const {fixtures,bye}=countyRound(0,division.roster,round,options)
+  const active=new Set(division.active)
+  const byes=active.has(bye)?[bye]:[]
+  const valid=[]
+  for(const f of fixtures){
+    const present=f.players.filter(uid=>active.has(uid))
+    if(present.length===2)valid.push(f)
+    else if(present.length===1)byes.push(present[0])
+  }
+  return {fixtures:valid,byes}
+}
+
+// A placement indicator only. Finishing turns may use fewer than three darts.
+export function placementStats(matches){
+  const stats=new Map()
+  for(const m of matches){
+    if(m.status!=='accepted'||!m.visits?.length||!m.left.includes(0)||!m.players.every(id=>m.confirmed.includes(id)))continue
+    for(const [side,id] of m.players.entries()){
+      const s=stats.get(id)||{legs:0,visits:0,points:0}
+      s.legs++
+      for(let i=side;i<m.visits.length;i+=2){
+        s.points+=m.visits[i]
+        s.visits++
+      }
+      stats.set(id,s)
+    }
+  }
+  return stats
+}
+
+// Projections are local to the preview and cannot award points to real accounts.
+export function projection(ids,fixtures,picks){
+  const rows=new Map(ids.map(id=>[id,{id,played:0,won:0,lost:0,points:0}]))
+  for(const [i,winner] of picks){
+    const pair=fixtures[i]?.players
+    if(!pair?.includes(winner)||!pair.every(id=>rows.has(id)))continue
+    for(const id of pair){
+      const row=rows.get(id)
+      row.played++
+      if(id===winner){row.won++;row.points+=2}
+      else row.lost++
+    }
+  }
+  const sorted=[...rows.values()].sort((a,b)=>b.points-a.points)
+  let rank=0
+  return sorted.map((row,i)=>{
+    if(!i||sorted[i-1].points!==row.points)rank=i+1
+    return {...row,rank}
+  })
+}

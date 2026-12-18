@@ -1,12 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots} from '../availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
 const monday=Date.parse('2027-06-07T18:00:00Z')
 const earlier=monday-3600000, later=monday+3600000
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
+test('player dashboard only prompts for current or upcoming unbooked pairings',()=>{
+  const pair={players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
+  const old={...pair,weekOf:'2027-05-31'}
+  const fixtures=[{...invite,players:pair.players}]
+  assert.deepEqual(pairingPrompts([pair],'a',hours,fixtures,earlier),[])
+  assert.deepEqual(pairingPrompts([pair],'c',hours,[],earlier),[])
+  const prompts=pairingPrompts([old,pair],'a',hours,[],earlier)
+  assert.equal(prompts.length,1)
+  assert.match(prompts[0],/Two · Suggested/)
+  assert.match(pairingPrompts([pair],'b',hours,[],later)[0],/One · Choose a time/)
+})
 test('weekly review promotes free shared alternatives and respects changed hours and Irish dates',()=>{
   const all='1'.repeat(168),tomorrow=monday+86400000
   const pair={weekOf:'2027-06-07',at:slot(monday),alternatives:[slot(later),slot(tomorrow)]}

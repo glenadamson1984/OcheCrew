@@ -1,4 +1,4 @@
-import {fixtureSummary} from './availability.mjs'
+import {fixtureSummary,pairingPrompts} from './availability.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
 import {pendingLegs} from './series.mjs'
@@ -242,6 +242,30 @@ async function showFixtures(){
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
     const matches=list.docs.map(d=>d.data())
     showForm(recentForm(matches,uid))
+    if(pooled){
+      getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))).then(snapshot=>{
+        if(request!==summaryRequest||auth.currentUser?.uid!==uid||!pooled)return
+        const prompts=pairingPrompts(snapshot.docs.map(d=>d.data()),uid,saved.hours,matches,Date.now())
+        if(!prompts.length)return
+        const group=document.createElement('div')
+        group.className='weekly-prompt'
+        const heading=document.createElement('strong')
+        heading.textContent='Weekly pairings to arrange'
+        group.append(heading)
+        for(const text of prompts){
+          const line=document.createElement('p')
+          line.textContent=text
+          group.append(line)
+        }
+        const link=document.createElement('a')
+        link.href='matches.html#weekly'
+        link.textContent='Review invitations ↗'
+        group.append(link)
+        box.prepend(group)
+      }).catch(()=>{
+        if(request===summaryRequest&&auth.currentUser?.uid===uid)box.append('Open My fixtures to check weekly pairings.')
+      })
+    }
     for(const text of pendingLegs(list.docs,uid)){
       const link=document.createElement('a')
       link.textContent=text
@@ -404,7 +428,7 @@ action('profile',async()=>{
   notice('Saved. You’re in the '+counties[data.county]+' league.')
   window.scrollTo(0,0)
 })
-action('reload',async()=>{await table();notice('')})
+action('reload',async()=>{await Promise.all([table(),showFixtures()]);notice('')})
 action('logout',async()=>{
   if(dirty&&!confirm('Discard unsaved edits and sign out?'))return notice('')
   await signOut(auth)

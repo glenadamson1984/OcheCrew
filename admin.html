@@ -18,6 +18,13 @@ strong{color:#c3fc83;display:block;font-size:1.75rem}
 article{margin:10px 0}
 article p{margin:4px 0}
 h3{margin:0}
+:is(#season,#demoCycle) details{margin:14px 0}
+:is(#season,#demoCycle) summary{cursor:pointer;color:#c3fc83;font-weight:700}
+:is(#season,#demoCycle) table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+:is(#season,#demoCycle) th,:is(#season,#demoCycle) td{text-align:right;border-bottom:1px solid #ffffff30;padding:7px 3px}
+:is(#season,#demoCycle) th:first-child,:is(#season,#demoCycle) td:first-child{text-align:left;overflow-wrap:anywhere}
+:is(#season,#demoCycle) label{display:block;margin:12px 0}
+:is(#season,#demoCycle) select{max-width:100%}
 </style>
 <header><a href="/"><img src="favicon.svg" width="36" alt=""> OcheCrew</a><a href="player.html">Player area</a></header>
 <small>League operations · Private</small>
@@ -32,13 +39,20 @@ h3{margin:0}
 <label>Show players<select id="reviewFilter"><option value="pending">Awaiting approval</option><option value="ready">Ready for review</option><option value="all">All players</option></select></label>
 <p id="reviewEmpty" hidden>No players in this view.</p><div id="review"></div></details>
 <h2>Weekly matchmaking</h2>
-<p>Approved pool members play together until 60, then split into Red, Blue and Green. Above 100, counties with eight or more can start local groups. Preview all groups together before publishing. Use the same roster for a round-robin cycle.</p>
+<details id="example">
+<summary>Explore a sample season</summary>
+<p>Four fictional players. Try picking winners across three rounds. This example cannot send invitations or change the league.</p>
+<div id="demoCycle"></div>
+</details>
+<p>Only approved pool members are eligible. The pool splits into Red, Blue and Green at 60. Above 100, counties with eight or more can form groups.</p>
+<p>Preview a week to see the full cycle and try out results privately. Publishing round one fixes the roster. Select the next round each week to keep the same groups. New players wait for the next cycle and withdrawals leave a bye.</p>
 <form>
 <label>Week starting<select id="week"></select></label>
 <label>Round<input id="round" type="number" min="1" value="1" required></label>
 <button>Preview pairings</button>
 </form>
 <p id="notice" role="status"></p>
+<div id="season"></div>
 <div id="preview"></div>
 <button id="publish" hidden>Publish suggestions</button>
 <p>Only the paired players see their suggestion. They still need to send and accept an invitation. Publishing locks all groups for the week.</p>

@@ -1,5 +1,6 @@
-import {launchGroups,welcomeOpponent} from './league/pool.mjs'
-import {countyRound,fixtureReservations} from './league/round.mjs'
+import {welcomeOpponent} from './league/pool.mjs'
+import {fixtureReservations} from './league/round.mjs'
+import {weekOffset,seedGroups,cycle,schedule,placementStats,projection} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -21,6 +22,7 @@ function add(parent,tag,text){
 }
 function reset(){
   $('preview').replaceChildren()
+  $('season').replaceChildren()
   $('publish').hidden=true
   $('notice').textContent=''
 }
@@ -100,11 +102,20 @@ async function dashboard(user){
     today.setUTCDate(today.getUTCDate()+7)
   }
   $('week').selectedIndex=1
+  $('example').ontoggle=()=>{
+    if(!$('example').open||$('demoCycle').childElementCount)return
+    const sample=['A','B','C','D'].map(uid=>({uid,hours:'0'.repeat(168)}))
+    const aliases=new Map(sample.map(p=>[p.uid,'Player '+p.uid]))
+    const draft=cycle([{name:'Sample group',ids:[...aliases.keys()]}],sample)
+    seasonPreview({...draft,start:$('week').value,round:1,aliases,placement:new Map()},$('demoCycle'))
+  }
   $('status').textContent='All-island pre-season · 32 counties'
   main.hidden=false
 }
 async function plan(){
   const weekOf=$('week').value,round=Number($('round').value)
+  if(!Number.isInteger(round)||round<1||round>999)throw Error('Choose a valid round number.')
+  const start=weekOffset(weekOf,1-round)
   const key='island_'+weekOf
   const ref=doc(db,'rounds',key)
   if((await getDoc(ref)).exists())throw Error('Suggestions have already been published for this week.')
@@ -120,19 +131,97 @@ async function plan(){
     matches.docs.forEach(d=>existing.set(d.id,d.data()))
   }
   const reserved=fixtureReservations([...existing.values()])
-  const groups=launchGroups(players)
+  const first=round===1?null:await getDoc(doc(db,'rounds','island_'+start))
+  const saved=first?.exists()?first.data():null
+  if(saved&&saved.round!==1)throw Error('That start week belongs to another cycle. Check the round number.')
+  const seeds=saved?.seeds||seedGroups(players,counties)
+  const {divisions,limit,waiting}=cycle(seeds,players)
+  const placement=placementStats([...existing.values()])
   const pairs=[],byes=[]
-  const limit=Math.max(...groups.map(g=>g.players.length-1+g.players.length%2))
   if(round>limit)throw Error('Choose a round between 1 and '+limit+'.')
-  for(const group of groups){
-    const name=group.name||counties[group.county]
-    const size=group.players.length
-    if(round>size-1+size%2){byes.push(name+' cycle complete');continue}
-    const result=countyRound(0,group.players.map(p=>({...p,county:0})),round,{weekOf,notBefore:Date.now()+3600000,reserved})
-    if(result.bye)byes.push(aliases.get(result.bye))
+  for(const group of divisions){
+    const name=group.name
+    if(round>group.rounds){byes.push(name+' cycle complete');continue}
+    const result=schedule(group,round,{weekOf,notBefore:Date.now()+3600000,reserved})
+    byes.push(...result.byes.map(id=>aliases.get(id)))
     for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt,alternatives:f.alternatives})
   }
-  return {ref,key,weekOf,round,pairs,bye:byes.join(', '),limit}
+  return {ref,key,weekOf,round,pairs,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,fixed:!!saved?.seeds}
+}
+function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,limit},box=$('season')){
+  const demo=box===$('demoCycle')
+  const title=add(box,'article','')
+  add(title,'h3',(demo?'Example':'Pre-season')+' · '+limit+' rounds')
+  add(title,'p','Opening week '+start+' · Final week '+weekOffset(start,limit-1))
+  if(!demo)add(title,'p',fixed?'Round one roster · '+waiting+' waiting for the next cycle.':round===1?'Draft roster · No pairings have been sent.':'No saved opening roster for this week. Check the start date before using the current pool.')
+  for(const group of divisions){
+    const panel=add(box,'details','')
+    panel.open=demo
+    const name=id=>aliases.get(id)
+    const ids=group.active.slice().sort((a,b)=>name(a).localeCompare(name(b),'en'))
+    add(panel,'summary',group.name+' · '+ids.length+' players · '+ids.length*(ids.length-1)/2+' fixtures')
+    const roster=add(panel,'article','')
+    roster.hidden=demo
+    add(roster,'h3','Placement review')
+    add(roster,'p','Confirmed legs and points per visit, including busts. These figures do not assign divisions or earn points.')
+    for(const id of ids){
+      const stats=placement.get(id)
+      add(roster,'p',name(id)+' · '+(stats?.visits?stats.legs+' legs · '+(stats.points/stats.visits).toFixed(1)+' per visit':'Awaiting results'))
+    }
+    if(ids.length<2)continue
+    const sandbox=add(panel,'article','')
+    add(sandbox,'h3','Try a season · Private preview')
+    add(sandbox,'p','Pick possible winners to compare standings. Two points per win, equal points share a place. These choices disappear on refresh and are never published.')
+    const table=add(sandbox,'table','')
+    add(table,'caption','Projected standings')
+    const header=add(add(table,'thead',''),'tr','')
+    for(const label of ['Player','P','W','L','Pts'])add(header,'th',label)
+    const body=add(table,'tbody','')
+    const picks=new Map(),fixtures=[],weeks=[]
+    for(let index=1;index<=group.rounds;index++){
+      const week=schedule(group,index)
+      weeks.push({offset:fixtures.length,...week})
+      fixtures.push(...week.fixtures)
+    }
+    const progress=add(sandbox,'p','')
+    progress.setAttribute('role','status')
+    function standings(){
+      body.replaceChildren()
+      for(const entry of projection(ids,fixtures,picks)){
+        const tr=add(body,'tr','')
+        for(const value of [(picks.size?entry.rank+'. ':'')+name(entry.id),entry.played,entry.won,entry.lost,entry.points])add(tr,'td',value)
+      }
+      progress.textContent=picks.size+' of '+fixtures.length+' results selected'
+    }
+    const choose=add(add(sandbox,'label','Preview round'),'select','')
+    weeks.forEach((week,i)=>choose.add(new Option('Round '+(i+1)+' · '+weekOffset(start,i),i)))
+    choose.selectedIndex=Math.min(round,group.rounds)-1
+    const games=add(sandbox,'div','')
+    function draw(){
+      games.replaceChildren()
+      const week=weeks[choose.selectedIndex]
+      for(const id of week.byes)add(games,'p','Bye · '+name(id))
+      week.fixtures.forEach(({players},i)=>{
+        const key=week.offset+i
+        const select=add(add(games,'label',players.map(name).join(' v ')),'select','')
+        select.add(new Option('No result',''))
+        players.forEach((id,j)=>select.add(new Option(name(id)+' wins',String(j))))
+        select.value=picks.has(key)?String(players.indexOf(picks.get(key))):''
+        select.onchange=()=>{
+          if(select.value==='')picks.delete(key)
+          else picks.set(key,players[Number(select.value)])
+          standings()
+        }
+      })
+    }
+    choose.onchange=draw
+    const clear=add(sandbox,'button','Clear preview results')
+    clear.type='button'
+    clear.onclick=()=>{picks.clear();draw();standings()}
+    draw()
+    standings()
+  }
+  if(!demo)add(box,'h2','Weekly suggestions')
 }
 function describe(error){
   $('notice').textContent=error.code?'Check admin access and your connection, then try again.':error.message
@@ -145,6 +234,7 @@ form.onsubmit=async e=>{
   $('notice').textContent='Checking shared hours and current fixtures…'
   try{
     const preview=await plan()
+    seasonPreview(preview)
     const {pairs,bye,limit,round,ref,key,weekOf}=preview
     const count=pairs.filter(p=>p.startsAt).length
     $('notice').textContent='Round '+round+' of '+limit+' · '+count+' with shared hours · '+(pairs.length-count)+' to arrange'+(bye?' · Bye for '+bye:'')
@@ -154,16 +244,16 @@ form.onsubmit=async e=>{
       add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':'No shared hour. Players can propose a time.')
       if(pair.alternatives.length)add(card,'p','Other shared times · '+pair.alternatives.map(at=>clock.format(new Date(at))).join(' or '))
     }
-    $('publish').hidden=false
+    $('publish').hidden=!pairs.length
     $('publish').onclick=async()=>{
       if(!confirm('Publish '+pairs.length+' pairings across Ireland for the week of '+weekOf+'?'))return
       lock(true)
       try{
         const fresh=await plan()
-        if(JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye)throw Error('Availability changed. Preview the round again.')
+        if(JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Roster or availability changed. Preview the round again.')
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
-          tx.set(ref,{weekOf,round,count:pairs.length})
+          tx.set(ref,{weekOf,round,count:pairs.length,start:preview.start,...(round===1?{seeds:preview.seeds}:{})})
           pairs.forEach(({players,names,startsAt,group,alternatives},i)=>tx.set(doc(db,'weekly',key+'_'+i),{
             players,names,weekOf,group,at:startsAt?Timestamp.fromDate(new Date(startsAt)):null,
             alternatives:alternatives.map(at=>Timestamp.fromDate(new Date(at)))
