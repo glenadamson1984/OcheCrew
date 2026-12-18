@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff} from './season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening} from './season.mjs'
+
+test('later rounds cannot publish from a replacement pool when opening seeds are absent',()=>{
+  const start='2026-12-28'
+  const saved={start,weekOf:start,round:1,seeds:[{name:'Newbie',ids:['a','b','c']}]}
+  assert.deepEqual(reviewOpening(start,1,null),{fixed:false,warning:''})
+  assert.deepEqual(reviewOpening(start,2,saved),{fixed:true,warning:''})
+  for(const input of [null,{...saved,seeds:[]},{...saved,seeds:[{}]},{...saved,seeds:undefined}]){
+    const review=reviewOpening(start,2,input)
+    assert.equal(review.fixed,false)
+    assert.match(review.warning,/Preview only.*2026-12-28/)
+  }
+  for(const change of [{round:2},{weekOf:'2027-01-04'},{start:'2026-12-21'}])
+    assert.throws(()=>reviewOpening(start,2,{...saved,...change}))
+})
 
 test('county preview never breaks a fifth-place tie by name or seed order',()=>{
   const rows=[8,8,6,4,2,2,0].map((points,id)=>({points,id,played:5}))

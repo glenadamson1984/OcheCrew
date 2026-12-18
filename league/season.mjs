@@ -15,6 +15,20 @@ export function seedGroups(players,counties){
   return launchGroups(players).map(g=>({name:g.name||counties[g.county],ids:g.players.map(p=>p.uid)}))
 }
 
+// Later rounds can be explored with today's pool, but publishing must never
+// silently reseed a cycle when its opening week is missing or incomplete.
+export function reviewOpening(start,round,saved){
+  if(round===1)return {fixed:false,warning:''}
+  if(saved&&(saved.round!==1||saved.weekOf!==start||saved.start!==start))
+    throw Error('That opening week does not match this cycle. Check the round number.')
+  if(!Array.isArray(saved?.seeds)||!saved.seeds.length||
+    saved.seeds.some(group=>!group?.name||!Array.isArray(group.ids)||!group.ids.length)){
+    return {fixed:false,warning:'Preview only. No saved opening roster for '+start+
+      '. Check the week and round, or choose round 1 to begin a new cycle.'}
+  }
+  return {fixed:true,warning:''}
+}
+
 export function cycle(groups,players){
   const current=new Map(players.map(p=>[p.uid,p]))
   const seeded=new Set()

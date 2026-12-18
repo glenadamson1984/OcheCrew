@@ -1,7 +1,7 @@
 import {welcomeOpponent} from './league/pool.mjs'
 import {resultRecords} from './series.mjs'
 import {fixtureReservations} from './league/round.mjs'
-import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff} from './league/season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -134,8 +134,8 @@ async function plan(){
   const reserved=fixtureReservations([...existing.values()])
   const first=round===1?null:await getDoc(doc(db,'rounds','island_'+start))
   const saved=first?.exists()?first.data():null
-  if(saved&&saved.round!==1)throw Error('That start week belongs to another cycle. Check the round number.')
-  const seeds=saved?.seeds||seedGroups(players,counties)
+  const opening=reviewOpening(start,round,saved)
+  const seeds=opening.fixed?saved.seeds:seedGroups(players,counties)
   const {divisions,limit,waiting}=cycle(seeds,players)
   const records=Array.from(existing,([id,value])=>({id,data:()=>value}))
   const placement=placementStats(resultRecords(records).map(record=>record.data()))
@@ -148,14 +148,14 @@ async function plan(){
     byes.push(...result.byes.map(id=>aliases.get(id)))
     for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt,alternatives:f.alternatives})
   }
-  return {ref,key,weekOf,round,pairs,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,fixed:!!saved?.seeds}
+  return {ref,key,weekOf,round,pairs,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,...opening}
 }
 function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,limit},box=$('season')){
   const demo=box===$('demoCycle')
   const title=add(box,'article','')
   add(title,'h3',(demo?'Example':'Pre-season')+' · '+limit+' rounds')
   add(title,'p','Opening week '+start+' · Final week '+weekOffset(start,limit-1))
-  if(!demo)add(title,'p',fixed?'Round one roster · '+waiting+' waiting for the next cycle.':round===1?'Draft roster · No pairings have been sent.':'No saved opening roster for this week. Check the start date before using the current pool.')
+  if(!demo)add(title,'p',fixed?'Round one roster · '+waiting+' waiting for the next cycle.':round===1?'Draft roster · No pairings have been sent.':'Using the current pool for illustration only. Publishing is unavailable.')
   for(const group of divisions){
     const panel=add(box,'details','')
     panel.open=demo
@@ -263,12 +263,19 @@ form.onsubmit=async e=>{
       add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':'No shared hour. Players can propose a time.')
       if(pair.alternatives.length)add(card,'p','Other shared times · '+pair.alternatives.map(at=>clock.format(new Date(at))).join(' or '))
     }
+    if(preview.warning){
+      $('notice').textContent=preview.warning
+      $('publish').hidden=true
+      $('publish').onclick=null
+      return
+    }
     $('publish').hidden=!pairs.length
     $('publish').onclick=async()=>{
       if(!confirm('Publish '+pairs.length+' pairings across Ireland for the week of '+weekOf+'?'))return
       lock(true)
       try{
         const fresh=await plan()
+        if(fresh.warning)throw Error(fresh.warning)
         if(JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Roster or availability changed. Preview the round again.')
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
