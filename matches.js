@@ -3,7 +3,9 @@ import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.j
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,playerRecord} from './score.mjs'
 import {fixtureCalendar} from './calendar.mjs'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps} from './availability.mjs'
+import {attachRoom,closeRoom} from './room.mjs'
+import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked} from './availability.mjs'
 
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
@@ -76,6 +78,20 @@ function offerTimes(){
   select.onchange()
 }
 let uid,profile,records=[],busy=false,timer
+function channel(record,other){
+  const mine=doc(record.ref,'signals',uid)
+  return {
+    send:data=>setDoc(mine,{...data,created:serverTimestamp()}),
+    watch:(receive,fail)=>onSnapshot(doc(record.ref,'signals',other),{includeMetadataChanges:true},s=>{
+      if(s.metadata.fromCache)return
+      const data=s.data()
+      receive(data&&Date.now()-data.created.toMillis()<180000?data:null)
+    },fail),
+    clear:token=>runTransaction(db,async tx=>{
+      if((await tx.get(mine)).data()?.token===token)tx.delete(mine)
+    })
+  }
+}
 function node(parent,tag,text){
   const el=document.createElement(tag)
   el.textContent=text
@@ -123,9 +139,43 @@ function counterOffer(card,record,match){
     }))
   }
 }
+let weekly=[]
+function showWeek(){
+  const box=$('weekly')
+  box.replaceChildren()
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(new Date())
+  for(const pair of weekly){
+    if(Date.parse(today)-Date.parse(pair.weekOf)>=7*86400000)continue
+    const side=1-pair.players.indexOf(uid),other=pair.players[side]
+    if(!Array.from($('opponent')?.options||[]).some(o=>o.value===other))continue
+    const card=node(box,'article','')
+    node(card,'h3','Week of '+pair.weekOf+' · '+pair.names[side])
+    const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
+    if(booked){node(card,'p','You already have a match or invitation with this player this week.');continue}
+    const at=pair.at?.toMillis()
+    const fits=at>Date.now()+60000&&!records.some(r=>overlaps(times(r.data(),Date.now()),at))
+    node(card,'p',fits?'Suggested · '+clock.format(at)+' · Ireland. Both players still need to agree.':'Arrange a time together using a match invitation.')
+    const open=node(card,'button','Review invitation')
+    open.onclick=()=>{
+      const book=$('book')
+      if(!book.open)book.dataset.prefilled='true'
+      book.open=true
+      offerTimes()
+      $('opponent').value=other
+      if(fits&&Array.from($('time').options).some(o=>Number(o.value)===at)){
+        $('time').value=String(at)
+      }else{
+        $('time').selectedIndex=-1
+        notice('Choose a free time for the week of '+pair.weekOf+'.')
+      }
+      $('time').focus()
+    }
+  }
+}
 function render(){
   clearTimeout(timer)
   // Keep the focused score field mounted across unrelated Firestore updates.
+  showWeek()
   const active=$('active')
   const existing=new Map(Array.from(active.children,card=>[card.dataset.fixture,card]))
   const liveIds=new Set(records.filter(r=>r.data().confirmed.length<2&&r.data().status!=='cancelled').map(r=>r.id))
@@ -136,6 +186,10 @@ function render(){
     const m=r.data()
     return m.status==='accepted'||m.players[0]===uid ? times(m,now) : []
   }))
+  closeRoom(new Set(records.filter(r=>{
+    const m=r.data()
+    return m.status==='accepted'&&m.confirmed.length<2&&now<m.at.toMillis()+4*3600000
+  }).map(r=>r.id)))
   $('history').replaceChildren()
   let next=Infinity
   for(const record of records){
@@ -145,8 +199,9 @@ function render(){
     const previous=existing.get(record.id)
     const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
-    const version=JSON.stringify([m.status,m.visits,m.confirmed,at,at<=now,choices])
+    const version=JSON.stringify([m.status,m.visits,m.confirmed,at,at<=now,now<at+4*3600000,choices])
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
+    if(!finished&&m.status==='accepted'&&now<at+4*3600000)next=Math.min(next,at+4*3600000)
     if(!finished && previous && previous.dataset.version===version){
       if(active.children[position]!==previous)active.insertBefore(previous,active.children[position]||null)
       position++
@@ -201,6 +256,10 @@ function render(){
       const scores=node(card,'div','')
       scores.className='scores'
       m.left.forEach((value,i)=>node(node(scores,'div',name(i)),'strong',String(value)))
+      if(!over&&now<at+4*3600000){
+        next=Math.min(next,at+4*3600000)
+        attachRoom(card,record.id,me===0,channel(record,m.players[1-me]))
+      }
       if(winner>=0){
         node(card,'p',name(winner)+' won · '+(over?'Confirmed by both players':m.confirmed.includes(uid)?'Waiting for opponent confirmation':'Check the score before confirming'))
         if(!m.confirmed.includes(uid))button(card,'Confirm result',()=>change({confirmed:[...m.confirmed,uid]}),true)
@@ -259,7 +318,11 @@ async function start(){
   $('opponent').add(new Option('Choose a player',''))
   for(const p of roster.docs)if(p.id!==uid)$('opponent').add(new Option(p.data().alias,p.id))
   if($('opponent').length===1)$('book').replaceChildren('You’re the first player here. Share your county link from the player area to find an opponent.')
-  if($('invite'))$('book').ontoggle=()=>{if($('book').open)offerTimes()}
+  if($('invite'))$('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)offerTimes();delete $('book').dataset.prefilled}
+  onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
+    weekly=snapshot.docs.map(d=>d.data()).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
+    showWeek()
+  },()=>{$('weekly').textContent='Weekly pairings unavailable. You can still arrange a match below.'})
   if($('invite'))$('invite').onsubmit=e=>{
     e.preventDefault()
     const other=$('opponent').value, at=Number($('time').value)
@@ -280,6 +343,6 @@ async function start(){
     render()
     document.querySelector('main').hidden=false
     if(!busy)notice('')
-  },()=>notice('Fixtures unavailable. Check your sign-in and reload.'))
+  },()=>{closeRoom();notice('Fixtures unavailable. Check your sign-in and reload.')})
 }
 start().catch(()=>notice('Could not load your county. Check your connection and sign in again.'))

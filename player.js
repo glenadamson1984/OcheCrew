@@ -216,6 +216,15 @@ async function start(){
     $('sent').textContent='Verify '+user.email+' to continue. Search for OcheCrew in your inbox and spam or junk folder. If you find the verification email in spam, mark it as not spam.'
     return
   }
+  getDoc(doc(db,'admins',user.uid)).then(role=>{
+    if(role.exists()&&!document.getElementById('adminLink')){
+      const link=document.createElement('a')
+      link.id='adminLink'
+      link.href='admin.html'
+      link.textContent='League admin'
+      document.querySelector('header').append(link)
+    }
+  }).catch(()=>{})
   saved=(await getDoc(player())).data()
   if(saved)loadSavedProfile()
   paint()

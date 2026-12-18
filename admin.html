@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-IE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>League admin · OcheCrew</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="guide.css">
+<style>
+[hidden]{display:none!important}
+button{color:#082922;background:#c3fc83;padding:12px;border:0;border-radius:10px;font:inherit;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+label{min-width:0}
+form{align-items:end}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+#stats div,article{background:#123e34;padding:16px;border-radius:14px;overflow-wrap:anywhere}
+strong{color:#c3fc83;display:block;font-size:1.75rem}
+article{margin:10px 0}
+article p{margin:4px 0}
+h3{margin:0}
+</style>
+<header><a href="/"><img src="favicon.svg" width="36" alt=""> OcheCrew</a><a href="player.html">Player area</a></header>
+<small>League operations · Private</small>
+<h1>County dashboard</h1>
+<p id="status" role="status">Checking admin access…</p>
+<main hidden>
+<div id="stats"></div>
+<h2>Weekly matchmaking</h2>
+<p>Choose a county and a Monday. The preview pairs players once per round and checks both calendars in Irish time. Use the same roster for a round-robin cycle.</p>
+<form>
+<label>County<select id="county"></select></label>
+<label>Week starting<select id="week"></select></label>
+<label>Round<input id="round" type="number" min="1" value="1" required></label>
+<button>Preview pairings</button>
+</form>
+<p id="notice" role="status"></p>
+<div id="preview"></div>
+<button id="publish" hidden>Publish suggestions</button>
+<p>Only the paired players see their suggestion. They still need to send and accept an invitation. Publishing locks this county’s suggestions for the week.</p>
+</main>
+<script type="module" src="admin.js"></script>
+</html>

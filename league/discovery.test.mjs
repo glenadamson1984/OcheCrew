@@ -8,10 +8,10 @@ test('discovery files include public pages and exclude account and demo pages',(
   assert.ok(read('robots.txt').includes('Sitemap: '+origin+'sitemap.xml'))
   const locations=[...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1])
   const titles=new Set()
-  for(const name of ['index.html','counties.html','501.html','camera.html','matches.html','player.html','planner.html']){
+  for(const name of ['index.html','counties.html','501.html','camera.html','matches.html','player.html','planner.html','admin.html']){
     const body=read(name)
     const url=origin+(name==='index.html'?'':name)
-    const privatePage=['player.html','matches.html','planner.html'].includes(name)
+    const privatePage=['player.html','matches.html','planner.html','admin.html'].includes(name)
     assert.equal(body.includes('content="noindex"'),privatePage)
     assert.equal(locations.includes(url),!privatePage)
     if(privatePage)continue

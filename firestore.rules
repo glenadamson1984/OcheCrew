@@ -4,6 +4,37 @@ service cloud.firestore {
     function owner(uid) { return request.auth != null && request.auth.uid == uid; }
     function verified() { return request.auth != null && request.auth.token.email_verified == true; }
     function profile(uid) { return /databases/$(db)/documents/players/$(uid); }
+    function admin() {
+      return verified() && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
+    }
+    match /admins/{uid} {
+      allow get: if verified() && owner(uid);
+    }
+    match /players/{uid} { allow list: if admin(); }
+    match /members/{uid} { allow list: if admin(); }
+    match /fixtures/{id} { allow list: if admin(); }
+    match /rounds/{id} { allow get, create: if admin(); }
+    match /weekly/{id} {
+      allow create: if admin();
+      allow read: if verified() && request.auth.uid in resource.data.players;
+    }
+    match /fixtures/{id}/signals/{uid} {
+      function open() {
+        let f = get(/databases/$(db)/documents/fixtures/$(id)).data;
+        return verified() && request.auth.uid in f.players && uid in f.players
+          && f.status == 'accepted' && f.confirmed.size() < 2
+          && f.at <= request.time && request.time < f.at + duration.value(4,'h');
+      }
+      function signal(d) {
+        return d.keys().hasOnly(['token','session','sdp','created'])
+          && d.created == request.time && d.sdp is string && d.sdp.size() <= 65536
+          && d.token is string && d.token.size() == 36
+          && d.session is string && d.session.size() == 36;
+      }
+      allow get: if owner(uid) || open();
+      allow create, update: if owner(uid) && open() && signal(request.resource.data);
+      allow delete: if owner(uid);
+    }
     match /players/{uid} {
       allow get: if owner(uid);
       allow delete: if owner(uid) && !existsAfter(/databases/$(db)/documents/members/$(uid));

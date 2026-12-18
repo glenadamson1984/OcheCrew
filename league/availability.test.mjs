@@ -1,12 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps} from '../availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
 const monday=Date.parse('2027-06-07T18:00:00Z')
 const earlier=monday-3600000, later=monday+3600000
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
+test('weekly suggestions recognise the Irish week, alternative times and completed games',()=>{
+  const pair={players:['a','b'],weekOf:'2027-06-07'}
+  const first=Date.parse('2027-06-06T23:00:00Z')
+  const match={...pair,at:slot(first-3600000),status:'invited',confirmed:[]}
+  const booked=changes=>weeklyBooked(pair,'b',[{...match,...changes}],first-7200000)
+  assert.equal(booked({}),false)
+  assert.equal(booked({alternatives:[slot(first)]}),true)
+  assert.equal(booked({status:'cancelled',at:slot(first)}),false)
+  assert.equal(booked({players:['a','c'],at:slot(first)}),false)
+  assert.equal(booked({status:'accepted',at:slot(first),confirmed:['a','b']}),true)
+  assert.equal(booked({at:slot(first+7*86400000)}),false)
+})
 test('quick rematches release expired offers and finished legs but protect ongoing play',()=>{
   assert.deepEqual(times(invite,monday),[later])
   const live={status:'accepted',at:slot(monday),confirmed:['a']}

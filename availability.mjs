@@ -23,6 +23,18 @@ export function fixtureSummary(matches,uid,now){
 }
 
 const irishDate=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'short'})
+const dateKey=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'})
+export function weeklyBooked(pair,uid,matches,now){
+  const other=pair.players[1-pair.players.indexOf(uid)]
+  return matches.some(m=>{
+    if(!m.players.includes(uid)||!m.players.includes(other))return false
+    const starts=m.status==='accepted'?[m.at.toMillis()]:times(m,now)
+    return starts.some(at=>{
+      const elapsed=Date.parse(dateKey.format(at))-Date.parse(pair.weekOf)
+      return elapsed>=0&&elapsed<7*86400000
+    })
+  })
+}
 export function suggestExtras(first,candidates){
   const days=new Set([irishDate.format(first)])
   const preferred=[],fallback=[]
