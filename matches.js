@@ -57,13 +57,35 @@ function button(parent,label,fn,primary=false){
 }
 function render(){
   clearTimeout(timer)
-  $('active').replaceChildren()
+  // Keep the focused score field mounted across unrelated Firestore updates.
+  const active=$('active')
+  const existing=new Map(Array.from(active.children,card=>[card.dataset.fixture,card]))
+  const liveIds=new Set(records.filter(r=>r.data().confirmed.length<2&&r.data().status!=='cancelled').map(r=>r.id))
+  for(const [id,card] of existing)if(!liveIds.has(id))card.remove()
+  let position=0
+  const now=Date.now()
   $('history').replaceChildren()
   let next=Infinity
   for(const record of records){
     const m=record.data(), me=m.players.indexOf(uid), at=m.at.toMillis()
     const over=m.confirmed.length===2, cancelled=m.status==='cancelled'
-    const card=node($(over||cancelled?'history':'active'),'article','')
+    const finished=over||cancelled
+    const previous=existing.get(record.id)
+    const version=JSON.stringify([m.status,m.visits,m.confirmed,at,at<=now])
+    if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
+    if(!finished && previous && previous.dataset.version===version){
+      if(active.children[position]!==previous)active.insertBefore(previous,active.children[position]||null)
+      position++
+      continue
+    }
+    previous?.remove()
+    const card=document.createElement('article')
+    if(finished)$('history').append(card)
+    else{
+      card.dataset.fixture=record.id
+      card.dataset.version=version
+      active.insertBefore(card,active.children[position++]||null)
+    }
     const turn=m.visits.length%2, winner=m.left.indexOf(0)
     const name=i=>m.names[i]+(i===me?' (you)':'')
     const change=patch=>runTransaction(db,async tx=>{
@@ -85,8 +107,7 @@ function render(){
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
       continue
     }
-    if(at>Date.now()){
-      next=Math.min(next,at)
+    if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
         const link=node(card,'a','Save to calendar (.ics)')
