@@ -1,5 +1,6 @@
 // One active peer connection per tab. Keep media outside scorecard re-renders.
 import {callStep} from './series.mjs'
+import {prepareCallMedia} from './rtc-media.mjs'
 let active
 export function closeRoom(){
   active?.leave('Call ended.')
@@ -20,24 +21,27 @@ export function attachRoom(parent,id,first,channel,multi=false){
   const box=document.createElement('section')
   box.className='room'
   box.innerHTML=`<h4>Live boards · Beta</h4>
-    <p>Joining shares your camera directly with your opponent. They may see your IP address. OcheCrew does not record calls. Keep people out of frame.</p>
+    <p>Joining shares your camera directly with your opponent. They may see your IP address. OcheCrew does not record calls. Your mic stays off until you choose Turn mic on. Keep people out of frame.</p>
     <div class="boards" hidden><figure><video playsinline autoplay muted></video><figcaption>Your board</figcaption></figure>
-    <figure><video playsinline autoplay></video><figcaption>Opponent</figcaption></figure></div>
-    <p role="status">Camera and microphone off</p>
+    <figure><video playsinline autoplay muted></video><figcaption>Opponent</figcaption></figure></div>
+    <audio autoplay></audio>
+    <p class="room-audio-status" role="status">Microphone off · Opponent sound will play when available.</p>
+    <p class="room-call-status" role="status">Camera and microphone off</p>
     <p hidden><label><input type="checkbox"> Keep this call live between legs</label>
     <span>Both players must opt in. Camera and any active mic stay live for up to three minutes between legs.</span></p>
     <button type="button" class="primary">Join with camera</button>
-    <button type="button" hidden>Turn mic on</button>
+    <button type="button" aria-pressed="false" hidden>Turn mic on</button>
     <button type="button" hidden>Switch camera (live)</button>
-    <button type="button" hidden>Play sound</button>
+    <button type="button" hidden>Play opponent sound</button>
     <button type="button" hidden>Reconnect</button>
     <button type="button" hidden>Leave call</button>`
   parent.append(box)
   const [join,mic,swap,play,retry,end]=box.querySelectorAll('button')
   const [local,remote]=box.querySelectorAll('video')
+  const speaker=box.querySelector('audio'),audioStatus=box.querySelector('.room-audio-status')
   const keep=box.querySelector('input'),option=keep.closest('p'),hint=option.querySelector('span')
   const initialHint=hint.textContent
-  const status=box.querySelector('[role=status]'),boards=box.querySelector('.boards')
+  const status=box.querySelector('.room-call-status'),boards=box.querySelector('.boards')
   const say=text=>status.textContent=text
   join.onclick=async()=>{
     if(active)return say('Leave your other call before joining this one.')
@@ -61,9 +65,11 @@ export function attachRoom(parent,id,first,channel,multi=false){
       pc?.close()
       stream?.getTracks().forEach(t=>t.stop())
       audio?.stop()
-      local.srcObject=remote.srcObject=null
+      local.srcObject=remote.srcObject=speaker.srcObject=null
+      audioStatus.textContent='Microphone off · Call audio stopped.'
       boards.hidden=end.hidden=mic.hidden=swap.hidden=retry.hidden=play.hidden=true
       mic.textContent='Turn mic on'
+      mic.setAttribute('aria-pressed','false')
       join.hidden=false
       say(message)
       if(!restarting)channel.clear(token).catch(()=>{})
@@ -109,7 +115,25 @@ export function attachRoom(parent,id,first,channel,multi=false){
     end.hidden=false
     end.onclick=()=>leave('Call ended. Scoring stays open.')
     retry.onclick=()=>{leave('Reconnecting…',true);join.click()}
-    play.onclick=()=>remote.play().then(()=>play.hidden=true).catch(()=>say('Reconnect to try playing the opponent video again.'))
+    function playSound(){
+      if(closed||!speaker.srcObject?.getAudioTracks().length)return Promise.resolve()
+      speaker.muted=false
+      speaker.volume=1
+      return speaker.play().then(()=>{
+        if(closed)return
+        play.hidden=true
+        audioStatus.textContent='Opponent sound enabled. Check your device volume.'
+      }).catch(()=>{
+        if(closed)return
+        play.hidden=false
+        audioStatus.textContent='Tap Play opponent sound to enable incoming audio.'
+      })
+    }
+    play.onclick=()=>{
+      remote.play().then(()=>{if(!closed&&!speaker.srcObject?.getAudioTracks().length)play.hidden=true}).catch(()=>{})
+      playSound()
+    }
+    speaker.onpause=()=>{if(!closed&&speaker.srcObject?.getAudioTracks().length)play.hidden=false}
     say('Waiting for camera permission…')
     function fail(){leave('Could not connect. Check camera permissions and your network, then rejoin. Scoring still works.')}
     try{
@@ -176,16 +200,19 @@ export function attachRoom(parent,id,first,channel,multi=false){
         }
       }
       mic.onclick=async()=>{
-        if(audio){audio.enabled=!audio.enabled;mic.textContent=audio.enabled?'Mute mic':'Turn mic on';return}
+        if(audio){audio.enabled=!audio.enabled;mic.textContent=audio.enabled?'Mute mic':'Turn mic on';mic.setAttribute('aria-pressed',String(audio.enabled));audioStatus.textContent=audio.enabled?'Your microphone is on.':'Your microphone is muted.';playSound();return}
         mic.disabled=true
         try{
-          const captured=await navigator.mediaDevices.getUserMedia({audio:true})
+          const captured=await navigator.mediaDevices.getUserMedia({audio:true,video:false})
           const track=captured.getAudioTracks()[0]
           if(closed)return track.stop()
           audio=track
-          audio.onended=()=>{audio=null;mic.textContent='Turn mic on'}
-          if(pc)await pc.audioSender.replaceTrack(audio)
+          audio.onended=()=>{audio=null;mic.textContent='Turn mic on';mic.setAttribute('aria-pressed','false');audioStatus.textContent='Microphone stopped. Turn it on again to resume.'}
+          if(pc?.audioSender)await pc.audioSender.replaceTrack(audio)
           mic.textContent='Mute mic'
+          mic.setAttribute('aria-pressed','true')
+          audioStatus.textContent='Your microphone is on. Ask your opponent to enable sound.'
+          playSound()
         }catch{audio?.stop();audio=null;say('Microphone unavailable. Video can continue.')}
         finally{mic.disabled=false}
       }
@@ -217,12 +244,19 @@ export function attachRoom(parent,id,first,channel,multi=false){
             if(call.linked)leave('Opponent left. Rejoin when ready.')
           }
         }
-        const incoming=new MediaStream()
+        const incoming=new MediaStream(),incomingAudio=new MediaStream()
         remote.srcObject=incoming
+        speaker.srcObject=incomingAudio
         link.ontrack=e=>{
           if(link!==pc||closed)return
-          incoming.addTrack(e.track)
-          remote.play().catch(()=>{if(!closed&&link===pc)play.hidden=false})
+          if(e.track.kind==='audio'){
+            incomingAudio.addTrack(e.track)
+            e.track.onunmute=()=>{if(!closed&&link===pc)playSound()}
+            playSound()
+          }else{
+            incoming.addTrack(e.track)
+            remote.play().catch(()=>{if(!closed&&link===pc)play.hidden=false})
+          }
         }
         link.onconnectionstatechange=()=>{
           if(link!==pc||closed)return
@@ -232,10 +266,9 @@ export function attachRoom(parent,id,first,channel,multi=false){
             say('Connection interrupted. Try Reconnect or switch networks.')
           }
         }
-        link.videoSender=link.addTrack(stream.getVideoTracks()[0],stream)
-        link.audioSender=link.addTransceiver('audio',{direction:'sendrecv'}).sender
+        await prepareCallMedia(link,stream,offer)
+        // Read the current mic after negotiation setup; permission may finish mid-offer.
         if(audio)await link.audioSender.replaceTrack(audio)
-        if(offer)await link.setRemoteDescription({type:'offer',sdp:offer.sdp})
         await link.setLocalDescription(offer?await link.createAnswer():await link.createOffer())
         if(link.iceGatheringState!=='complete')await new Promise(resolve=>{
           const timeout=setTimeout(resolve,4500)
