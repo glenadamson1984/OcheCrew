@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo} from './score.mjs'
+import {visit,undo,checkout} from './score.mjs'
 
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
@@ -95,6 +95,10 @@ function render(){
         node(card,'p',name(winner)+' won · '+(over?'Confirmed by both players':m.confirmed.includes(uid)?'Waiting for opponent confirmation':'Check the score before confirming'))
         if(!m.confirmed.includes(uid))button(card,'Confirm result',()=>change({confirmed:[...m.confirmed,uid]}),true)
       }else if(turn===me){
+        if(m.left[me]<=170){
+          const route=checkout(m.left[me])
+          node(card,'p',route?'Checkout · '+route:'No three-dart finish. Set up a double for your next turn.')
+        }
         const form=node(card,'form','')
         const input=node(node(form,'label','Your visit · 0–180'),'input','')
         input.inputMode='numeric'

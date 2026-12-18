@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {visit,undo} from '../score.mjs'
+import {visit,undo,checkout} from '../score.mjs'
+
+test('checkout hints reach the target on a double and match all possible finishes',()=>{
+  assert.equal(checkout(170),'T20 → T20 → Bull')
+  assert.equal(checkout(100,1),null)
+  for(let n=2;n<=180;n++){
+    const route=checkout(n)
+    if(n>170||[169,168,166,165,163,162,159].includes(n)){
+      assert.equal(route,null)
+      continue
+    }
+    const hits=route.split(' → ')
+    assert.ok(hits.length<=3)
+    assert.match(hits.at(-1),/^(D\d+|Bull)$/)
+    const value=h=>h==='Bull'?50:h==='25'?25:Number(h.slice(1))*({S:1,D:2,T:3}[h[0]])
+    assert.equal(hits.reduce((total,h)=>total+value(h),0),n)
+    assert.equal(visit({visits:[],left:[n,501]},n,true).left[0],0)
+  }
+})
 
 test('a checkout must be achievable on a double and undo restores the correct thrower',()=>{
   const start={left:[501,501],visits:[]}

@@ -1,10 +1,21 @@
-const doubles = [50, ...Array.from({length:20}, (_,i)=>2*(i+1))]
-const dart = new Set([0,25,...doubles])
-for(let n=1;n<=20;n++) { dart.add(n); dart.add(3*n) }
-const totals = new Set(), finishes = new Set()
-for(const a of dart) for(const b of dart) {
-  for(const c of dart) totals.add(a+b+c)
-  for(const d of doubles) finishes.add(a+b+d)
+const numbers=Array.from({length:20},(_,i)=>20-i)
+const doubles=numbers.map(n=>[2*n,'D'+n]).concat([[50,'Bull']])
+const targets=[...numbers.map(n=>[3*n,'T'+n]),...numbers.map(n=>[n,'S'+n]),[25,'25'],...doubles]
+const dart=new Set([0,...targets.map(([score])=>score)])
+const totals=new Set()
+for(const a of dart) for(const b of dart) for(const c of dart) totals.add(a+b+c)
+const finishes=new Map(doubles.map(([value,label])=>[value,[label]]))
+for(let length=2;length<=3;length++){
+  for(const [score,label] of targets){
+    for(const [remaining,route] of finishes){
+      if(route.length===length-1&&!finishes.has(score+remaining))
+        finishes.set(score+remaining,[label,...route])
+    }
+  }
+}
+export function checkout(points,darts=3){
+  const route=finishes.get(points)
+  return route&&route.length<=darts?route.join(' → '):null
 }
 
 export function visit(match, points, doubleOut=false){
