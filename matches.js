@@ -87,7 +87,11 @@ function channel(record,other){
     watch:(receive,fail)=>onSnapshot(doc(record.ref,'signals',other),{includeMetadataChanges:true},s=>{
       if(s.metadata.fromCache)return
       const data=s.data()
-      receive(data&&Date.now()-data.created.toMillis()<180000?data:null)
+      // Old connection details cannot start a call. Keep the session ID so
+      // a returning guest can request a fresh offer from the active host.
+      if(data&&Date.now()-data.created.toMillis()>=180000){
+        receive({stale:true,session:data.session})
+      }else receive(data)
     },fail),
     clear:token=>runTransaction(db,async tx=>{
       if((await tx.get(mine)).data()?.token===token)tx.delete(mine)

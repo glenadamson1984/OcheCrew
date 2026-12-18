@@ -26,7 +26,7 @@ export function attachRoom(parent,id,first,channel){
   join.onclick=async()=>{
     if(active)return say('Leave your other call before joining this one.')
     if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return say('Camera calling is unavailable in this browser.')
-    let pc,stream,audio,unwatch,timer,peer,session,closed=false
+    let pc,stream,audio,unwatch,timer,peer,session,refreshRequested,closed=false
     const token=crypto.randomUUID()
     function leave(message,restarting=false){
       if(closed)return
@@ -162,9 +162,19 @@ export function attachRoom(parent,id,first,channel){
         queue=queue.then(async()=>{
           if(closed)return
           if(!data){if(peer)leave('Opponent left. Rejoin when ready.');return}
+          if(data.stale){
+            // A metadata refresh on a long call is not a hang-up. On a
+            // new guest connection request a new offer without reusing SDP.
+            if(!first&&!session&&refreshRequested!==data.session){
+              refreshRequested=data.session
+              say('Requesting a fresh connection from your opponent…')
+              await channel.send({token,session:data.session,sdp:''})
+            }
+            return
+          }
           if(first){
             if(data.session!==session||!pc||peer===data.token)return
-            if(peer){peer=null;session=crypto.randomUUID();return negotiate()}
+            if(peer||data.sdp===''){peer=null;session=crypto.randomUUID();return negotiate()}
             peer=data.token
             await pc.setRemoteDescription({type:'answer',sdp:data.sdp})
           }else if(session!==data.session){
