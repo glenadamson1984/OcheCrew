@@ -1,3 +1,21 @@
+// Only completed, mutually confirmed legs contribute to personal statistics.
+export function playerRecord(matches,uid){
+  const record={played:0,wins:0,losses:0,highVisit:0,highFinish:0}
+  for(const match of matches){
+    const side=match.players.indexOf(uid)
+    if(side<0 || match.status!=='accepted' || !match.left.includes(0)
+      || !match.players.every(id=>match.confirmed.includes(id)))continue
+    record.played++
+    if(match.left[side]===0){
+      record.wins++
+      record.highFinish=Math.max(record.highFinish,match.visits.at(-1))
+    }else record.losses++
+    for(let i=side;i<match.visits.length;i+=2)
+      record.highVisit=Math.max(record.highVisit,match.visits[i])
+  }
+  return record
+}
+
 const numbers=Array.from({length:20},(_,i)=>20-i)
 const doubles=numbers.map(n=>[2*n,'D'+n]).concat([[50,'Bull']])
 const targets=[...numbers.map(n=>[3*n,'T'+n]),...numbers.map(n=>[n,'S'+n]),[25,'25'],...doubles]

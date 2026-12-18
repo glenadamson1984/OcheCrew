@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout} from './score.mjs'
+import {visit,undo,checkout,playerRecord} from './score.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 
 const app=initializeApp({
@@ -151,6 +151,10 @@ function render(){
     }
     if(!m.visits.length)button(card,'Cancel match',()=>confirm('Cancel for both players?')&&change({status:'cancelled'}))
   }
+  const stats=playerRecord(records.map(record=>record.data()),uid)
+  $('record').textContent=stats.played
+    ? 'Confirmed legs · '+stats.wins+' won · '+stats.losses+' lost · Highest visit '+stats.highVisit+' · Best checkout '+(stats.highFinish||'—')
+    : 'Your personal record will appear once both players confirm a result.'
   $('historyTitle').textContent='Results and cancellations ('+$('history').childElementCount+')'
   if(!$('active').childElementCount)node($('active'),'p','No upcoming matches. Propose a time above or invite someone from your player area.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))

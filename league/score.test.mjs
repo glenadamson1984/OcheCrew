@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {visit,undo,checkout} from '../score.mjs'
+import {visit,undo,checkout,playerRecord} from '../score.mjs'
+
+test('personal records count confirmed legs and separate each player’s visits',()=>{
+  const leg={players:['a','b'],status:'accepted',confirmed:['b','a'],left:[0,361],visits:[180,60,180,80,141]}
+  const records=[leg,{...leg,confirmed:['a']},{...leg,status:'cancelled'}]
+  assert.deepEqual(playerRecord(records,'a'),{played:1,wins:1,losses:0,highVisit:180,highFinish:141})
+  assert.deepEqual(playerRecord(records,'b'),{played:1,wins:0,losses:1,highVisit:80,highFinish:0})
+  assert.equal(playerRecord(records,'c').played,0)
+})
 
 test('checkout hints reach the target on a double and match all possible finishes',()=>{
   assert.equal(checkout(170),'T20 → T20 → Bull')
