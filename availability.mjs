@@ -24,6 +24,17 @@ export function fixtureSummary(matches,uid,now){
 
 const irishDate=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'short'})
 const dateKey=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'})
+export function weeklySlots(pair,hours,matches,now){
+  const reserved=matches.flatMap(m=>times(m,now))
+  const slots=new Set()
+  for(const item of [pair.at,...(pair.alternatives||[])]){
+    const at=item?.toMillis?.()
+    if(!Number.isFinite(at)||at<=now+60000||at%3600000!==0)continue
+    const elapsed=Date.parse(dateKey.format(at))-Date.parse(pair.weekOf)
+    if(elapsed>=0&&elapsed<7*86400000&&available(hours,at)&&!overlaps(reserved,at))slots.add(at)
+  }
+  return [...slots].slice(0,3)
+}
 export function weeklyBooked(pair,uid,matches,now){
   const other=pair.players[1-pair.players.indexOf(uid)]
   return matches.some(m=>{

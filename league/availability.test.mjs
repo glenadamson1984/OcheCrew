@@ -1,12 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked} from '../availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
 const monday=Date.parse('2027-06-07T18:00:00Z')
 const earlier=monday-3600000, later=monday+3600000
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
+test('weekly review promotes free shared alternatives and respects changed hours and Irish dates',()=>{
+  const all='1'.repeat(168),tomorrow=monday+86400000
+  const pair={weekOf:'2027-06-07',at:slot(monday),alternatives:[slot(later),slot(tomorrow)]}
+  assert.deepEqual(weeklySlots(pair,all,[],earlier),[monday,later,tomorrow])
+  assert.deepEqual(weeklySlots(pair,hours,[],earlier),[monday])
+  assert.deepEqual(weeklySlots(pair,all,[{status:'accepted',at:slot(monday+60000)}],earlier),[tomorrow])
+  assert.deepEqual(weeklySlots(pair,all,[],monday),[later,tomorrow])
+  assert.deepEqual(weeklySlots({...pair,alternatives:undefined},all,[],earlier),[monday])
+  assert.deepEqual(weeklySlots({...pair,weekOf:'2027-06-14'},all,[],earlier),[])
+})
 test('weekly suggestions recognise the Irish week, alternative times and completed games',()=>{
   const pair={players:['a','b'],weekOf:'2027-06-07'}
   const first=Date.parse('2027-06-06T23:00:00Z')

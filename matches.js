@@ -6,7 +6,7 @@ import {seriesTable,formats} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked} from './availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots} from './availability.mjs'
 
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
@@ -158,9 +158,9 @@ function showWeek(){
     node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
     const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
     if(booked){node(card,'p','You already have a match or invitation with this player this week.');continue}
-    const at=pair.at?.toMillis()
-    const fits=at>Date.now()+60000&&!records.some(r=>overlaps(times(r.data(),Date.now()),at))
-    node(card,'p',fits?'Suggested · '+clock.format(at)+' · Ireland. Both players still need to agree.':'Arrange a time together using a match invitation.')
+    const shared=()=>weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now())
+    const slots=shared()
+    node(card,'p',slots.length?'Suggested when paired · '+slots.map(at=>clock.format(at)).join(' or ')+' · Ireland. Both players still need to agree.':'Arrange a time together using a match invitation.')
     const open=node(card,'button','Review invitation')
     open.onclick=()=>{
       const book=$('book')
@@ -168,8 +168,15 @@ function showWeek(){
       book.open=true
       offerTimes()
       $('opponent').value=other
-      if(fits&&Array.from($('time').options).some(o=>Number(o.value)===at)){
+      const options=new Set(Array.from($('time').options,o=>Number(o.value)))
+      const [at,second,third]=shared().filter(t=>options.has(t))
+      if(at){
         $('time').value=String(at)
+        $('second').value=second?String(second):''
+        $('third').value=third?String(third):''
+        $('moreTimes').open=!!second
+        $('suggestion').textContent=second?'These times matched both players when paired. Remove any that no longer work.':''
+        notice('')
       }else{
         $('time').selectedIndex=-1
         notice('Choose a free time for the week of '+pair.weekOf+'.')

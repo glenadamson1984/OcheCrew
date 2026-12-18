@@ -130,7 +130,7 @@ async function plan(){
     if(round>size-1+size%2){byes.push(name+' cycle complete');continue}
     const result=countyRound(0,group.players.map(p=>({...p,county:0})),round,{weekOf,notBefore:Date.now()+3600000,reserved})
     if(result.bye)byes.push(aliases.get(result.bye))
-    for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt})
+    for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt,alternatives:f.alternatives})
   }
   return {ref,key,weekOf,round,pairs,bye:byes.join(', '),limit}
 }
@@ -152,6 +152,7 @@ form.onsubmit=async e=>{
       const card=add($('preview'),'article','')
       add(card,'h3',pair.group+' · '+pair.names.join(' v '))
       add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':'No shared hour. Players can propose a time.')
+      if(pair.alternatives.length)add(card,'p','Other shared times · '+pair.alternatives.map(at=>clock.format(new Date(at))).join(' or '))
     }
     $('publish').hidden=false
     $('publish').onclick=async()=>{
@@ -163,8 +164,9 @@ form.onsubmit=async e=>{
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
           tx.set(ref,{weekOf,round,count:pairs.length})
-          pairs.forEach(({players,names,startsAt,group},i)=>tx.set(doc(db,'weekly',key+'_'+i),{
-            players,names,weekOf,group,at:startsAt?Timestamp.fromDate(new Date(startsAt)):null
+          pairs.forEach(({players,names,startsAt,group,alternatives},i)=>tx.set(doc(db,'weekly',key+'_'+i),{
+            players,names,weekOf,group,at:startsAt?Timestamp.fromDate(new Date(startsAt)):null,
+            alternatives:alternatives.map(at=>Timestamp.fromDate(new Date(at)))
           }))
         })
         $('notice').textContent='Published. Players can now review their pairings in My fixtures.'
