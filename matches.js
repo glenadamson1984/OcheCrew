@@ -3,7 +3,7 @@ import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.j
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,playerRecord} from './score.mjs'
 import {fixtureCalendar} from './calendar.mjs'
-import {available,times,rankTimes} from './availability.mjs'
+import {available,times,rankTimes,suggestExtras} from './availability.mjs'
 
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
@@ -36,6 +36,21 @@ function offerTimes(){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
   }
   $('moreTimes').open=false
+  $('suggestion').textContent=''
+  $('suggest').onclick=()=>{
+    const reserved=new Set(records.flatMap(r=>times(r.data())))
+    const now=Date.now()
+    const candidates=Array.from(select.options,o=>Number(o.value))
+      .filter(at=>at>now&&!reserved.has(at)&&available(profile.hours,at))
+    const extras=suggestExtras(Number(select.value),candidates)
+    if(!extras.length){
+      $('suggestion').textContent='No other saved hours are free. You can still pick a time below.'
+      return
+    }
+    $('second').value=String(extras[0])
+    $('third').value=extras[1]?String(extras[1]):''
+    $('suggestion').textContent='Review the suggested times below before sending your invitation.'
+  }
   $('hoursHint').textContent=preferredCount
     ? 'Your saved hours appear first. Existing fixtures and invitations are excluded. Your opponent still needs to accept.'
     : 'No free slots in your saved hours over the next fortnight. Choose another time or edit your hours in the player area.'

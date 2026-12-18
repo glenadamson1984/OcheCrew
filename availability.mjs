@@ -1,3 +1,18 @@
+const irishDate=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'short'})
+export function suggestExtras(first,candidates){
+  const days=new Set([irishDate.format(first)])
+  const preferred=[],fallback=[]
+  for(const time of new Set(candidates)){
+    if(time===first)continue
+    const day=irishDate.format(time)
+    if(days.has(day))fallback.push(time)
+    else preferred.push(time)
+    days.add(day)
+    if(preferred.length===2)break
+  }
+  return preferred.concat(fallback).slice(0,2)
+}
+
 const localSlot=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',weekday:'short',hour:'2-digit',hourCycle:'h23'})
 export function available(hours,at){
   const parts=localSlot.formatToParts(at)
