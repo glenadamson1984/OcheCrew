@@ -68,6 +68,13 @@ details{margin-top:25px}
 <section id="league" hidden>
 <small>Pre-season · Registration open</small>
 <h1 id="leagueName"></h1><p id="count"></p>
+<details>
+<summary>Invite a county player</summary>
+<p id="inviteDescription"></p>
+<input readonly id="inviteUrl" aria-label="County registration link">
+<button id="copyInvite" type="button">Copy link</button>
+<span id="copyStatus" role="status"></span>
+</details>
 <table><thead><tr><th>Player</th><th>Played</th><th>Points</th></tr></thead><tbody></tbody></table>
 <p>Alphabetical until the season begins. No fixtures have been assigned yet.</p>
 <nav><button id="reload">Refresh table</button><a href="#profile">Edit my hours ↓</a><a href="camera.html" target="_blank" rel="noopener">Test my camera ↗</a></nav>

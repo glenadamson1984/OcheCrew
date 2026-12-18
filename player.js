@@ -13,6 +13,24 @@ const notice=text=>$('notice').textContent=text
 // These indexes are persisted in Firestore. Never reorder them.
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 counties.forEach((name,i)=>$('county').add(new Option(name,i)))
+const inviteUrl=county=>{
+  const link=new URL('player.html',location.href)
+  link.searchParams.set('county',county)
+  link.hash='register'
+  return link.href
+}
+const requestedCounty=new URLSearchParams(location.search).get('county')
+const invited=counties.find((name,i)=>String(i)===requestedCounty)
+if(invited)$('county').value=requestedCounty
+$('copyInvite').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText($('inviteUrl').value)
+    $('copyStatus').textContent='Link copied'
+  }catch{
+    $('inviteUrl').select()
+    $('copyStatus').textContent='Select Copy to share this link.'
+  }
+}
 let day=0, saved, registering=false
 const hours=Array(168).fill('0')
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
@@ -80,8 +98,9 @@ buttons('hours',Array.from({length:24},(_,i)=>clock(i)),i=>{
 })
 function mode(){
   registering=location.hash==='#register'
-  $('heading').textContent=registering?'Join OcheCrew':'Welcome back'
+  $('heading').textContent=registering?(invited?'Join the '+invited+' league':'Join OcheCrew'):'Welcome back'
   $('intro').textContent=registering?'Create your login, verify your email and choose your county.':'Sign in to manage your county entry and playing hours.'
+  if(registering&&invited)$('intro').textContent='Free registration for players aged 18+. Verify your email, then check or change your county before joining.'
   $('enter').textContent=registering?'Create free account':'Sign in'
   $('toggle').href=registering?'#login':'#register'
   $('toggle').textContent=registering?'Already registered? Sign in':'Create account'
@@ -132,6 +151,8 @@ async function table(){
     row.insertCell().textContent='0'
   }
   $('leagueName').textContent=counties[county]+' league'
+  $('inviteUrl').value=inviteUrl(county)
+  $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
   $('count').textContent=list.size===1?'You’re the first player in your county.':list.size+' registered players'
   $('league').hidden=false
 }
