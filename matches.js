@@ -2,6 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout} from './score.mjs'
+import {fixtureCalendar} from './calendar.mjs'
 
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
@@ -87,6 +88,12 @@ function render(){
     if(at>Date.now()){
       next=Math.min(next,at)
       node(card,'p','Scheduled · Scoring opens at the start time.')
+      if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
+        const link=node(card,'a','Save to calendar (.ics)')
+        link.download='ochecrew-match.ics'
+        link.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(fixtureCalendar(record.id,at))
+        node(card,'small','Includes a 15-minute reminder. Remove the calendar entry yourself if the match is cancelled.')
+      }
     }else{
       const scores=node(card,'div','')
       scores.className='scores'
