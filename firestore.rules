@@ -20,13 +20,19 @@ service cloud.firestore {
       function member(uid) {
         return get(/databases/$(db)/documents/members/$(uid)).data;
       }
+      function validTime(t) {
+        return t is timestamp && t > request.time && t < request.time + duration.value(31,'d');
+      }
       function validInvite(d) {
         let p = d.players;
-        return d.keys().hasOnly(['players','names','at','status','visits','confirmed','left']) && d.left == [501,501]
+        let options = d.get('alternatives', []);
+        return d.keys().hasOnly(['players','names','at','status','visits','confirmed','left','alternatives']) && d.left == [501,501]
           && p is list && p.size() == 2 && p[0] == request.auth.uid && p[1] is string && p[1] != p[0]
           && member(p[0]).county == member(p[1]).county
           && d.names == [member(p[0]).alias, member(p[1]).alias]
-          && d.at is timestamp && d.at > request.time && d.at < request.time + duration.value(31,'d')
+          && validTime(d.at) && options is list && options.size() <= 2
+          && (options.size() == 0 || (validTime(options[0]) && options[0] != d.at))
+          && (options.size() < 2 || (validTime(options[1]) && options[1] != d.at && options[1] != options[0]))
           && d.status == 'invited' && d.visits == [] && d.confirmed == [];
       }
       function validChange(a,b) {
@@ -34,9 +40,10 @@ service cloud.firestore {
         let diff = b.diff(a).affectedKeys();
         let n = a.visits.size();
         let i = n % 2;
-        return (diff.hasOnly(['status']) && n == 0 &&
-          ((a.status == 'invited' && b.status == 'accepted' && uid == a.players[1])
-          || (a.status in ['invited','accepted'] && b.status == 'cancelled')))
+        return (diff.hasOnly(['status','at']) && n == 0 && a.status == 'invited'
+          && b.status == 'accepted' && uid == a.players[1] && b.at > request.time
+          && (b.at == a.at || b.at in a.get('alternatives', [])))
+          || (diff.hasOnly(['status']) && n == 0 && a.status in ['invited','accepted'] && b.status == 'cancelled')
           || (a.status == 'accepted' && request.time >= a.at && a.confirmed.size() < 2 && (
             (diff.hasOnly(['visits','left']) && !(0 in a.left) && a.confirmed == [] && uid == a.players[n % 2]
               && b.visits.size() == n+1 && b.visits[n] is int && b.visits[n] >= 0 && b.visits[n] <= 180
