@@ -3,6 +3,7 @@ import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.j
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,playerRecord} from './score.mjs'
 import {fixtureCalendar} from './calendar.mjs'
+import {available,times,rankTimes} from './availability.mjs'
 
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
@@ -13,24 +14,24 @@ const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures'
 const $=id=>document.getElementById(id)
 const notice=s=>$('notice').textContent=s
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
-const localSlot=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',weekday:'short',hour:'2-digit',hourCycle:'h23'})
 function offerTimes(){
   const select=$('time')
   const hour=3600000, first=Math.ceil((Date.now()+60000)/hour)*hour
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
   preferred.label='Your saved hours'
   other.label='Other times'
-  const reserved=new Set(records.filter(r=>r.data().status!=='cancelled').map(r=>r.data().at.toMillis()))
+  const reserved=new Set(records.flatMap(r=>times(r.data())))
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
     if(reserved.has(at))continue
-    const parts=localSlot.formatToParts(at)
-    const day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.find(p=>p.type==='weekday').value)
-    const slot=day*24+Number(parts.find(p=>p.type==='hour').value)
-    const group=profile.hours?.[slot]==='1'?preferred:other
+    const group=available(profile.hours,at)?preferred:other
     group.append(new Option(clock.format(at),String(at)))
   }
   select.replaceChildren(...[preferred,other].filter(g=>g.childElementCount))
+  for(const id of ['second','third']){
+    $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
+  }
+  $('moreTimes').open=false
   $('hoursHint').textContent=preferred.childElementCount
     ? 'Your saved hours appear first. Existing fixtures and invitations are excluded. Your opponent still needs to accept.'
     : 'No free slots in your saved hours over the next fortnight. Choose another time or edit your hours in the player area.'
@@ -64,6 +65,10 @@ function render(){
   for(const [id,card] of existing)if(!liveIds.has(id))card.remove()
   let position=0
   const now=Date.now()
+  const booked=new Set(records.flatMap(r=>{
+    const m=r.data()
+    return m.status==='accepted'||m.players[0]===uid ? times(m) : []
+  }))
   $('history').replaceChildren()
   let next=Infinity
   for(const record of records){
@@ -71,7 +76,9 @@ function render(){
     const over=m.confirmed.length===2, cancelled=m.status==='cancelled'
     const finished=over||cancelled
     const previous=existing.get(record.id)
-    const version=JSON.stringify([m.status,m.visits,m.confirmed,at,at<=now])
+    const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
+    if(choices)for(const choice of choices)next=Math.min(next,choice.at)
+    const version=JSON.stringify([m.status,m.visits,m.confirmed,at,at<=now,choices])
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
     if(!finished && previous && previous.dataset.version===version){
       if(active.children[position]!==previous)active.insertBefore(previous,active.children[position]||null)
@@ -95,15 +102,22 @@ function render(){
       tx.update(record.ref,patch)
     })
     node(card,'h3',name(0)+' v '+name(1))
-    node(card,'p',clock.format(at)+' · Ireland')
+    if(!choices)node(card,'p',clock.format(at)+' · Ireland')
     if(cancelled){node(card,'p','Cancelled');continue}
     if(m.status==='invited'){
-      node(card,'p',me?'You’ve been invited.':'Waiting for your opponent to accept.')
-      if(me)button(card,'Accept match',()=>{
-        if(records.some(r=>r.id!==record.id&&r.data().status==='accepted'&&r.data().at.toMillis()===at))
-          throw Error('You already have an accepted match at this hour.')
-        return change({status:'accepted'})
-      },true)
+      node(card,'p',!choices.length?'All offered times have passed. Close this invitation and propose a new time.':
+        me?'Choose a start time · Ireland':'Waiting for your opponent to choose a time · Ireland')
+      for(const choice of choices){
+        const label=clock.format(choice.at)
+        const line=node(card,'p',label)
+        if(!me)continue
+        if(choice.busy){line.append(' · Reserved by another fixture or outgoing invitation');continue}
+        line.append(choice.fits?' · Fits your saved hours':' · Outside your saved hours')
+        button(card,'Accept '+label,()=>{
+          if(choice.at<=Date.now())throw Error('This time has passed. Choose another time.')
+          return change({status:'accepted',at:Timestamp.fromMillis(choice.at)})
+        },choice.fits)
+      }
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
       continue
     }
@@ -173,11 +187,14 @@ async function start(){
   if($('invite'))$('invite').onsubmit=e=>{
     e.preventDefault()
     const other=$('opponent').value, at=Number($('time').value)
-    if(at<=Date.now())return notice('Choose a future start time.')
-    if(records.some(r=>r.data().status!=='cancelled'&&r.data().at.toMillis()===at))return notice('You already have a match or invitation at this hour.')
+    const extras=[$('second').value,$('third').value].filter(Boolean).map(Number)
+    const proposed=[at,...extras]
+    if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
+    if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
+    if(records.some(r=>times(r.data()).some(t=>proposed.includes(t))))return notice('You already have a match or invitation at one of these times.')
     act(async()=>{
       await addDoc(fixtures,{players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].text],
-        at:Timestamp.fromMillis(at),status:'invited',visits:[],left:[501,501],confirmed:[]})
+        at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]})
       $('book').open=false
     })
   }
