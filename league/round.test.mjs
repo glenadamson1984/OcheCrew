@@ -22,6 +22,19 @@ const player = (uid, slots = [], county = 5) => ({
   uid, county, hours: Array.from({length: 168}, (_, i) => slots.includes(i) ? '1' : '0').join('')
 })
 
+test('weekly offers respect both calendars and favour different days',()=>{
+  const weekOf='2026-12-14'
+  const iso=h=>new Date(Date.parse(weekOf)+h*3600000).toISOString()
+  const reserved=new Map([['a',new Set([Date.parse(iso(18))])],['b',new Set([Date.parse(iso(19))])]])
+  const schedule=slots=>countyRound(5,[player('a',slots),player('b',[18,19,20,21,44,68,92])],1,{weekOf,reserved}).fixtures[0]
+  const options=schedule([17,18,19,20,21,44,68,92])
+  assert.equal(options.startsAt,iso(20))
+  assert.deepEqual(options.alternatives,[iso(44),iso(68)])
+  assert.deepEqual(schedule([20,21,44]).alternatives,[iso(44),iso(21)])
+  assert.deepEqual(schedule([18,19]),{players:['a','b'],suggestedHour:null,startsAt:null,alternatives:[]})
+  assert.throws(()=>countyRound(5,[player('a')],1,{reserved}))
+})
+
 test('every pair plays once and byes rotate evenly for 1 to 32 players', () => {
   for (let n = 1; n <= 32; n++) {
     const roster = Array.from({length: n}, (_, i) => player(String(i)))

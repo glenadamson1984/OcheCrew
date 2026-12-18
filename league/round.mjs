@@ -1,8 +1,10 @@
 // Run against a fixed, verified county roster on the server. Update hours
 // between rounds, but keep the same UIDs throughout a round-robin cycle.
 // Slots follow the profile's Monday-first Irish local week, starting at 0.
-export function countyRound(county, players, round, {weekOf, notBefore = 0} = {}) {
+export function countyRound(county, players, round, {weekOf, notBefore = 0, reserved = new Map()} = {}) {
   const starts = weekOf === undefined ? null : irishWeek(weekOf)
+  if (!(reserved instanceof Map) || (reserved.size && !starts))
+    throw new TypeError('Reservations require a dated week and a map of player IDs to booked timestamps')
   if (!Number.isFinite(notBefore) || (notBefore && !starts))
     throw new RangeError('A timestamp cutoff requires a dated week')
   if (!Number.isInteger(county) || county < 0 || county >= 32)
@@ -14,6 +16,8 @@ export function countyRound(county, players, round, {weekOf, notBefore = 0} = {}
       throw new Error('Missing or duplicate player ID')
     if (typeof availability !== 'string' || !/^[01]{168}$/.test(availability))
       throw new Error('Invalid weekly availability')
+    if (reserved.has(uid) && !(reserved.get(uid) instanceof Set))
+      throw new TypeError('Expected a set of booked timestamps')
     hours.set(uid, availability)
   }
   const ids = [...hours.keys()].sort()
@@ -33,17 +37,27 @@ export function countyRound(county, players, round, {weekOf, notBefore = 0} = {}
       continue
     }
     const left = hours.get(a), right = hours.get(b)
-    let suggestedHour = null
+    const shared = []
     for (let slot = 0; slot < 168; slot++) {
       if (starts && (starts[slot] === null || starts[slot] < notBefore)) continue
-      if (left[slot] === '1' && right[slot] === '1') {
-        suggestedHour = slot
-        break
-      }
+      if (left[slot] !== '1' || right[slot] !== '1') continue
+      if (starts && (reserved.get(a)?.has(starts[slot]) || reserved.get(b)?.has(starts[slot]))) continue
+      shared.push(slot)
     }
+    const suggestedHour = shared[0] ?? null
     // A missing suggestion requires rescheduling, never an automatic loss.
     const fixture = {players: [a, b], suggestedHour}
-    if (starts) fixture.startsAt = suggestedHour === null ? null : new Date(starts[suggestedHour]).toISOString()
+    if (starts) {
+      const iso = slot => new Date(starts[slot]).toISOString()
+      fixture.startsAt = suggestedHour === null ? null : iso(suggestedHour)
+      // Offer different days first, filling any spare choices with nearby hours.
+      const days = new Map()
+      for (const slot of shared) {
+        const day = Math.floor(slot / 24)
+        if (!days.has(day)) days.set(day,slot)
+      }
+      fixture.alternatives = [...new Set([...days.values(),...shared])].slice(1,3).map(iso)
+    }
     fixtures.push(fixture)
   }
   return {county, round, rounds, fixtures, bye}
