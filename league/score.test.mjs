@@ -59,6 +59,33 @@ test('personal records count confirmed legs and separate each player’s visits'
   assert.equal(playerRecord(records,'c').played,0)
 })
 
+test('selected doubles find the shortest available route without changing league checkouts',()=>{
+  assert.equal(checkout(52,2,'D16'),'S20 → D16')
+  assert.equal(checkout(170,3,'D20'),null)
+  assert.equal(checkout(40,2,'S20'),null)
+  const numbers=Array.from({length:20},(_,i)=>i+1)
+  const darts=new Set([25,50,...numbers.flatMap(n=>[n,n*2,n*3])])
+  for(const end of [...numbers.map(n=>2*n),50]){
+    const label=end===50?'Bull':'D'+end/2
+    const possible=new Set([end])
+    for(let count=1;count<=3;count++){
+      for(let left=2;left<=170;left++){
+        const route=checkout(left,count,label)
+        assert.equal(!!route,possible.has(left))
+        if(!route)continue
+        const hits=route.split(' → ')
+        assert.equal(hits.at(-1),label)
+        assert.ok(hits.length<=count)
+        if(count>1&&hits.length===count)assert.equal(checkout(left,count-1,label),null)
+        const value=h=>h==='Bull'?50:h==='25'?25:Number(h.slice(1))*({S:1,D:2,T:3}[h[0]])
+        assert.equal(hits.reduce((sum,h)=>sum+value(h),0),left)
+      }
+      if(count<3)for(const subtotal of [...possible])for(const dart of darts)possible.add(subtotal+dart)
+    }
+  }
+  assert.equal(checkout(170),'T20 → T20 → Bull')
+})
+
 test('checkout hints reach the target on a double and match all possible finishes',()=>{
   assert.equal(checkout(170),'T20 → T20 → Bull')
   assert.equal(checkout(100,1),null)

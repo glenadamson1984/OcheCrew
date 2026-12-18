@@ -75,17 +75,27 @@ const targets=[...numbers.map(n=>[3*n,'T'+n]),...numbers.map(n=>[n,'S'+n]),[25,'
 const dart=new Set([0,...targets.map(([score])=>score)])
 const totals=new Set()
 for(const a of dart) for(const b of dart) for(const c of dart) totals.add(a+b+c)
-const finishes=new Map(doubles.map(([value,label])=>[value,[label]]))
-for(let length=2;length<=3;length++){
-  for(const [score,label] of targets){
-    for(const [remaining,route] of finishes){
-      if(route.length===length-1&&!finishes.has(score+remaining))
-        finishes.set(score+remaining,[label,...route])
+function finishRoutes(endings){
+  const routes=new Map(endings.map(([value,label])=>[value,[label]]))
+  for(let length=2;length<=3;length++){
+    for(const [score,label] of targets){
+      for(const [remaining,route] of routes){
+        if(route.length===length-1&&!routes.has(score+remaining))
+          routes.set(score+remaining,[label,...route])
+      }
     }
   }
+  return routes
 }
-export function checkout(points,darts=3){
-  const route=finishes.get(points)
+const finishes=finishRoutes(doubles)
+const byDouble=new Map([['',finishes]])
+export function checkout(points,darts=3,preferred=''){
+  if(!byDouble.has(preferred)){
+    const target=doubles.find(([,label])=>label===preferred)
+    if(!target)return null
+    byDouble.set(preferred,finishRoutes([target]))
+  }
+  const route=byDouble.get(preferred).get(points)
   return route&&route.length<=darts?route.join(' → '):null
 }
 

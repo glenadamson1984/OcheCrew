@@ -5,14 +5,14 @@
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/guide.css">
 <title>501 Darts Checkout Calculator and Double-Out Rules | OcheCrew</title>
-<meta name="description" content="Find a finish with one, two or three darts left. Learn how to score a leg of 501, handle a bust and check out on a double or bull.">
+<meta name="description" content="Find a 501 checkout with one, two or three darts left. Choose your favourite double and see how to recover if you hit a single. Free, no sign-up.">
 <link rel="canonical" href="https://ochecrew.ie/501.html">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OcheCrew">
 <meta property="og:url" content="https://ochecrew.ie/501.html">
 <meta property="og:title" content="501 Darts Checkout Calculator and Double-Out Rules | OcheCrew">
-<meta property="og:description" content="Find a finish with one, two or three darts left. Learn how to score a leg of 501, handle a bust and check out on a double or bull.">
+<meta property="og:description" content="Find a 501 checkout with one, two or three darts left. Choose your favourite double and see how to recover if you hit a single. Free, no sign-up.">
 <meta property="og:image" content="https://ochecrew.ie/icon-512.png">
 <meta property="og:image:alt" content="OcheCrew logo">
 <meta name="twitter:card" content="summary">
@@ -24,9 +24,13 @@
 <form onsubmit="return false">
 <label>Points remaining<input id="points" type="number" inputmode="numeric" min="2" max="501" value="170" required></label>
 <label>Darts left<select id="darts"><option>3</option><option>2</option><option>1</option></select></label>
-<output for="points darts" id="route" aria-live="polite">T20 → T20 → Bull</output>
+<label>Finish on<select id="finish"><option value="">Any double</option></select></label>
+<output for="points darts finish" id="route" aria-live="polite">T20 → T20 → Bull</output>
+<div style="grid-column:1/-1" id="recovery" aria-live="polite"></div>
 </form>
 <p>T means treble, D means double and S means single. Bull scores 50. The outer bull scores 25 and cannot finish a double-out leg.</p>
+<h2>How do I leave double 16?</h2>
+<p>With 52 left, hit single 20 to leave 32. Aim for double 16. If you land inside the wire in single 16, you still have a shot at double 8. Choose D16 above to practise that finish from other scores.</p>
 <h2>How to score a leg of 501</h2>
 <p>Each player starts on 501. Take turns throwing up to three darts and subtract the visit total from your own score. The first player to reach exactly zero on a double wins the leg.</p>
 <h2>What counts as a bust?</h2>
