@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    function profile(uid) { return /databases/$(db)/documents/players/$(uid); }
+    match /players/{uid} {
+      allow get: if owner(uid);
+      allow delete: if owner(uid) && !existsAfter(/databases/$(db)/documents/members/$(uid));
+      allow create, update: if owner(uid) && valid() && (!exists(profile(uid)) || request.resource.data.county == resource.data.county);
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['alias','county','ageBand','level','hours']) && d.alias is string && d.alias.size() >= 2 && d.alias.size() <= 32 && d.county is int && d.county >= 0 && d.county < 32 && d.ageBand in ['18–24','25–34','35–44','45–54','55–64','65+'] && d.level in ['New player','Pub player','League player'] && d.hours is string && d.hours.matches('^[01]{168}$');
+      }
+    }
+    match /members/{uid} {
+      allow read: if verified() && get(profile(request.auth.uid)).data.county == resource.data.county;
+      allow create, update: if verified() && owner(uid) && request.resource.data.keys().hasOnly(['county','alias']) && request.resource.data.county == getAfter(profile(uid)).data.county && request.resource.data.alias == getAfter(profile(uid)).data.alias;
+      allow delete: if owner(uid);
+    }
+  }
+}

@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en-IE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/icon-32.png" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#092923">
+<meta property="og:title" content="OcheCrew · Join your county’s darts league">
+<meta property="og:description" content="Free online darts registration across all 32 counties of Ireland. Choose your county and set your weekly hours.">
+<meta property="og:image" content="https://ochecrew.com/league-preview.png">
+<title>OcheCrew · League planner demo</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Create a singles darts league for 2–32 players with OcheCrew. Generate fixtures, enter scores and track standings in your browser.">
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px 5vw 60px;max-width:1240px;background:#101d20;color:#f7f5ea;font:16px/1.5 system-ui}
+header,nav,.match,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,footer{padding:14px 0;border-bottom:1px solid #405154}
+a,small{color:#bbf883;font-weight:700;text-decoration:none}
+small,header{letter-spacing:2px;font-size:12px;text-transform:uppercase}
+.hero{position:relative;overflow:hidden;padding:48px 0}
+.board{position:absolute;right:3%;top:7%;width:26%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#f65 3%,#398 3% 7%,transparent 7%),repeating-conic-gradient(from -9deg,#f5ebcd 0 18deg,#253336 18deg 36deg);border:10px solid #071113;transform:rotate(18deg)}
+.board:after{content:"";position:absolute;inset:17%;border:10px solid #129775;border-radius:50%;box-shadow:0 0 0 4vw #101d2044,0 0 0 5vw #ff7053}
+h1{font:900 clamp(42px,6.8vw,86px)/1 system-ui;letter-spacing:-.065em;margin:14px 0}
+p,footer{color:#bed0ce;max-width:60ch}
+.hero p{width:63%}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid #527072;background:#112225;border-radius:9px;padding:10px}
+#round{min-width:0;font-weight:700}
+@media print{#round{color:black;background:white;border:0;appearance:none}}
+button{cursor:pointer;font-weight:700}
+button:hover{border-color:#bbf883}
+button:disabled{opacity:.4;cursor:default}
+progress{width:100%;height:10px;accent-color:#bbf883}
+#summary{margin:12px 0 0;font-weight:600}
+#jump{margin-bottom:14px;font-size:14px}
+#restore,#status{overflow-wrap:anywhere;max-width:100%}
+.primary{background:#bbf883;color:#122326;border:0;padding:12px 18px}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+section,form{padding:clamp(14px,2vw,26px);border-radius:18px;background:#1a2d30;border:1px solid #31494b}
+h2{margin:0 0 16px;letter-spacing:-1px}
+.match{padding:16px 0;border-top:1px solid #385054;display:grid;grid-template-columns:1fr 56px 56px 1fr}
+.match span:last-of-type{text-align:right}
+span,td{overflow-wrap:anywhere}
+input{width:100%;text-align:center;font-weight:800;padding:10px 0;color:#bbf883}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:10px 4px;border-bottom:1px solid #385054}
+th{font-size:13px;color:#bed0ce}
+td:first-child,th:first-child{text-align:left;width:46%}
+td:last-child{color:#bbf883;font-weight:bold}
+textarea:not([hidden]){display:block;width:100%;margin:10px 0}
+footer{max-width:none;flex-wrap:wrap;margin-top:18px;font-size:14px}
+@media(max-width:820px){main{grid-template-columns:1fr}.board{width:110px;right:-30px;top:12px}.hero{padding:22px 0}.hero p{width:auto}h1{max-width:70%}.match{gap:5px;grid-template-columns:1fr 44px 44px 1fr}header{letter-spacing:1px}}
+@media print{body,td:last-child,th,p,small,input{color:black}button,form,.board,footer{display:none}section{break-inside:avoid}}
+#club{margin:20px 0;background:linear-gradient(120deg,#124837,#163032)}
+#club summary{cursor:pointer;font-weight:750;font-size:20px}
+#club label{display:inline-grid;gap:5px;margin:8px 10px 8px 0;max-width:100%}
+#club select{max-width:100%;min-width:0}
+#days{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#hours{display:grid;grid-template-columns:repeat(auto-fit,minmax(73px,1fr));gap:5px}
+#club button[aria-pressed=true]{background:#bbf883;color:#102520}
+#countyCount{overflow-wrap:anywhere}
+#times{padding-left:20px;overflow-wrap:anywhere}
+#times li{margin:8px 0}
+#exchange,#reply{padding:16px 0;border-block:1px solid #527072;margin:16px 0}
+#exchange button,#reply button{margin:4px 0}
+#club{padding:clamp(14px,2vw,26px);border-radius:18px;overflow-wrap:anywhere}
+#club summary{list-style-position:inside}
+#club summary:focus-visible,button:focus-visible{outline:3px solid #ffb072}
+#guestTitle{font-size:clamp(38px,6vw,66px);margin:24px 0}
+#club textarea{min-height:76px}
+.guest .host,.guest .hero,.guest main,.guest footer,.guest #club summary{display:none}
+.overlap{grid-column:1/-1;color:#bbf883;font-size:14px}
+#countyCount{color:#bbf883;font-size:15px;display:block}
+@media print{#club{display:none}}
+</style>
+<header><a href="./">← OcheCrew</a> Demo · Ireland</header>
+<div class="hero"><div class="board" aria-hidden="true"></div>
+<small>Local demo · All 32 counties</small><h1>League planner</h1>
+<p>Only this browser saves your edits. Nothing here affects official fixtures or rankings. Use nicknames and share demo links only with people you trust.</p>
+<button class="primary" id="create">Create a demo league ↗</button></div>
+<div id="guestIntro" hidden>
+<h1 id="guestTitle">When can you play?</h1>
+<p>Choose your usual one-hour slots in Irish local time. Pick as many days as you like, then send the reply link back privately. No account needed.</p>
+</div>
+<form hidden>
+<label>League name<input required maxlength="60" name="league" placeholder="Thursday night singles"></label>
+<label>Players · one name per line (2–32)<textarea rows="6" required maxlength="1024" name="players"></textarea></label>
+<button class="primary">Generate fixtures</button> <button type="button" id="cancel">Cancel</button>
+</form>
+<details id="club">
+<summary>Try player scheduling <span id="countyCount"></span></summary>
+<div class="host">
+<p>Select a player and send them their own link, or enter their usual free hours here. Times are local to Ireland.</p>
+<label>Player<select id="who"></select></label>
+<div id="exchange">
+<button id="invite" class="primary">Copy player invite</button>
+<p id="inviteStatus" role="status">Each link is for one player. Send it privately. The link leaves out the rest of your squad.</p>
+<textarea hidden readonly id="inviteLink" aria-label="Player invitation link"></textarea>
+<details id="pasteReply"><summary>Import a player's reply</summary>
+<p>Paste the reply link here on the device and browser where you created the league. You’ll see the player and hours before saving.</p>
+<textarea aria-label="Reply link" id="incoming" placeholder="Paste reply link"></textarea>
+<button id="review">Review reply</button>
+<p id="reviewText" role="status"></p>
+<button class="primary" id="apply" hidden>Save availability</button>
+</details></div></div>
+<label>County<select id="county"><option value="">Choose a county</option></select></label>
+<div id="days" aria-label="Day of the week"></div>
+<div id="hours" class="actions"></div>
+<p id="selectedTimes"></p>
+<div id="reply" hidden>
+<button class="primary" id="sendBack">Copy reply link</button>
+<p id="replyStatus" role="status">Anyone with the reply link can read your county and hours. Send it only to your organiser.</p>
+<textarea hidden readonly id="replyLink" aria-label="Player reply link"></textarea>
+</div>
+<div class="host">
+<h3>Opponents with a shared hour</h3>
+<ul id="times" aria-live="polite"></ul>
+<p>Suggestions for unplayed fixtures across all rounds. Each pairing is an alternative. No match is booked automatically.</p>
+</div>
+</details>
+<p id="status" role="status"></p>
+<main>
+<section><small id="title"></small><h2>Fixtures</h2>
+<div id="summary" role="status"></div>
+<progress aria-label="Matches completed"></progress>
+<button id="jump" hidden>Go to first unfinished match ↓</button>
+<nav><button id="prev" aria-label="Previous round">←</button><select id="round" aria-label="Jump to round"></select><button id="next" aria-label="Next round">→</button></nav>
+<div id="matches"></div><p>Enter both scores to count a match. Clear a score to reopen it.</p></section>
+<section><small>League table</small><h2>Standings</h2>
+<table><thead><tr><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>+/−</th><th>Pts</th></tr></thead><tbody></tbody></table>
+<p>Win 2 pts · Draw 1 pt · Loss 0 pts<br>Level on points? Leg difference decides.</p></section>
+</main>
+<footer>Saved in this browser only. No account or syncing.
+<button id="restore" hidden></button>
+<button id="copy">Copy round</button>
+<button onclick="window.print()">Print round & table</button></footer>
+<textarea hidden readonly id="shareText" aria-label="Round to copy manually" rows="8"></textarea>
+<script>
+const $=s=>document.querySelector(s), key='ms-darts-v1'
+const guest=new URLSearchParams(location.search).has('availability')
+const tokenPattern=/^[a-f0-9-]{36}$/
+const inviteId=location.hash.slice(1)
+function schedule(name,players){
+  const order=players.map((_,i)=>i), rounds=[]
+  if(order.length%2) order.push(null)
+  for(let r=1;r<order.length;r++){
+    const pairs=order.slice(0,order.length/2).map((a,i)=>[a,order.at(-1-i),'',''])
+    rounds.push(pairs)
+    order.splice(1,0,order.pop())
+  }
+  return {name,players,rounds,index:0}
+}
+let state,previous
+const backupKey=key+'-previous'
+try{previous=JSON.parse(localStorage.getItem(backupKey))}catch{}
+try{state=JSON.parse(localStorage.getItem(key))}catch{}
+state??=schedule('Sample league',['Aoife','Conor','Niamh','Patrick','Orla','Finn'])
+if(guest)state={name:'Availability',players:['You'],rounds:[[]],index:0}
+function element(tag,value){
+  const node=document.createElement(tag)
+  node.textContent=value
+  return node
+}
+function standings(){
+  const rows=state.players.map(name=>[name,0,0,0,0,0,0])
+  let total=0,played=0,unfinished=null
+  for(const pair of state.rounds.flat()){
+    const [a,b,x,y]=pair
+    if(a===null||b===null)continue
+    total++
+    if(x===''||y===''){
+      unfinished??=pair
+      continue
+    }
+    played++
+    for(const [id,d] of [[a,x-y],[b,y-x]]){
+      const row=rows[id]
+      row[1]++
+      row[3-Math.sign(d)]++
+      row[5]+=d
+      row[6]+=1+Math.sign(d)
+    }
+  }
+  $('#summary').textContent=played+' of '+total+' matches played'+(played===total?' · League complete':'')
+  $('progress').max=total
+  $('progress').value=played
+  $('#jump').hidden=unfinished===null
+  $('#jump').onclick=()=>{
+    state.index=state.rounds.findIndex(round=>round.includes(unfinished))
+    render()
+    const player=unfinished[unfinished[2]===''?0:1]
+    $('[data-player="'+player+'"]').focus()
+  }
+  rows.sort((a,b)=>b[6]-a[6]||b[5]-a[5])
+  $('tbody').replaceChildren()
+  for(const row of rows){
+    const tr=document.createElement('tr')
+    tr.append(...row.map(v=>element('td',v)))
+    $('tbody').append(tr)
+  }
+  refreshClub()
+  if(guest)return
+  try{localStorage.setItem(key,JSON.stringify(state))}
+  catch{$('#status').textContent='Browser storage unavailable. Changes will be lost on reload.'}
+}
+const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
+for(const county of counties)$('#county').add(new Option(county,county))
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+const clock=h=>String(h).padStart(2,'0')+':00'
+const when=s=>days[Math.floor(s/24)]+' '+clock(s%24)
+let day=0
+function sharedHours(a,b){
+  return state.profiles[a].slots.filter(s=>state.profiles[b].slots.includes(s))
+}
+function refreshClub(){
+  $('#replyLink').hidden=true
+  $('#sendBack').disabled=!state.profiles[0].slots.length
+  if(guest)$('#replyStatus').textContent='Send the link privately. Anyone with it can read your county and hours.'
+  for(const note of document.querySelectorAll('.overlap')){
+    const [a,b,x,y]=state.rounds[state.index][note.dataset.fixture]
+    const hours=sharedHours(a,b)
+    note.hidden=x!==''||y!==''||!state.profiles[a].slots.length||!state.profiles[b].slots.length
+    note.textContent=hours.length?'Both free · '+hours.map(when).join(', '):'No shared hours yet'
+  }
+  const id=Number($('#who').value)
+  const profile=state.profiles[id]
+  const count=new Set(state.profiles.map(p=>p.county).filter(Boolean)).size
+  $('#countyCount').textContent=count+' of 32 counties in '+state.name
+  $('#county').value=profile.county
+  for(const [i,button] of [...$('#days').children].entries())button.setAttribute('aria-pressed',String(i===day))
+  for(const [h,button] of [...$('#hours').children].entries())button.setAttribute('aria-pressed',String(profile.slots.includes(day*24+h)))
+  $('#selectedTimes').textContent=profile.slots.length?'Available for one hour at '+profile.slots.map(when).join(', '):'Select one or more hourly start times.'
+  const matches=[]
+  state.rounds.forEach((round,r)=>{
+    for(const [a,b,x,y] of round){
+      if(a===null||b===null||x!==''||y!==''||(a!==id&&b!==id))continue
+      const other=a===id?b:a
+      const opponent=state.profiles[other]
+      const shared=sharedHours(id,other)
+      if(shared.length)matches.push({other,r,shared,county:opponent.county})
+    }
+  })
+  const list=$('#times')
+  list.replaceChildren()
+  if(!matches.length)list.append(element('li','No overlap yet. Add hours for another player or try a different day.'))
+  for(const {other,r,shared,county} of matches.sort((a,b)=>a.shared[0]-b.shared[0])){
+    const item=element('li',state.players[other]+(county?' · '+county:'')+' — '+shared.map(when).join(', ')+' ')
+    const button=element('button','Round '+(r+1)+' ↓')
+    button.onclick=()=>{
+      state.index=r
+      render()
+      const score=$('[data-player="'+id+'"]')
+      score.focus({preventScroll:true})
+      score.scrollIntoView({block:'center'})
+    }
+    item.append(button)
+    list.append(item)
+  }
+}
+days.forEach((label,i)=>{
+  const button=element('button',label)
+  button.onclick=()=>{day=i;refreshClub()}
+  $('#days').append(button)
+})
+for(let h=0;h<24;h++){
+  const button=element('button',clock(h))
+  button.onclick=()=>{
+    const profile=state.profiles[Number($('#who').value)]
+    const slot=day*24+h
+    profile.slots=profile.slots.includes(slot)?profile.slots.filter(s=>s!==slot):[...profile.slots,slot].sort((a,b)=>a-b)
+    standings()
+  }
+  $('#hours').append(button)
+}
+function clearExchange(){
+  $('#inviteLink').hidden=true
+  $('#inviteStatus').textContent='Send the personal link privately to '+state.players[$('#who').value]+'.'
+  $('#incoming').value=''
+  $('#reviewText').textContent=''
+  $('#apply').hidden=true
+}
+$('#who').onchange=()=>{clearExchange();refreshClub()}
+$('#county').onchange=()=>{
+  state.profiles[Number($('#who').value)].county=$('#county').value
+  standings()
+}
+function roundText(){
+  const {name,players,rounds,index}=state
+  const lines=rounds[index].map(([a,b,x,y])=>{
+    if(a===null||b===null)return players[a??b]+' has a bye'
+    const score=x===''||y===''?'vs':x+'–'+y
+    return players[a]+' '+score+' '+players[b]
+  })
+  return [name+' · Round '+(index+1),...lines].join('\n')
+}
+$('#copy').onclick=async()=>{
+  const text=roundText()
+  const field=$('#shareText')
+  field.hidden=true
+  try{
+    await navigator.clipboard.writeText(text)
+    $('#status').textContent='Round copied. Paste it into your group chat.'
+    $('#copy').textContent='Copied ✓'
+    setTimeout(()=>$('#copy').textContent='Copy round',2000)
+  }catch{
+    if(text!==roundText())return
+    field.value=text
+    field.hidden=false
+    field.focus()
+    field.select()
+    $('#status').textContent='Use Copy on the selected round below.'
+  }
+}
+function render(){
+  $('#shareText').hidden=true
+  $('#restore').hidden=!previous
+  if(previous)$('#restore').textContent='Switch back to '+previous.name
+  const {rounds,index,players}=state
+  state.profiles??=players.map(()=>({county:'',slots:[]}))
+  const current=$('#who').value
+  $('#who').replaceChildren(...players.map((name,i)=>new Option(name,i)))
+  if(players[current])$('#who').value=current
+  $('#title').textContent=state.name==='Sample league'?'Sample league · Fictional players':state.name
+  $('#round').replaceChildren(...rounds.map((_,i)=>new Option('Round '+(i+1)+' of '+rounds.length,i)))
+  $('#round').value=String(index)
+  $('#prev').disabled=index===0
+  $('#next').disabled=index===rounds.length-1
+  $('#matches').replaceChildren()
+  for(const [fixture,pair] of rounds[index].entries()){
+    const [a,b]=pair
+    if(a===null||b===null){
+      $('#matches').append(element('p',players[a??b]+' has a bye'))
+      continue
+    }
+    const line=document.createElement('div')
+    line.className='match'
+    line.append(element('span',players[a]))
+    for(const i of [0,1]){
+      const box=document.createElement('input')
+      box.inputMode='numeric'
+      box.dataset.player=pair[i]
+      box.maxLength=2
+      box.placeholder='–'
+      box.value=pair[i+2]
+      box.setAttribute('aria-label',players[pair[i]]+' legs won')
+      box.oninput=()=>{
+        $('#shareText').hidden=true
+        if(!/^\d{0,2}$/.test(box.value))box.value=pair[i+2]
+        pair[i+2]=box.value
+        standings()
+      }
+      line.append(box)
+    }
+    line.append(element('span',players[b]))
+    const note=element('div','')
+    note.className='overlap'
+    note.dataset.fixture=fixture
+    line.append(note)
+    $('#matches').append(line)
+  }
+  standings()
+}
+$('#round').onchange=e=>{state.index=Number(e.target.value);render()}
+$('#next').onclick=()=>{state.index++;render()}
+$('#prev').onclick=()=>{state.index--;render()}
+const form=$('form')
+function switchLeague(next){
+  let oldBackup
+  try{
+    oldBackup=localStorage.getItem(backupKey)
+    localStorage.setItem(backupKey,JSON.stringify(state))
+    try{localStorage.setItem(key,JSON.stringify(next))}
+    catch(error){
+      if(oldBackup===null)localStorage.removeItem(backupKey)
+      else localStorage.setItem(backupKey,oldBackup)
+      throw error
+    }
+  }catch{
+    $('#status').textContent='Could not save a backup. Your current league is still open.'
+    return
+  }
+  previous=state
+  state=next
+  form.hidden=true
+  $('#status').textContent='Opened '+state.name+'. Switch back to '+previous.name+' below the table.'
+  render()
+  clearExchange()
+}
+$('#restore').onclick=()=>switchLeague(previous)
+$('#create').onclick=()=>{form.hidden=false;form.elements.league.focus()}
+$('#cancel').onclick=()=>form.hidden=true
+form.onsubmit=e=>{
+  e.preventDefault()
+  const names=form.elements.players.value.split('\n').map(n=>n.trim()).filter(Boolean)
+  const title=form.elements.league.value.trim()
+  if(!title||names.length<2||names.length>32||new Set(names.map(n=>n.toLowerCase())).size!==names.length)
+    return alert('Enter a league name and 2–32 distinct player names.')
+  if(previous&&!confirm('Creating this league will delete the older backup of '+previous.name+'. Your current league will become the new backup. Continue?'))return
+  switchLeague(schedule(title,names))
+}
+async function copyLink(url,field,status,message){
+  field.value=url.href
+  field.hidden=false
+  try{
+    await navigator.clipboard.writeText(url.href)
+    status.textContent=message
+  }catch{
+    status.textContent='Select and copy the link below.'
+    field.focus()
+    field.select()
+  }
+}
+$('#invite').onclick=()=>{
+  const i=Number($('#who').value)
+  const profile=state.profiles[i]
+  profile.invite??=crypto.randomUUID()
+  standings()
+  try{
+    if(JSON.parse(localStorage.getItem(key))?.profiles[i].invite!==profile.invite)throw Error()
+  }catch{
+    $('#inviteStatus').textContent='Enable browser storage before inviting players.'
+    return
+  }
+  const url=new URL('?availability=1',location.href)
+  url.hash=profile.invite
+  copyLink(url,$('#inviteLink'),$('#inviteStatus'),'Invite copied for '+state.players[i]+'. Send it privately.')
+}
+$('#sendBack').onclick=()=>{
+  const {county,slots}=state.profiles[0]
+  const url=new URL(location.pathname,location.href)
+  url.hash='reply='+[inviteId,counties.indexOf(county),...slots].join(',')
+  copyLink(url,$('#replyLink'),$('#replyStatus'),'Copied. Send this link to your organiser to finish.')
+}
+$('#incoming').oninput=()=>{$('#apply').hidden=true;$('#reviewText').textContent=''}
+$('#review').onclick=()=>{
+  $('#apply').hidden=true
+  const raw=$('#incoming').value.trim()
+  const fail=message=>$('#reviewText').textContent=message
+  let url
+  try{url=new URL(raw)}catch{return fail('Paste the complete reply link.')}
+  if(url.origin!==location.origin||url.pathname!==location.pathname||!url.hash.startsWith('#reply=')||raw.length>1000)
+    return fail('Use a reply link from this planner.')
+  const [id,c,...values]=url.hash.slice(7).split(',')
+  const i=state.profiles.findIndex(p=>p.invite===id)
+  if(!tokenPattern.test(id)||i<0)return fail('No matching invite. Open the original league on the browser that sent the invite.')
+  const county=counties[Number(c)]
+  if((c!=='-1'&&(!county||!/^\d+$/.test(c)))||!values.length||values.some(v=>!/^\d{1,3}$/.test(v)||Number(v)>167))
+    return fail('Invalid hours or county. Ask for a fresh reply.')
+  const slots=[...new Set(values.map(Number))].sort((a,b)=>a-b)
+  const player=state.players[i]
+  $('#reviewText').textContent='Replace hours for '+player+(county?' · '+county:'')+'? '+slots.map(when).join(', ')
+  $('#apply').hidden=false
+  $('#apply').onclick=()=>{
+    if(state.profiles[i]?.invite!==id||$('#incoming').value.trim()!==raw)return
+    Object.assign(state.profiles[i],{slots,...(county?{county}:{})})
+    $('#who').value=String(i)
+    day=Math.floor(slots[0]/24)
+    clearExchange()
+    standings()
+    $('#reviewText').textContent='Updated '+player+'. Shared hours appear below.'
+  }
+}
+if(guest){
+  document.body.classList.add('guest')
+  $('#guestIntro').hidden=false
+  if(!tokenPattern.test(inviteId)){
+    $('#guestTitle').textContent='Incomplete invitation'
+    $('#guestIntro p').textContent='Ask your organiser for the full link.'
+    $('#club').hidden=true
+  }else{
+    $('#club').open=true
+    $('#reply').hidden=false
+  }
+}
+render()
+function openReply(){
+  if(guest||!location.hash.startsWith('#reply='))return
+  $('#club').open=true
+  $('#pasteReply').open=true
+  $('#incoming').value=location.href
+  $('#review').click()
+  $('#reviewText').scrollIntoView({block:'center'})
+  history.replaceState(null,'',location.pathname+location.search)
+}
+window.addEventListener('hashchange',openReply)
+openReply()
+</script>
+</html>

@@ -1,0 +1,175 @@
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
+import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
+
+const app=initializeApp({
+  apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
+  authDomain:'ochecrew.firebaseapp.com',projectId:'ochecrew',
+  appId:'1:431060381379:web:c61c2422628e0719653c76'
+})
+const auth=getAuth(app), db=getFirestore(app)
+const $=id=>document.getElementById(id)
+const notice=text=>$('notice').textContent=text
+// These indexes are persisted in Firestore. Never reorder them.
+const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
+counties.forEach((name,i)=>$('county').add(new Option(name,i)))
+let day=0, saved, registering=false
+const hours=Array(168).fill('0')
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+const clock=h=>String(h).padStart(2,'0')+':00'
+function paint(){
+  Array.from($('days').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(day===i)))
+  Array.from($('hours').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(hours[day*24+i]==='1')))
+  $('selection').textContent=hours.flatMap((v,i)=>v==='1'?[days[Math.floor(i/24)]+' '+clock(i%24)]:[]).join(' · ')||'No hours selected yet'
+}
+function buttons(id,labels,choose){
+  labels.forEach((label,i)=>{
+    const b=document.createElement('button')
+    b.type='button'
+    b.textContent=label
+    b.onclick=()=>{choose(i);paint()}
+    $(id).append(b)
+  })
+}
+buttons('days',days,i=>day=i)
+buttons('hours',Array.from({length:24},(_,i)=>clock(i)),i=>{
+  const slot=day*24+i
+  hours[slot]=hours[slot]==='1'?'0':'1'
+})
+function mode(){
+  registering=location.hash==='#register'
+  $('heading').textContent=registering?'Join OcheCrew':'Welcome back'
+  $('intro').textContent=registering?'Create your login, verify your email and choose your county.':'Sign in to manage your county entry and playing hours.'
+  $('enter').textContent=registering?'Create free account':'Sign in'
+  $('toggle').href=registering?'#login':'#register'
+  $('toggle').textContent=registering?'Already registered? Sign in':'Create account'
+  $('password').autocomplete=registering?'new-password':'current-password'
+  $('password').minLength=registering?10:1
+  $('hint').hidden=!registering
+  $('reset').hidden=registering
+}
+window.addEventListener('hashchange',mode)
+mode()
+function report(e){
+  const messages={
+    'auth/email-already-in-use':'Try signing in or resetting your password.',
+    'auth/invalid-credential':'Check your email and password or reset your password.',
+    'auth/too-many-requests':'Please wait before trying again.',
+    'auth/requires-recent-login':'Sign out and sign back in before deleting your account.',
+    'auth/weak-password':'Choose a stronger password.',
+    'permission-denied':'Access denied. Refresh and check your email verification.',
+    'auth/network-request-failed':'Check your connection and try again.'
+  }
+  notice(messages[e.code]||'Could not complete this step. Refresh and try again.')
+}
+function action(id,fn){
+  const el=$(id)
+  const isForm=el.tagName==='FORM'
+  el[isForm?'onsubmit':'onclick']=async event=>{
+    event.preventDefault()
+    if(el.dataset.busy)return
+    el.dataset.busy='yes'
+    const btn=isForm?event.submitter:el
+    if(btn)btn.disabled=true
+    notice('Working…')
+    try{await fn()}catch(e){report(e)}
+    finally{delete el.dataset.busy;if(btn)btn.disabled=false}
+  }
+}
+const player=()=>doc(db,'players',auth.currentUser.uid)
+const member=()=>doc(db,'members',auth.currentUser.uid)
+async function table(){
+  const county=saved.county
+  const list=await getDocs(query(collection(db,'members'),where('county','==',county)))
+  const body=document.querySelector('tbody')
+  body.replaceChildren()
+  for(const entry of list.docs.sort((a,b)=>a.data().alias.localeCompare(b.data().alias,'en'))){
+    const row=body.insertRow()
+    row.insertCell().textContent=entry.data().alias+(entry.id===auth.currentUser.uid?' (you)':'')
+    row.insertCell().textContent='0'
+    row.insertCell().textContent='0'
+  }
+  $('leagueName').textContent=counties[county]+' league'
+  $('count').textContent=list.size===1?'You’re the first player in your county.':list.size+' registered players'
+  $('league').hidden=false
+}
+async function start(){
+  const user=auth.currentUser
+  notice('')
+  $('login').hidden=!!user
+  $('settings').hidden=$('logout').hidden=!user
+  if(!user)return
+  $('verify').hidden=user.emailVerified
+  if(!user.emailVerified){
+    $('sent').textContent='Verify '+user.email+' to continue.'
+    return
+  }
+  saved=(await getDoc(player())).data()
+  if(saved){
+    $('alias').value=saved.alias
+    $('county').value=saved.county
+    $('county').disabled=true
+    $('age').value=saved.ageBand
+    $('level').value=saved.level
+    hours.splice(0,168,...saved.hours)
+    $('profileTitle').textContent='My player profile'
+  }
+  paint()
+  $('profile').hidden=false
+  $('save').textContent=saved?'Save changes':'Join my county league'
+  if(saved)await table()
+}
+action('login',async()=>{
+  const create=registering
+  const method=create?createUserWithEmailAndPassword:signInWithEmailAndPassword
+  const {user}=await method(auth,$('email').value.trim(),$('password').value)
+  $('password').value=''
+  await start()
+  if(create){
+    await sendEmailVerification(user)
+    notice('Verification link sent. Check your inbox.')
+  }
+})
+action('reset',async()=>{
+  if(!$('email').reportValidity())return notice('Enter your email address.')
+  await sendPasswordResetEmail(auth,$('email').value.trim())
+  notice('If your email is registered, check your inbox for a reset link.')
+})
+action('resend',async()=>{await sendEmailVerification(auth.currentUser);notice('Check your inbox for the new link.')})
+action('refresh',async()=>{
+  await auth.currentUser.reload()
+  if(!auth.currentUser.emailVerified)return notice('Open the link in your email first.')
+  await auth.currentUser.getIdToken(true)
+  await start()
+})
+action('profile',async()=>{
+  const data={alias:$('alias').value.trim(),county:Number($('county').value),ageBand:$('age').value,level:$('level').value,hours:hours.join('')}
+  if(data.alias.length<2)return notice('Choose a player name with at least two characters.')
+  if(!data.hours.includes('1'))return notice('Choose at least one hour when you can play.')
+  const batch=writeBatch(db)
+  batch.set(player(),data)
+  batch.set(member(),{county:data.county,alias:data.alias})
+  await batch.commit()
+  saved=data
+  $('county').disabled=true
+  $('save').textContent='Save changes'
+  $('profileTitle').textContent='My player profile'
+  await table()
+  notice('Saved. You’re in the '+counties[data.county]+' league.')
+  window.scrollTo(0,0)
+})
+action('reload',async()=>{await table();notice('Table updated.')})
+action('logout',async()=>{await signOut(auth);location.replace('player.html')})
+action('remove',async()=>{
+  if(!confirm('Permanently remove your profile, county entry and login?'))return notice('')
+  const user=auth.currentUser
+  if(Date.now()-Date.parse(user.metadata.lastSignInTime)>240000)return notice('Sign out and sign back in before deleting your account.')
+  const batch=writeBatch(db)
+  batch.delete(member())
+  batch.delete(player())
+  await batch.commit()
+  await deleteUser(user)
+  location.replace('./')
+})
+await auth.authStateReady()
+await start().catch(report)

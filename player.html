@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-IE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/icon-32.png" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#092923">
+<meta property="og:title" content="OcheCrew · Join your county’s darts league">
+<meta property="og:description" content="Free online darts registration across all 32 counties of Ireland. Choose your county and set your weekly hours.">
+<meta property="og:image" content="https://ochecrew.com/league-preview.png">
+<title>Player area · OcheCrew</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:auto;max-width:850px;padding:20px;color:#f5f6eb;background:#092923;font:16px/1.5 system-ui}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid #ffffff35}
+header a{font-size:25px;letter-spacing:-1px;font-weight:800;text-decoration:none;color:white}
+strong,a,small{color:#c3fc83}
+small{font-weight:750;letter-spacing:2px;text-transform:uppercase}
+main{padding:32px 0}
+section,form{background:#123930;padding:clamp(16px,4vw,34px);border-radius:20px;margin:16px 0}
+h1,h2{line-height:1.06;letter-spacing:-.04em;margin:10px 0 18px}
+h1{font-size:clamp(34px,6vw,54px)}
+p{color:#d2e2d8}
+button,select,input{padding:12px;border-radius:10px;background:#092923;color:inherit;border:1px solid #71948a;font:inherit;max-width:100%}
+button{font-weight:700;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,a:focus-visible{outline:3px solid #ffc18b}
+.go,button[aria-pressed=true]{background:#c3fc83;color:#082922;border-color:#c3fc83}
+input,select{display:block;width:100%;margin-top:6px}
+label{display:block;margin:14px 0;font-weight:600}
+nav{margin-top:22px;justify-content:flex-start}
+#notice{position:sticky;top:5px;background:#ffdda0;color:#082922;border-radius:10px;padding:12px;z-index:2}
+#notice:empty{display:none}
+#hours,#days,.pair{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+#days{margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(57px,1fr))}
+#days button,#hours button{padding:10px 3px}
+.pair{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:right;border-bottom:1px solid #ffffff30;padding:10px 4px;overflow-wrap:anywhere}
+th:first-child,td:first-child{text-align:left;width:55%}
+summary{cursor:pointer}
+details{margin-top:25px}
+</style>
+<header><a href="./"><img alt="" width="34" height="34" style="vertical-align:middle;margin-right:6px" src="/favicon.svg">Oche<strong>Crew</strong></a><button id="logout" hidden>Sign out</button></header>
+<main>
+<small>Player area · All 32 counties</small>
+<div id="notice" role="status">Connecting to OcheCrew…</div>
+<form hidden id="login">
+<h1 id="heading">Welcome back</h1>
+<p id="intro"></p>
+<label>Email<input required type="email" id="email" autocomplete="email"></label>
+<label>Password<input required type="password" id="password" autocomplete="current-password"></label>
+<p id="hint">Use at least 10 characters. Registration is free for players aged 18 and over.</p>
+<p>OcheCrew uses Firebase to store your login, age band, county, experience and availability. Only your player name and county are shared with verified members of your county. Use a nickname if you prefer.</p>
+<nav><button class="go" id="enter">Sign in</button><a id="toggle" href="#register">Create account</a></nav>
+<button type="button" id="reset">Reset password</button>
+</form>
+<section id="verify" hidden>
+<h2>Verify your email</h2>
+<p id="sent"></p>
+<p>Open the verification link, then come back here to join your county. Check spam if it hasn’t arrived.</p>
+<nav><button class="go" id="refresh">I’ve verified my email</button><button id="resend">Send link again</button></nav>
+</section>
+<section id="league" hidden>
+<small>Pre-season · Registration open</small>
+<h1 id="leagueName"></h1><p id="count"></p>
+<table><thead><tr><th>Player</th><th>Played</th><th>Points</th></tr></thead><tbody></tbody></table>
+<p>Alphabetical until the season begins. No fixtures have been assigned yet.</p>
+<nav><button id="reload">Refresh table</button><a href="#profile">Edit my hours ↓</a></nav>
+</section>
+<form hidden id="profile">
+<h2 id="profileTitle">Create your player profile</h2>
+<label>Player name<input id="alias" required minlength="2" maxlength="32" autocomplete="nickname"></label>
+<label>County<select required id="county"><option value="">Select your county</option></select></label>
+<p>Choose carefully. Your county is fixed once you save.</p>
+<div class="pair">
+<label>Age band<select required id="age"><option value="">Select age · 18+</option><option>18–24</option><option>25–34</option><option>35–44</option><option>45–54</option><option>55–64</option><option>65+</option></select></label>
+<label>Experience<select id="level" required><option value="">Choose level</option><option>New player</option><option>Pub player</option><option>League player</option></select></label>
+</div>
+<h2>When can you play?</h2>
+<p>Choose a day and tap each available one-hour start time. Times follow the local clock in Ireland. You can change these later.</p>
+<div id="days"></div><div id="hours"></div><p id="selection"></p>
+<button id="save" class="go">Save my profile</button>
+</form>
+<details id="settings" hidden><summary>Account settings</summary>
+<p>Deleting removes your player profile, county entry and login. Sign in again first if your session is old.</p>
+<button id="remove">Delete account</button></details>
+</main>
+<script type="module" src="player.js" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
+</html>
