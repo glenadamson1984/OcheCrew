@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {seriesTable} from '../series.mjs'
+import {seriesTable,pendingLegs} from '../series.mjs'
 import {recordLine} from '../score.mjs'
 const key='bo3_abcdefghijklmnopqrst_'
 function leg(n,winner,confirmed=['a','b']){
@@ -8,6 +8,15 @@ function leg(n,winner,confirmed=['a','b']){
   return {id:key+n,data:()=>({players,names:players.map(id=>id.toUpperCase()),status:'accepted',confirmed,
     left:players.map(p=>p===winner?0:361),visits:[180,60,180,80,141]})}
 }
+test('dashboard points only the next starter to an unfinished series',()=>{
+  const a=leg(1,'a'),b=leg(2,'b'),c=leg(3,'a')
+  assert.match(pendingLegs([a],'a')[0],/^Waiting for B to invite you for leg 2/)
+  assert.match(pendingLegs([a],'b')[0],/^Invite A for leg 2/)
+  assert.match(pendingLegs([b,a],'a')[0],/^Invite B for leg 3/)
+  assert.deepEqual(pendingLegs([a,b,c],'a'),[])
+  assert.deepEqual(pendingLegs([a,leg(2,'b',[])],'a'),[])
+  assert.deepEqual(pendingLegs([a],'outsider'),[])
+})
 test('first to two, alternating throwers, restores a decider out of order',()=>{
   const a=leg(1,'a'),b=leg(2,'b'),c=leg(3,'a')
   assert.equal(seriesTable([a]).get(a.id).next,b.id)

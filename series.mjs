@@ -1,6 +1,20 @@
 // Each leg uses the existing invitation, scoring and two-party confirmation rules.
 // The series ID links legs and fixes the format. Never infer a series from dates.
 export const formats={three:3,five:5,seven:7}
+export function pendingLegs(records,uid){
+  const table=seriesTable(records)
+  const lines=[]
+  for(const record of records){
+    const round=table.get(record.id)
+    if(!round?.next)continue
+    const {players,names}=record.data()
+    const side=players.indexOf(uid)
+    if(side<0)continue
+    const action=side===1?'Invite '+names[0]:'Waiting for '+names[1]+' to invite you'
+    lines.push(action+' for leg '+(round.number+1)+' · Best of '+round.bestOf+' · '+round.names[0]+' '+round.score+' '+round.names[1])
+  }
+  return lines
+}
 export function seriesTable(records){
   const groups=new Map(),table=new Map()
   for(const record of records){

@@ -419,8 +419,10 @@ async function start(){
   onSnapshot(query(fixtures,where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
     if(snapshot.metadata.hasPendingWrites)return
     records=snapshot.docs.sort((a,b)=>a.data().at.toMillis()-b.data().at.toMillis())
+    const firstRender=document.querySelector('main').hidden
     render()
     document.querySelector('main').hidden=false
+    if(firstRender&&location.hash==='#series'&&$('series').childElementCount)$('series').scrollIntoView()
     if(!busy)notice('')
   },()=>{closeRoom();notice('Fixtures unavailable. Check your sign-in and reload.')})
 }

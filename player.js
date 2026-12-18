@@ -1,6 +1,7 @@
 import {fixtureSummary} from './availability.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine} from './score.mjs'
+import {pendingLegs} from './series.mjs'
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
 
@@ -218,6 +219,14 @@ async function showFixtures(){
     const list=await getDocs(query(collection(db,'fixtures'),where('players','array-contains',uid)))
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
     const matches=list.docs.map(d=>d.data())
+    for(const text of pendingLegs(list.docs,uid)){
+      const link=document.createElement('a')
+      link.textContent=text
+      link.href='matches.html#series'
+      const line=document.createElement('p')
+      line.append(link)
+      box.append(line)
+    }
     for(const text of [...fixtureSummary(matches,uid,Date.now()),recordLine(matches,uid)]){
       const line=document.createElement('p')
       line.textContent=text
