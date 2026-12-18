@@ -52,6 +52,28 @@ test('a confirmed series scores once for the winner and only after the clincher'
   assert.deepEqual(result.review,['Counted'])
   assert.deepEqual(result.rows.map(r=>[r.id,r.played,r.points]),[['b',1,2],['a',1,0]])
 })
+test('series review identifies the blocking leg regardless of document order',()=>{
+  const draft={...season,fixtures:[{players:['a','b'],bestOf:3,resultId:series}]}
+  const first=leg(series+'_1')
+  const second=change=>leg(series+'_2',['b','a'],'a',change)
+  for(const [change,reason] of [
+    [{confirmed:['b']},'Waiting for confirmation'],
+    [{visits:[501]},'Check visit totals'],
+    [{status:'cancelled'},'Cancelled'],
+    [{left:[501,501],visits:[]},'Not finished']
+  ]){
+    for(const records of [[first,second(change)],[second(change),first]]){
+      const result=confirmedStandings(draft,records)
+      assert.deepEqual(result.review,['Leg 2 · '+reason])
+      assert.equal(result.outstanding,1)
+      assert.ok(result.rows.every(row=>row.points===0))
+    }
+  }
+  const retry=leg(series+'_2_r1',['b','a'])
+  const resolved=confirmedStandings(draft,[retry,second({status:'cancelled'}),first])
+  assert.deepEqual(resolved.review,['Counted'])
+  assert.equal(resolved.rows[0].points,2)
+})
 test('reject duplicate records, pairing, result links and mismatched formats',()=>{
   const game=season.fixtures[0]
   assert.throws(()=>confirmedStandings(season,[leg(id),leg(id)]))

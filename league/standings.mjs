@@ -46,7 +46,9 @@ export function confirmedStandings({phase,ids,fixtures,county},records){
     const i=linkedIndex.get(record.id)
     if(fixtures[i].bestOf>1){
       if(review[i]==='Result missing')review[i]='Series incomplete'
-      if(!series?.winnerId)continue
+      // Discard superseded attempts and legs outside the played sequence.
+      // Keep the unfinished leg so reviewers can tell what blocks the result.
+      if(!series)continue
     }
     const m=record.data()
     if(!m.players.every(id=>fixtures[i].players.includes(id))||m.players[0]===m.players[1]){
@@ -54,10 +56,12 @@ export function confirmedStandings({phase,ids,fixtures,county},records){
       continue
     }
     if(!confirmedLeg(m)){
-      review[i]=m.status==='cancelled'?'Cancelled':validFinish(m)?'Waiting for confirmation':
+      const reason=m.status==='cancelled'?'Cancelled':validFinish(m)?'Waiting for confirmation':
         m.left.includes(0)?'Check visit totals':'Not finished'
+      review[i]=series?'Leg '+series.number+' · '+reason:reason
       continue
     }
+    if(series&&!series.winnerId)continue
     // The deciding leg winner wins the series, even with identical aliases.
     picks.set(i,series?.winnerId??m.players[m.left.indexOf(0)])
     review[i]='Counted'
