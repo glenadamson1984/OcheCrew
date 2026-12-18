@@ -29,14 +29,15 @@ video{display:block;width:100%;height:min(64vw,50vh);object-fit:contain}
 nav{margin:16px 0;justify-content:flex-start}
 button,select{font:inherit;font-weight:650;border-radius:10px;padding:12px;background:#123930;border:1px solid #71948a;color:inherit;max-width:100%}
 button{cursor:pointer;background:#c3fc83;color:#082922}
-#stop{background:#ffc18b}
+#stop,#mic[aria-pressed=true]{background:#ffc18b}
+meter{width:100%;height:28px}
 label{display:flex;align-items:center;gap:6px;min-height:44px}
 input{width:20px;height:20px;accent-color:#c3fc83}
 </style>
 <header><a href="./"><img src="favicon.svg" width="32" height="32" alt="">OcheCrew</a><a href="player.html">Player area</a></header>
 <main>
 <h1>Check your darts webcam</h1>
-<p>Only you can see this preview. No microphone, recording or upload. Live matches are coming later.</p>
+<p>Only you can see this preview. The microphone stays off unless you test it separately. Nothing is recorded or uploaded.</p>
 <div class="view"><video autoplay muted playsinline aria-label="Local camera preview"></video><div id="guide"></div></div>
 <nav aria-label="Camera controls">
 <button id="start">Start camera</button><button id="stop" hidden>Stop camera</button>
@@ -44,6 +45,11 @@ input{width:20px;height:20px;accent-color:#c3fc83}
 <label><input id="toggle" type="checkbox" checked>Show guide</label>
 </nav>
 <p id="status" role="status">Camera off. Allow camera access when prompted.</p>
+<h2>Check your microphone</h2>
+<p>Stand where you throw and call out a score. Look for movement on the meter. This private test stops after 30 seconds. Your voice won’t play through the speakers.</p>
+<button id="mic" aria-pressed="false">Test microphone</button>
+<meter id="level" aria-label="Microphone input level" min="0" max="1" value="0"></meter>
+<p id="sound" role="status">Microphone off.</p>
 <h2>Ready to throw?</h2>
 <p>Centre the bull on the dot and keep the full double ring and numbers in view. Check that the 20 is at the top and the wires are clear. Keep your device out of the path of stray darts.</p>
 <p>On a phone, choose the rear camera if available. If you see glare, move the light to one side and check that all the numbers are readable. Stop the preview before opening your video call.</p>
@@ -94,5 +100,63 @@ el('stop').onclick=()=>stop()
 devices.onchange=()=>start(devices.value)
 window.addEventListener('pagehide',()=>stop())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+
+let test=null
+function endMic(message='Microphone off.'){
+  if(test){
+    clearTimeout(test.timer)
+    cancelAnimationFrame(test.frame)
+    test.stream?.getTracks().forEach(track=>track.stop())
+    test.ctx.close().catch(()=>{})
+    test=null
+  }
+  el('level').value=0
+  el('mic').setAttribute('aria-pressed','false')
+  el('mic').textContent='Test microphone'
+  el('sound').textContent=message
+}
+el('mic').onclick=async()=>{
+  if(test)return endMic()
+  const Context=window.AudioContext||window.webkitAudioContext
+  if(!Context||!navigator.mediaDevices?.getUserMedia)return endMic('Microphone testing is unavailable in this browser.')
+  const current={}
+  try{
+    current.ctx=new Context()
+    test=current
+    el('mic').setAttribute('aria-pressed','true')
+    el('mic').textContent='Stop microphone'
+    el('sound').textContent='Waiting for microphone access…'
+    await current.ctx.resume()
+    if(current!==test)return
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false})
+    if(current!==test)return stream.getTracks().forEach(track=>track.stop())
+    current.stream=stream
+    stream.getAudioTracks()[0].onended=()=>{if(current===test)endMic('Microphone disconnected.')}
+    const analyser=current.ctx.createAnalyser()
+    current.ctx.createMediaStreamSource(stream).connect(analyser)
+    const samples=new Float32Array(analyser.fftSize)
+    let heard=false
+    el('sound').textContent='Microphone on. Try saying your score.'
+    function measure(){
+      if(current!==test)return
+      analyser.getFloatTimeDomainData(samples)
+      let sum=0
+      for(const sample of samples)sum+=sample*sample
+      const rms=Math.sqrt(sum/samples.length)
+      el('level').value=Math.min(1,rms*5)
+      if(!heard&&rms>0.01){
+        heard=true
+        el('sound').textContent='Microphone on · Sound detected.'
+      }
+      current.frame=requestAnimationFrame(measure)
+    }
+    measure()
+    current.timer=setTimeout(()=>endMic(heard?'Test complete. Sound detected. Microphone off.':'Microphone off. No sound detected. Check your input and try again.'),30000)
+  }catch(error){
+    if(!test||current===test)endMic(error.name==='NotAllowedError'?'Microphone blocked. Check your browser permissions.':'Microphone unavailable. Check your input and try again.')
+  }
+}
+window.addEventListener('pagehide',()=>endMic())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endMic()})
 </script>
 </html>
