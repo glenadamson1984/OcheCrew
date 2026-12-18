@@ -1,4 +1,5 @@
 import {fixtureSummary,pairingPrompts} from './availability.mjs'
+import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
 import {pendingLegs,resultRecords} from './series.mjs'
@@ -198,18 +199,7 @@ function poolStatus(){
   }
   $('poolStatus').textContent=pooled?'All-island pool · Find players across Ireland in My fixtures.':'County only · Edit your profile to find opponents across Ireland.'
 }
-async function notifyJoin(){
-  const user=auth.currentUser
-  for(const wait of [0,8000,30000]){
-    if(wait)await new Promise(resolve=>setTimeout(resolve,wait))
-    if(auth.currentUser!==user)return
-    try{
-      const token=await user.getIdToken()
-      const response=await fetch('/api/new-member',{method:'POST',headers:{Authorization:'Bearer '+token},keepalive:true})
-      if(response.status<500||response.status===503)return
-    }catch{}
-  }
-}
+window.addEventListener('online',()=>{if(saved)void notifyJoin(auth)})
 function showForm(legs){
   const strip=$('formLegs')
   strip.replaceChildren()
@@ -351,6 +341,7 @@ async function start(){
   }).catch(()=>{})
   saved=(await getDoc(player())).data()
   if(saved){
+    void notifyJoin(auth)
     pooled=await getDoc(poolRef()).then(snapshot=>snapshot.exists()).catch(()=>null)
     $('edit').disabled=pooled===null
     dashboard()
@@ -420,7 +411,7 @@ action('profile',async()=>{
   else if(pooled)batch.delete(poolRef())
   $('profile').inert=true
   try{await batch.commit()}finally{$('profile').inert=false}
-  if(!saved)void notifyJoin().catch(()=>{})
+  if(!saved)void notifyJoin(auth,true)
   pooled=optedIn
   saved=data
   trackChanges()

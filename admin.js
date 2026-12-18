@@ -35,8 +35,25 @@ function lock(value){
 async function dashboard(user){
   if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists())throw Error()
   fetch('/api/new-member',{method:'HEAD',cache:'no-store'}).then(response=>{
+    $('checkMail').hidden=response.status!==204
     $('emailHealth').textContent=response.status===204?'Member alerts configured · Delivery unverified.':response.status===503?'Member alerts need email configuration. Check this roster for new players.':'Member alert settings unavailable.'
   }).catch(()=>{$('emailHealth').textContent='Member alert settings unavailable.'})
+  $('checkMail').onclick=async()=>{
+    const status=$('emailHealth')
+    $('checkMail').disabled=true
+    status.textContent='Checking the mailbox login without sending an email…'
+    try{
+      const token=await user.getIdToken()
+      const response=await fetch('/api/new-member',{method:'POST',headers:{
+        Authorization:'Bearer '+token,'X-OcheCrew-Check':'smtp'
+      }})
+      status.textContent=response.status===204?'Mailbox login successful. No message sent. Inbox delivery still needs a real registration.':
+        response.status===503?'Member alerts need email configuration.':
+        [401,403].includes(response.status)?'Sign in again with your verified admin account.':
+        'Could not verify the mailbox. Check the IONOS login and try again.'
+    }catch{status.textContent='Connection check unavailable. Try again later.'}
+    finally{$('checkMail').disabled=false}
+  }
   const members=(await getDocs(collection(db,'members'))).docs
   const counts=counties.map((_,i)=>members.filter(m=>m.data().county===i).length)
   for(const [label,value] of [['Players',members.length],['Active counties',counts.filter(Boolean).length],['Counties with 2+',counts.filter(n=>n>1).length]]){

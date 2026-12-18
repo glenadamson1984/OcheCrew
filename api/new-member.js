@@ -15,26 +15,30 @@ export default async function notify(req,res){
     const lookup=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+key,{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:authorization.slice(7)})
     })
-    if(!lookup.ok)return finish(401)
+    if(!lookup.ok)return finish(lookup.status>=500||lookup.status===429?502:401)
     const user=(await lookup.json()).users?.[0]
     if(!user?.emailVerified||user.disabled||!/^[-\w]{1,128}$/.test(user.localId))return finish(403)
     const headers={authorization,'Content-Type':'application/json'}
-    const profile=await fetch(root+'members/'+user.localId,{headers})
-    if(!profile.ok)return finish(403)
-    const member=await profile.json()
-    const joined=Date.parse(member.createTime)
-    if(!Number.isFinite(joined)||Date.now()-joined>86400000)return finish(204)
+    const checking=req.headers['x-ochecrew-check']==='smtp'
+    const profile=await fetch(root+(checking?'admins/':'members/')+user.localId,{headers})
+    if(!profile.ok)return finish(profile.status>=500||profile.status===429?502:403)
+    if(!checking){
+      const member=await profile.json()
+      const joined=Date.parse(member.createTime)
+      if(!Number.isFinite(joined)||Date.now()-joined>86400000)return finish(204)
+    }
     const from='info@ochecrew.com'
     const mail=nodemailer.createTransport({host:'smtp.ionos.co.uk',port:465,secure:true,
       auth:{user:from,pass},connectionTimeout:8000,socketTimeout:10000})
     // Check credentials before spending the one-time claim.
     await mail.verify()
+    if(checking)return finish(204)
     // Only the first request can claim this UID. Never use a client-supplied recipient or body.
     const claim=await fetch(root+'joinAlerts?documentId='+user.localId,{
       method:'POST',headers,body:JSON.stringify({fields:{claimed:{booleanValue:true}}})
     })
     if(claim.status===409)return finish(204)
-    if(!claim.ok)return finish(403)
+    if(!claim.ok)return finish(claim.status>=500||claim.status===429?502:403)
     await mail.sendMail({from,to,subject:'OcheCrew · New verified player',
       text:'A new verified player joined OcheCrew. Review your welcome matches at https://ochecrew.com/admin.html'})
     return finish(204)
