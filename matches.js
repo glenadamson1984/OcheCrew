@@ -19,7 +19,7 @@ function fillTimes(select){
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
   preferred.label='Your saved hours'
   other.label='Other times'
-  const reserved=new Set(records.flatMap(r=>times(r.data())))
+  const reserved=new Set(records.flatMap(r=>times(r.data(),Date.now())))
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
     if(overlaps(reserved,at))continue
@@ -39,7 +39,7 @@ function offerTimes(){
   $('suggestion').textContent=''
   $('soon').onclick=()=>{
     const at=quickStart(Date.now())
-    if(records.some(r=>overlaps(times(r.data()),at)))
+    if(records.some(r=>overlaps(times(r.data(),Date.now()),at)))
       return notice('Another match or invitation overlaps the next hour. Choose a later time.')
     select.querySelector('[data-quick]')?.remove()
     const option=new Option(clock.format(at)+' · Quick start',String(at))
@@ -52,8 +52,8 @@ function offerTimes(){
     notice('')
   }
   $('suggest').onclick=()=>{
-    const reserved=new Set(records.flatMap(r=>times(r.data())))
     const now=Date.now()
+    const reserved=new Set(records.flatMap(r=>times(r.data(),now)))
     const candidates=Array.from(select.options,o=>Number(o.value))
       .filter(at=>at>now&&!overlaps(reserved,at)&&at%3600000===0&&available(profile.hours,at))
     const extras=suggestExtras(Number(select.value),candidates)
@@ -107,7 +107,7 @@ function counterOffer(card,record,match){
   form.onsubmit=e=>{
     e.preventDefault()
     const at=Number(select.value)
-    if(at<=Date.now()||records.some(r=>overlaps(times(r.data()),at))){
+    if(at<=Date.now()||records.some(r=>overlaps(times(r.data(),Date.now()),at))){
       fillTimes(select)
       return notice('That time is unavailable. Choose a new time.')
     }
@@ -134,7 +134,7 @@ function render(){
   const now=Date.now()
   const booked=new Set(records.flatMap(r=>{
     const m=r.data()
-    return m.status==='accepted'||m.players[0]===uid ? times(m) : []
+    return m.status==='accepted'||m.players[0]===uid ? times(m,now) : []
   }))
   $('history').replaceChildren()
   let next=Infinity
@@ -267,7 +267,7 @@ async function start(){
     const proposed=[at,...extras]
     if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
-    if(records.some(r=>proposed.some(t=>overlaps(times(r.data()),t))))return notice('Another match or invitation overlaps one of these times.')
+    if(records.some(r=>proposed.some(t=>overlaps(times(r.data(),Date.now()),t))))return notice('Another match or invitation overlaps one of these times.')
     act(async()=>{
       await addDoc(fixtures,{players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].text],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]})

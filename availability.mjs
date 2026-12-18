@@ -45,14 +45,15 @@ export function available(hours,at){
   return hours?.[day*24+hour]==='1'
 }
 
-export function times(match){
-  if(match.status==='cancelled')return []
+export function times(match,now=-Infinity){
+  if(match.status==='cancelled'||match.confirmed?.length===2)return []
   const choices=match.status==='invited'?match.alternatives||[]:[]
-  return [match.at,...choices].map(t=>t.toMillis())
+  // An accepted match still reserves its hour after kickoff. An expired offer cannot be accepted.
+  return [match.at,...choices].map(t=>t.toMillis()).filter(at=>match.status!=='invited'||at>now)
 }
 
 export function rankTimes(match,hours,booked,now){
-  return times(match).filter(t=>t>now).map(at=>({
+  return times(match,now).filter(t=>t>now).map(at=>({
     at, fits:available(hours,at)&&available(hours,at+3599999), busy:overlaps(booked,at)
   })).sort((a,b)=>Number(a.busy)-Number(b.busy)||Number(b.fits)-Number(a.fits)||a.at-b.at)
 }

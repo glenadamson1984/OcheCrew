@@ -7,6 +7,12 @@ const slot=value=>({toMillis:()=>value})
 const monday=Date.parse('2027-06-07T18:00:00Z')
 const earlier=monday-3600000, later=monday+3600000
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
+test('quick rematches release expired offers and finished legs but protect ongoing play',()=>{
+  assert.deepEqual(times(invite,monday),[later])
+  const live={status:'accepted',at:slot(monday),confirmed:['a']}
+  assert.ok(overlaps(times(live,monday+1),quickStart(monday+1)))
+  assert.deepEqual(times({...live,confirmed:['a','b']},monday+1),[])
+})
 test('quick starts leave three minutes to accept and protect the whole playing hour',()=>{
   assert.equal(quickStart(monday),monday+180000)
   const at=quickStart(monday+1000)
