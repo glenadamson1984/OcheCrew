@@ -117,7 +117,7 @@ async function start(){
   if(!user)return
   $('verify').hidden=user.emailVerified
   if(!user.emailVerified){
-    $('sent').textContent='Verify '+user.email+' to continue.'
+    $('sent').textContent='Verify '+user.email+' to continue. Check your inbox and spam or junk folder for the email from noreply@ochecrew.firebaseapp.com.'
     return
   }
   saved=(await getDoc(player())).data()
