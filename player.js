@@ -20,7 +20,23 @@ const clock=h=>String(h).padStart(2,'0')+':00'
 function paint(){
   Array.from($('days').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(day===i)))
   Array.from($('hours').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(hours[day*24+i]==='1')))
-  $('selection').textContent=hours.flatMap((v,i)=>v==='1'?[days[Math.floor(i/24)]+' '+clock(i%24)]:[]).join(' · ')||'No hours selected yet'
+  const total=hours.filter(v=>v==='1').length
+  $('selection').textContent=total?total+' hour'+(total===1?'':'s')+' available each week':'No hours selected yet'
+  $('week').replaceChildren()
+  days.forEach((label,index)=>{
+    const ranges=[]
+    const slots=hours.slice(index*24,index*24+24)
+    for(let h=0;h<24;){
+      if(slots[h]!=='1'){h++;continue}
+      const start=h
+      while(slots[h]==='1')h++
+      ranges.push(clock(start)+'–'+(h===24?'midnight':clock(h)))
+    }
+    if(!ranges.length)return
+    const row=document.createElement('div')
+    row.textContent=label+' '+ranges.join(', ')
+    $('week').append(row)
+  })
 }
 function buttons(id,labels,choose){
   labels.forEach((label,i)=>{
