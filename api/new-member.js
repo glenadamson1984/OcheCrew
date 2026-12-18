@@ -5,10 +5,11 @@ const key='AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY'
 export default async function notify(req,res){
   res.setHeader('Cache-Control','no-store')
   const finish=status=>res.status(status).end()
+  const {MEMBER_SMTP_PASSWORD:pass,MEMBER_ALERT_TO:to}=process.env
+  if(req.method==='HEAD')return finish(pass&&to?204:503)
   if(req.method!=='POST')return finish(405)
   const authorization=req.headers.authorization||''
   if(!/^Bearer [\w.-]+$/.test(authorization))return finish(401)
-  const {MEMBER_SMTP_PASSWORD:pass,MEMBER_ALERT_TO:to}=process.env
   if(!pass||!to)return finish(503)
   try{
     const lookup=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+key,{
@@ -23,15 +24,17 @@ export default async function notify(req,res){
     const member=await profile.json()
     const joined=Date.parse(member.createTime)
     if(!Number.isFinite(joined)||Date.now()-joined>86400000)return finish(204)
+    const from='info@ochecrew.com'
+    const mail=nodemailer.createTransport({host:'smtp.ionos.co.uk',port:465,secure:true,
+      auth:{user:from,pass},connectionTimeout:8000,socketTimeout:10000})
+    // Check credentials before spending the one-time claim.
+    await mail.verify()
     // Only the first request can claim this UID. Never use a client-supplied recipient or body.
     const claim=await fetch(root+'joinAlerts?documentId='+user.localId,{
       method:'POST',headers,body:JSON.stringify({fields:{claimed:{booleanValue:true}}})
     })
     if(claim.status===409)return finish(204)
     if(!claim.ok)return finish(403)
-    const from='info@ochecrew.com'
-    const mail=nodemailer.createTransport({host:'smtp.ionos.co.uk',port:465,secure:true,
-      auth:{user:from,pass},connectionTimeout:8000,socketTimeout:10000})
     await mail.sendMail({from,to,subject:'OcheCrew · New verified player',
       text:'A new verified player joined OcheCrew. Review your welcome matches at https://ochecrew.com/admin.html'})
     return finish(204)

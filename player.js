@@ -1,5 +1,6 @@
 import {fixtureSummary} from './availability.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
+import {recordLine} from './score.mjs'
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
 
@@ -197,8 +198,16 @@ function poolStatus(){
   $('poolStatus').textContent=pooled?'All-island pool · Find players across Ireland in My fixtures.':'County only · Edit your profile to find opponents across Ireland.'
 }
 async function notifyJoin(){
-  const token=await auth.currentUser.getIdToken()
-  await fetch('/api/new-member',{method:'POST',headers:{Authorization:'Bearer '+token},keepalive:true})
+  const user=auth.currentUser
+  for(const wait of [0,8000,30000]){
+    if(wait)await new Promise(resolve=>setTimeout(resolve,wait))
+    if(auth.currentUser!==user)return
+    try{
+      const token=await user.getIdToken()
+      const response=await fetch('/api/new-member',{method:'POST',headers:{Authorization:'Bearer '+token},keepalive:true})
+      if(response.status<500||response.status===503)return
+    }catch{}
+  }
 }
 let summaryRequest=0
 async function showFixtures(){
@@ -208,7 +217,8 @@ async function showFixtures(){
   try{
     const list=await getDocs(query(collection(db,'fixtures'),where('players','array-contains',uid)))
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
-    for(const text of fixtureSummary(list.docs.map(d=>d.data()),uid,Date.now())){
+    const matches=list.docs.map(d=>d.data())
+    for(const text of [...fixtureSummary(matches,uid,Date.now()),recordLine(matches,uid)]){
       const line=document.createElement('p')
       line.textContent=text
       box.append(line)
@@ -232,6 +242,8 @@ function dashboard(){
 async function table(){
   $('count').textContent='Loading county players…'
   getDoc(approvalRef()).then(status=>{
+    $('welcomeRequest').hidden=status.exists()
+    $('welcomeRequest').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent('My player name is '+saved.alias+'. My preferred playing times are ')
     $('welcomeStatus').textContent=status.exists()?'Welcome match approved.':'Friendly matches are open. A welcome match is only needed for weekly pairings. Email info@ochecrew.com with your player name and available times to arrange one.'
   }).catch(()=>{$('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'})
   const county=saved.county
@@ -268,7 +280,7 @@ async function start(){
   $('account').textContent='Signed in as '+user.email
   $('verify').hidden=user.emailVerified
   if(!user.emailVerified){
-    $('sent').textContent='Verify '+user.email+' to continue. Search for OcheCrew in your inbox and spam or junk folder. If you find the verification email in spam, mark it as not spam.'
+    $('sent').textContent='Verify '+user.email+' to continue. Look for OcheCrew from noreply@ochecrew.com in your inbox or junk folder. Open the newest verification link, then return to this tab.'
     return
   }
   getDoc(doc(db,'admins',user.uid)).then(role=>{
@@ -298,8 +310,7 @@ action('login',async()=>{
   $('password').value=''
   await start()
   if(create){
-    await sendEmailVerification(user)
-    notice('Verification link sent. Check your inbox.')
+    await verificationLink(user)
   }
 })
 action('reset',async()=>{
@@ -307,7 +318,30 @@ action('reset',async()=>{
   await sendPasswordResetEmail(auth,$('email').value.trim())
   notice('If your email is registered, check your inbox for a reset link.')
 })
-action('resend',async()=>{await sendEmailVerification(auth.currentUser);notice('Check your inbox for the new link.')})
+let lastLink=0
+async function verificationLink(user){
+  const seconds=Math.ceil((lastLink+60000-Date.now())/1000)
+  if(seconds>0)return notice('Allow '+seconds+' seconds before requesting another verification email.')
+  try{
+    await sendEmailVerification(user)
+    lastLink=Date.now()
+    notice('Verification link sent. Check your inbox and junk folder, then return here.')
+  }catch(e){
+    notice(e.code==='auth/too-many-requests'?'Too many requests. Wait before trying again. Your login is saved.':'Your login is saved but the email request failed. Check your connection and choose Send link again.')
+  }
+}
+action('resend',()=>verificationLink(auth.currentUser))
+document.addEventListener('visibilitychange',async()=>{
+  const user=auth.currentUser
+  if(document.hidden||!user||$('verify').hidden||$('refresh').disabled)return
+  try{
+    await user.reload()
+    if(user===auth.currentUser&&user.emailVerified&&!$('verify').hidden){
+      await user.getIdToken(true)
+      await start()
+    }
+  }catch{notice('Could not check verification. Try I’ve verified my email again.')}
+})
 action('refresh',async()=>{
   await auth.currentUser.reload()
   if(!auth.currentUser.emailVerified)return notice('Open the link in your email first.')

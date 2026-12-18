@@ -16,6 +16,18 @@ export function playerRecord(matches,uid){
   return record
 }
 
+export function recordLine(matches,uid){
+  const stats=playerRecord(matches,uid)
+  if(!stats.played)return 'Your personal record will appear once both players confirm a result.'
+  const visits=matches.flatMap(m=>{
+    const side=m.players.indexOf(uid)
+    if(side<0||m.status!=='accepted'||!m.left.includes(0)||!m.players.every(id=>m.confirmed.includes(id)))return []
+    return m.visits.filter((_,i)=>i%2===side)
+  })
+  const average=visits.length?(visits.reduce((a,b)=>a+b,0)/visits.length).toFixed(1):'—'
+  return 'Confirmed legs · '+stats.wins+' won · '+stats.losses+' lost · '+Math.round(100*stats.wins/stats.played)+'% won · Points per visit '+average+' · Highest visit '+stats.highVisit+' · 180s '+visits.filter(n=>n===180).length+' · Best checkout '+(stats.highFinish||'—')
+}
+
 const numbers=Array.from({length:20},(_,i)=>20-i)
 const doubles=numbers.map(n=>[2*n,'D'+n]).concat([[50,'Bull']])
 const targets=[...numbers.map(n=>[3*n,'T'+n]),...numbers.map(n=>[n,'S'+n]),[25,'25'],...doubles]

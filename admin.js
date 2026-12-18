@@ -30,6 +30,9 @@ function lock(value){
 }
 async function dashboard(user){
   if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists())throw Error()
+  fetch('/api/new-member',{method:'HEAD',cache:'no-store'}).then(response=>{
+    $('emailHealth').textContent=response.status===204?'Member alerts configured · Delivery unverified.':response.status===503?'Member alerts need email configuration. Check this roster for new players.':'Member alert settings unavailable.'
+  }).catch(()=>{$('emailHealth').textContent='Member alert settings unavailable.'})
   const members=(await getDocs(collection(db,'members'))).docs
   const counts=counties.map((_,i)=>members.filter(m=>m.data().county===i).length)
   for(const [label,value] of [['Players',members.length],['Active counties',counts.filter(Boolean).length],['Counties with 2+',counts.filter(n=>n>1).length]]){
@@ -47,10 +50,23 @@ async function dashboard(user){
     const opponent=welcomeOpponent(record.data(),user.uid)
     if(opponent)reviewed.set(opponent,record.id)
   }
-  $('reviewCount').textContent=(members.filter(m=>!ready.has(m.id)&&m.id!==user.uid).length)+' awaiting approval · '+ready.size+' approved'
-  for(const member of members){
+  const pending=members.filter(m=>!ready.has(m.id)&&m.id!==user.uid)
+  const waiting=pending.filter(m=>reviewed.has(m.id)).length
+  $('reviewCount').textContent=pending.length+' awaiting approval · '+waiting+' ready for review · '+ready.size+' approved'
+  const filter=$('reviewFilter')
+  if(!pending.length)filter.value='all'
+  filter.onchange=()=>{
+    let shown=0
+    for(const card of $('review').children){
+      card.hidden=filter.value!=='all'&&(filter.value==='ready'?card.dataset.state!=='ready':card.dataset.state==='done')
+      if(!card.hidden)shown++
+    }
+    $('reviewEmpty').hidden=shown>0
+  }
+  for(const member of [...members].sort((a,b)=>Number(reviewed.has(b.id))-Number(reviewed.has(a.id)))){
     const {alias,county}=member.data()
     const card=add($('review'),'article','')
+    card.dataset.state=ready.has(member.id)||member.id===user.uid?'done':reviewed.has(member.id)?'ready':'pending'
     add(card,'h3',alias+' · '+counties[county])
     add(card,'p',opted.has(member.id)?'All-island pool':'County only')
     if(ready.has(member.id))add(card,'p','Approved')
@@ -65,8 +81,17 @@ async function dashboard(user){
           location.reload()
         }catch{approve.disabled=false;add(card,'p','Unable to approve. Refresh to check the latest status.')}
       }
-    }else add(card,'p','Waiting for a confirmed friendly with you.')
+    }else{
+      add(card,'p','Waiting for a confirmed friendly with you.')
+      const arrange=add(card,'button','Arrange welcome leg')
+      arrange.type='button'
+      arrange.onclick=()=>{
+        sessionStorage.setItem('welcomePlayer',member.id)
+        location.assign('matches.html#welcome')
+      }
+    }
   }
+  filter.onchange()
   const today=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(new Date())+'T00:00:00Z')
   today.setUTCDate(today.getUTCDate()-(today.getUTCDay()+6)%7)
   for(let i=0;i<2;i++){

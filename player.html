@@ -64,6 +64,7 @@ details{margin-top:25px}
 <p id="account" hidden></p>
 <div id="notice" role="status">Connecting to OcheCrew…</div>
 <form hidden id="login">
+<p>18+ only. Read the <a href="play.html" target="_blank" rel="noopener">privacy notice and terms of play</a> before joining.</p>
 <h1 id="heading">Welcome back</h1>
 <p id="intro"></p>
 <label>Email<input required type="email" id="email" autocomplete="email"></label>
@@ -87,6 +88,7 @@ details{margin-top:25px}
 <div id="fixtureSummary" role="status" style="overflow-wrap:anywhere"></div>
 <p id="poolStatus"></p>
 <p id="welcomeStatus"></p>
+<a id="welcomeRequest" href="mailto:info@ochecrew.com?subject=Welcome%20match" hidden>Request a welcome match by email ↗</a>
 <h2>County players</h2>
 <p id="count" role="status"></p>
 <details>
@@ -133,5 +135,6 @@ details{margin-top:25px}
 <button id="remove">Delete account</button></details>
 <p><a href="guide.html" target="_blank" rel="noopener">Player guide · From registration to your first match ↗</a></p>
 </main>
+<p><a href="play.html">Privacy, terms and reporting</a></p>
 <script type="module" src="player.js?v=dashboard1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
 </html>

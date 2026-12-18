@@ -1,7 +1,8 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout,playerRecord} from './score.mjs'
+import {visit,undo,checkout,recordLine} from './score.mjs'
+import {seriesTable} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {attachRoom,closeRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -192,6 +193,8 @@ function render(){
     return m.status==='accepted'&&m.confirmed.length<2&&now<m.at.toMillis()+4*3600000
   }).map(r=>r.id)))
   $('history').replaceChildren()
+  const series=seriesTable(records)
+  $('series').replaceChildren()
   let next=Infinity
   for(const record of records){
     const m=record.data(), me=m.players.indexOf(uid), at=m.at.toMillis()
@@ -225,6 +228,32 @@ function render(){
       tx.update(record.ref,patch)
     })
     node(card,'h3',name(0)+' v '+name(1))
+    const report=node(card,'details','')
+    node(report,'summary','Report a problem')
+    node(report,'p','Leave the call if you feel unsafe. Leave disputed scores unconfirmed. Describe what happened without sharing recordings or passwords.')
+    node(report,'a','Open email report to info@ochecrew.com ↗').href='mailto:info@ochecrew.com?subject=OcheCrew%20match%20report&body='+encodeURIComponent('Fixture '+record.id+' · '+clock.format(at)+'\nWhat happened?\n')
+    node(report,'p','Reference '+record.id+' · Review the email and press Send to submit.')
+    const round=series.get(record.id)
+    if(round){
+      const line='Best of three · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
+      node(card,'p',line+(round.champion?' · '+round.champion+' won the match':''))
+      if(round.next){
+        const panel=node($('series'),'article','')
+        node(panel,'h3',line)
+        if(!me)node(panel,'p','Waiting for '+name(1)+' to invite you to the next leg.')
+        else{
+          node(panel,'p','You throw first next. Both players will need to rejoin the camera.')
+          button(panel,'Invite for leg '+(round.number+1)+' in 90 seconds',async()=>{
+            const start=Date.now()+90000
+            if(records.some(r=>overlaps(times(r.data(),Date.now()),start)))throw Error('Another booking overlaps. Try again later.')
+            const other=Array.from($('opponent')?.options||[]).find(o=>o.value===m.players[0])
+            if(!other)throw Error('Check that you still share a county or the all-island pool.')
+            await setDoc(doc(fixtures,round.next),{players:[uid,other.value],names:[profile.alias,other.dataset.alias],
+              at:Timestamp.fromMillis(start),alternatives:[],status:'invited',visits:[],left:[501,501],confirmed:[]})
+          },true)
+        }
+      }
+    }
     if(!choices)node(card,'p',clock.format(at)+' · Ireland')
     if(cancelled){node(card,'p','Cancelled');continue}
     if(m.status==='invited'){
@@ -241,7 +270,8 @@ function render(){
           return change({status:'accepted',at:Timestamp.fromMillis(choice.at)})
         },choice.fits)
       }
-      if(me)counterOffer(card,record,m)
+      if(me&&!round)counterOffer(card,record,m)
+      if(round)node(card,'p','Declining or cancelling ends this series. Send a new invitation to start over.')
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
       continue
     }
@@ -301,10 +331,7 @@ function render(){
     }
     if(!m.visits.length)button(card,'Cancel match',()=>confirm('Cancel for both players?')&&change({status:'cancelled'}))
   }
-  const stats=playerRecord(records.map(record=>record.data()),uid)
-  $('record').textContent=stats.played
-    ? 'Confirmed legs · '+stats.wins+' won · '+stats.losses+' lost · Highest visit '+stats.highVisit+' · Best checkout '+(stats.highFinish||'—')
-    : 'Your personal record will appear once both players confirm a result.'
+  $('record').textContent=recordLine(records.map(record=>record.data()),uid)
   $('historyTitle').textContent='Results and cancellations ('+$('history').childElementCount+')'
   if(!$('active').childElementCount)node($('active'),'p',$('invite')?'No upcoming matches. Propose a time above or invite someone from your player area.':'No upcoming matches yet.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))
@@ -349,6 +376,15 @@ async function start(){
     node(card,'a','Try the '+name+' checkout').href=url.href+'#challenge'
   }
   if($('invite'))$('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)offerTimes();delete $('book').dataset.prefilled}
+  if($('format'))$('format').onchange=()=>{$('formatHint').hidden=$('format').value!=='three'}
+  if(location.hash==='#welcome'){
+    const target=sessionStorage.getItem('welcomePlayer')
+    sessionStorage.removeItem('welcomePlayer')
+    if(target&&$('opponent')&&Array.from($('opponent').options).some(o=>o.value===target)){
+      $('opponent').value=target
+      $('book').open=true
+    }else $('weekly').before(document.createTextNode('Welcome opponent unavailable. Both players must share a county or join the all-island pool.'))
+  }
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
     weekly=snapshot.docs.map(d=>d.data()).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
     showWeek()
@@ -362,8 +398,10 @@ async function start(){
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
     if(records.some(r=>proposed.some(t=>overlaps(times(r.data(),Date.now()),t))))return notice('Another match or invitation overlaps one of these times.')
     act(async()=>{
-      await addDoc(fixtures,{players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].dataset.alias],
-        at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]})
+      const invitation={players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].dataset.alias],
+        at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]}
+      if($('format').value==='three')await setDoc(doc(fixtures,'bo3_'+doc(fixtures).id+'_1'),invitation)
+      else await addDoc(fixtures,invitation)
       $('book').open=false
     })
   }

@@ -15,7 +15,8 @@ test('alerts require a verified member, claim a single send and use a fixed reci
     claimed=true
     return Response.json({})
   })
-  t.mock.method(nodemailer,'createTransport',()=>({sendMail:async message=>{
+  let online=false
+  t.mock.method(nodemailer,'createTransport',()=>({verify:async()=>{if(!online)throw Error('offline')},sendMail:async message=>{
     assert.equal(message.to,'owner@example.test')
     sent++
   }}))
@@ -24,6 +25,9 @@ test('alerts require a verified member, claim a single send and use a fixed reci
   assert.equal(await send(''),401)
   assert.equal(await send('Bearer mock'),403)
   verified=true
+  assert.equal(await send('Bearer mock'),502)
+  assert.equal(claimed,false)
+  online=true
   assert.equal(await send('Bearer mock'),204)
   assert.equal(await send('Bearer mock'),204)
   assert.equal(sent,1)

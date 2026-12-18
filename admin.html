@@ -25,9 +25,12 @@ h3{margin:0}
 <p id="status" role="status">Checking admin access…</p>
 <main hidden>
 <div id="stats"></div>
+<p id="emailHealth" role="status">Checking new member alert settings…</p>
 <h2>Welcome matches</h2>
 <p>Play one friendly leg with each newcomer in <a href="matches.html">My fixtures</a>. Check the full board is visible, the connection is usable and the player can enter scores. Both players must confirm the result. Winning is irrelevant.</p>
-<details><summary id="reviewCount">Review players</summary><div id="review"></div></details>
+<details><summary id="reviewCount">Review players</summary>
+<label>Show players<select id="reviewFilter"><option value="pending">Awaiting approval</option><option value="ready">Ready for review</option><option value="all">All players</option></select></label>
+<p id="reviewEmpty" hidden>No players in this view.</p><div id="review"></div></details>
 <h2>Weekly matchmaking</h2>
 <p>Approved pool members play together until 60, then split into Red, Blue and Green. Above 100, counties with eight or more can start local groups. Preview all groups together before publishing. Use the same roster for a round-robin cycle.</p>
 <form>
