@@ -25,7 +25,7 @@ h1{font-size:clamp(30px,5vw,46px);margin:24px 0 0;letter-spacing:-.04em}
 p{margin:8px 0 18px}
 .view{background:#041b16;border-radius:20px;position:relative;overflow:hidden;border:1px solid #47776a}
 video{display:block;width:100%;height:min(64vw,50vh);object-fit:contain}
-#guide{position:absolute;inset:0;background:radial-gradient(circle closest-side,transparent 87%,#c3fc83aa 88%,transparent 89%),radial-gradient(circle,#ffc18b 3px,transparent 4px)}
+#guide{position:absolute;inset:0;margin:auto;background:radial-gradient(circle closest-side,transparent 87%,#c3fc83aa 88%,transparent 89%),radial-gradient(circle,#ffc18b 3px,transparent 4px)}
 nav{margin:16px 0;justify-content:flex-start}
 button,select{font:inherit;font-weight:650;border-radius:10px;padding:12px;background:#123930;border:1px solid #71948a;color:inherit;max-width:100%}
 button{cursor:pointer;background:#c3fc83;color:#082922}
@@ -61,10 +61,22 @@ const el=id=>document.getElementById(id)
 const devices=el('devices')
 let generation=0
 el('toggle').onchange=()=>el('guide').hidden=!el('toggle').checked
+// Fit the ring to the visible video, excluding letterboxing on either axis.
+function fitGuide(){
+  const {videoWidth:w,videoHeight:h,clientWidth:width,clientHeight:height}=video
+  if(!video.srcObject||!w||!h)return
+  const size=Math.min(w,h)*Math.min(width/w,height/h)
+  el('guide').style.width=el('guide').style.height=size+'px'
+  el('status').textContent='Private preview · '+w+' × '+h
+}
+video.addEventListener('resize',fitGuide)
+if(window.ResizeObserver)new ResizeObserver(fitGuide).observe(video)
+else window.addEventListener('resize',fitGuide)
 function stop(message='Camera off.'){
   generation++
   video.srcObject?.getTracks().forEach(track=>track.stop())
   video.srcObject=null
+  el('guide').style.width=el('guide').style.height=''
   el('start').hidden=false
   el('stop').hidden=devices.hidden=true
   el('status').textContent=message
@@ -85,7 +97,7 @@ async function start(id){
     track.onended=()=>{if(token===generation)stop('Camera disconnected. Try again.')}
     await video.play()
     if(token!==generation)return
-    el('status').textContent='Private preview · '+video.videoWidth+' × '+video.videoHeight
+    fitGuide()
     const cameras=(await navigator.mediaDevices.enumerateDevices().catch(()=>[])).filter(d=>d.kind==='videoinput')
     if(token!==generation)return
     devices.replaceChildren(...cameras.map((d,i)=>new Option(d.label||'Camera '+(i+1),d.deviceId)))
