@@ -57,7 +57,7 @@ async function dashboard(user){
     finally{$('lookupBooking').disabled=false}
   }
   fetch('/api/new-member',{method:'HEAD',cache:'no-store'}).then(response=>{
-    $('checkMail').hidden=response.status!==204
+    $('checkMail').hidden=$('testWelcome').hidden=response.status!==204
     $('emailHealth').textContent=response.status===204?'Member alerts configured · Delivery unverified.':response.status===503?'Member alerts need email configuration. Check this roster for new players.':'Member alert settings unavailable.'
   }).catch(()=>{$('emailHealth').textContent='Member alert settings unavailable.'})
   $('checkMail').onclick=async()=>{
@@ -75,6 +75,19 @@ async function dashboard(user){
         'Could not verify the mailbox. Check the IONOS login and try again.'
     }catch{status.textContent='Connection check unavailable. Try again later.'}
     finally{$('checkMail').disabled=false}
+  }
+  $('testWelcome').onclick=async()=>{
+    const status=$('emailHealth')
+    $('testWelcome').disabled=true
+    status.textContent='Sending a welcome test to your verified admin email…'
+    try{
+      const token=await user.getIdToken()
+      const response=await fetch('/api/new-member',{method:'POST',headers:{Authorization:'Bearer '+token,'X-OcheCrew-Check':'welcome'}})
+      status.textContent=response.status===204?'Welcome test accepted by the mailbox for '+user.email+'. Check that inbox and spam/junk.':
+        [401,403].includes(response.status)?'Sign in again with your verified admin account.':
+        'Welcome test could not be sent. Check the mailbox connection and try again.'
+    }catch{status.textContent='Welcome test unavailable. Try again later.'}
+    finally{$('testWelcome').disabled=false}
   }
   const members=(await getDocs(collection(db,'members'))).docs
   const counts=counties.map((_,i)=>members.filter(m=>m.data().county===i).length)

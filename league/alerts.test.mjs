@@ -9,7 +9,7 @@ test('mailbox check requires admin access and never takes a claim or sends a mes
   t.after(()=>{process.env=before})
   let admin=false,verified=0,sends=0
   t.mock.method(globalThis,'fetch',async url=>{
-    if(url.includes('accounts:lookup'))return Response.json({users:[{emailVerified:true,localId:'abc'}]})
+    if(url.includes('accounts:lookup'))return Response.json({users:[{emailVerified:true,localId:'abc',email:'player@example.test'}]})
     assert.ok(url.endsWith('/admins/abc'))
     return new Response(null,{status:admin?200:404})
   })
@@ -54,7 +54,7 @@ test('alerts require a verified member, claim a single send and use a fixed reci
   t.after(()=>{process.env=before})
   let verified=false,claimed=false,sent=0
   t.mock.method(globalThis,'fetch',async url=>{
-    if(url.includes('accounts:lookup'))return Response.json({users:[{emailVerified:verified,localId:'abc'}]})
+    if(url.includes('accounts:lookup'))return Response.json({users:[{emailVerified:verified,localId:'abc',email:'player@example.test'}]})
     if(url.endsWith('/members/abc'))return Response.json({createTime:new Date().toISOString()})
     assert.ok(url.endsWith('/joinAlerts?documentId=abc'))
     if(claimed)return new Response(null,{status:409})
@@ -63,7 +63,7 @@ test('alerts require a verified member, claim a single send and use a fixed reci
   })
   let online=false
   t.mock.method(nodemailer,'createTransport',()=>({verify:async()=>{if(!online)throw Error('offline')},sendMail:async message=>{
-    assert.equal(message.to,'owner@example.test')
+    assert.ok(['owner@example.test','player@example.test'].includes(message.to))
     sent++
   }}))
   const send=authorization=>notify({method:'POST',headers:{authorization},body:{to:'another@example.test'}},
@@ -76,5 +76,45 @@ test('alerts require a verified member, claim a single send and use a fixed reci
   online=true
   assert.equal(await send('Bearer mock'),204)
   assert.equal(await send('Bearer mock'),204)
-  assert.equal(sent,1)
+  assert.equal(sent,2)
+})
+
+test('welcome email goes only to the server-verified account and stays separate from the admin alert',async t=>{
+ const before=process.env;process.env={...before,MEMBER_SMTP_PASSWORD:'mock',MEMBER_ALERT_TO:'admin@example.test'};t.after(()=>process.env=before)
+ const messages=[];t.mock.method(console,'info',()=>{})
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url.includes('accounts:lookup'))return Response.json({users:[{emailVerified:true,localId:'new',email:'verified@example.test'}]})
+  if(url.endsWith('/members/new'))return Response.json({createTime:new Date().toISOString()})
+  assert.ok(url.endsWith('/joinAlerts?documentId=new'));return Response.json({})
+ })
+ t.mock.method(nodemailer,'createTransport',()=>({verify:async()=>{},sendMail:async message=>messages.push(message)}))
+ const result=await notify({method:'POST',headers:{authorization:'Bearer token'},body:{email:'attacker@example.test',to:'attacker@example.test',subject:'injected'}},{setHeader(){},status:code=>({end:()=>code})})
+ assert.equal(result,204);assert.equal(messages.length,2)
+ const welcome=messages.find(m=>m.to==='verified@example.test'),admin=messages.find(m=>m.to==='admin@example.test')
+ assert.ok(welcome.subject.startsWith('Welcome to OcheCrew'));assert.match(welcome.text,/https:\/\/ochecrew.com\/matches.html/);assert.match(welcome.html,/Open My fixtures/);assert.equal(welcome.replyTo,'info@ochecrew.com');assert.ok(!JSON.stringify(admin).includes('verified@example.test'));assert.ok(!JSON.stringify(messages).includes('attacker@example.test'))
+})
+test('welcome preview requires admin access, sends to the verified admin only, and never claims a registration',async t=>{
+ const before=process.env;process.env={...before,MEMBER_SMTP_PASSWORD:'mock',MEMBER_ALERT_TO:'admin@example.test'};t.after(()=>process.env=before)
+ let allowed=false;const messages=[];t.mock.method(console,'info',()=>{})
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url.includes('accounts:lookup'))return Response.json({users:[{emailVerified:true,localId:'admin',email:'myadmin@example.test'}]})
+  assert.ok(url.endsWith('/admins/admin'));return new Response(null,{status:allowed?200:404})
+ })
+ t.mock.method(nodemailer,'createTransport',()=>({verify:async()=>{},sendMail:async message=>messages.push(message)}))
+ const send=()=>notify({method:'POST',headers:{authorization:'Bearer token','x-ochecrew-check':'welcome'},body:{to:'outsider@example.test'}},{setHeader(){},status:code=>({end:()=>code})})
+ assert.equal(await send(),403);assert.equal(messages.length,0);allowed=true;assert.equal(await send(),204);assert.equal(messages.length,1);assert.equal(messages[0].to,'myadmin@example.test')
+})
+test('failure of one message does not prevent the other and diagnostic logs contain no recipient or token',async t=>{
+ const before=process.env;process.env={...before,MEMBER_SMTP_PASSWORD:'mock',MEMBER_ALERT_TO:'admin@example.test'};t.after(()=>process.env=before)
+ const log=[],sent=[];t.mock.method(console,'info',(...args)=>log.push(args));t.mock.method(console,'error',(...args)=>log.push(args))
+ t.mock.method(globalThis,'fetch',async url=>url.includes('accounts:lookup')?Response.json({users:[{emailVerified:true,localId:'new',email:'player@example.test'}]}):url.endsWith('/members/new')?Response.json({createTime:new Date().toISOString()}):Response.json({}))
+ t.mock.method(nodemailer,'createTransport',()=>({verify:async()=>{},sendMail:message=>{sent.push(message.to);if(message.to==='admin@example.test')throw Error('private smtp error admin@example.test')}}))
+ assert.equal(await notify({method:'POST',headers:{authorization:'Bearer sensitiveToken'}},{setHeader(){},status:code=>({end:()=>code})}),502)
+ assert.deepEqual(sent,['admin@example.test','player@example.test']);assert.match(JSON.stringify(log),/smtp_failed/);assert.ok(!JSON.stringify(log).includes('@'));assert.ok(!JSON.stringify(log).includes('sensitiveToken'))
+})
+test('invalid verified-recipient values cannot be used to send mail',async t=>{
+ const before=process.env;process.env={...before,MEMBER_SMTP_PASSWORD:'mock',MEMBER_ALERT_TO:'admin@example.test'};t.after(()=>process.env=before)
+ t.mock.method(globalThis,'fetch',async()=>Response.json({users:[{emailVerified:true,localId:'new',email:'one@example.test,other@example.test'}]}))
+ t.mock.method(nodemailer,'createTransport',()=>assert.fail('must not create transport'))
+ assert.equal(await notify({method:'POST',headers:{authorization:'Bearer token'}},{setHeader(){},status:code=>({end:()=>code})}),403)
 })

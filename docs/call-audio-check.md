@@ -20,4 +20,10 @@ Incoming video is muted and audio is played through a separate audio element. If
 
 ## Email status
 
-`MEMBER_SMTP_PASSWORD` is sensitive and scoped to production. The live readiness endpoint returned 204, and the user ran the admin mailbox checker and reported a successful login. That verifies SMTP connection/authentication without sending a message. A newly verified member registration is still needed to verify actual inbox delivery. Existing older member profiles do not create a fresh join alert. Do not expose or copy mailbox credentials into this repository.
+`MEMBER_SMTP_PASSWORD` is sensitive and scoped to production. The live readiness endpoint returned 204, and the user ran the admin mailbox checker and reported a successful login. That verifies SMTP connection/authentication without sending a message. The user subsequently confirmed receipt of the admin registration alert. A separate welcome message for the new player is now sent after their first verified profile save. Existing older member profiles do not create a fresh join alert. Do not expose or copy mailbox credentials into this repository.
+
+## Player welcome email
+
+The signup endpoint sends two separate messages: the fixed admin notification, containing no profile details, and a welcome message addressed only to the verified email returned by Firebase's server-side account lookup. The welcome includes fixtures, profile and guide links, both text and HTML, and a support reply address. Request-body addresses and content are ignored. Each message is attempted independently; sanitized per-message outcomes are logged without email addresses, IDs, tokens or SMTP error text.
+
+The existing one-time join claim is retained to prevent repeated signup notifications; this does not add a durable delivery outbox or retroactively welcome already-claimed registrations. SMTP acceptance is distinct from inbox delivery. The admin page has an explicit **Send me a welcome test** action, restricted server-side to a verified admin and addressed only to that admin's verified email. It does not spend a registration claim or notify another recipient. The mailbox connection checker still sends no messages. All development tests mock SMTP and Firebase and do not email real users.
