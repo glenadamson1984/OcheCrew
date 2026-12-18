@@ -19,6 +19,10 @@ p,footer{color:#bed0ce;max-width:60ch}
 button,input,textarea{font:inherit;color:inherit;border:1px solid #527072;background:#112225;border-radius:9px;padding:10px}
 button{cursor:pointer;font-weight:700}
 button:hover{border-color:#bbf883}
+button:disabled{opacity:.4;cursor:default}
+progress{width:100%;height:10px;accent-color:#bbf883}
+#summary{margin:12px 0 0;font-weight:600}
+#jump{margin-bottom:14px;font-size:14px}
 .primary{background:#bbf883;color:#122326;border:0;padding:12px 18px}
 main{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
 section,form{padding:clamp(14px,2vw,26px);border-radius:18px;background:#1a2d30;border:1px solid #31494b}
@@ -50,6 +54,9 @@ footer{max-width:none;flex-wrap:wrap;margin-top:18px;font-size:14px}
 <p id="status" role="status"></p>
 <main>
 <section><small id="title"></small><h2>Fixtures</h2>
+<div id="summary" role="status"></div>
+<progress aria-label="Matches completed"></progress>
+<button id="jump" hidden>Go to first unfinished match ↓</button>
 <nav><button id="prev" aria-label="Previous round">←</button><strong id="round"></strong><button id="next" aria-label="Next round">→</button></nav>
 <div id="matches"></div><p>Enter both scores to count a match. Clear a score to reopen it.</p></section>
 <section><small>League table</small><h2>Standings</h2>
@@ -79,8 +86,16 @@ function element(tag,value){
 }
 function standings(){
   const rows=state.players.map(name=>[name,0,0,0,0,0,0])
-  for(const [a,b,x,y] of state.rounds.flat()){
-    if(a===null||b===null||x===''||y==='')continue
+  let total=0,played=0,unfinished=null
+  for(const pair of state.rounds.flat()){
+    const [a,b,x,y]=pair
+    if(a===null||b===null)continue
+    total++
+    if(x===''||y===''){
+      unfinished??=pair
+      continue
+    }
+    played++
     for(const [id,d] of [[a,x-y],[b,y-x]]){
       const row=rows[id]
       row[1]++
@@ -88,6 +103,16 @@ function standings(){
       row[5]+=d
       row[6]+=1+Math.sign(d)
     }
+  }
+  $('#summary').textContent=played+' of '+total+' matches played'+(played===total?' · League complete':'')
+  $('progress').max=total
+  $('progress').value=played
+  $('#jump').hidden=unfinished===null
+  $('#jump').onclick=()=>{
+    state.index=state.rounds.findIndex(round=>round.includes(unfinished))
+    render()
+    const player=unfinished[unfinished[2]===''?0:1]
+    $('[data-player="'+player+'"]').focus()
   }
   rows.sort((a,b)=>b[6]-a[6]||b[5]-a[5])
   $('tbody').replaceChildren()
@@ -118,6 +143,7 @@ function render(){
     for(const i of [0,1]){
       const box=document.createElement('input')
       box.inputMode='numeric'
+      box.dataset.player=pair[i]
       box.maxLength=2
       box.placeholder='–'
       box.value=pair[i+2]
