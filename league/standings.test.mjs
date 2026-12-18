@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {confirmedStandings} from './standings.mjs'
+
+const id='abcdefghijklmnopqrst'
+const series='bo3_'+id
+const season={phase:'competitive',ids:['a','b'],fixtures:[{players:['a','b'],bestOf:1,resultId:id}]}
+function leg(id,players=['a','b'],winner='a',change={}){
+  const first=winner===players[0]
+  return {id,data:()=>({players,names:['Same','Same'],confirmed:players,status:'accepted',
+    left:first?[0,501]:[501,0],visits:first?[180,0,180,0,141]:[0,180,0,180,0,141],...change})}
+}
+test('never infer a competition result from pre-season, names, unconfirmed or invalid legs',()=>{
+  assert.throws(()=>confirmedStandings({...season,phase:'pre-season'},[leg(id)]))
+  for(const record of [leg('other'),leg(id,['a','c']),leg(id,undefined,'a',{confirmed:['a']}),
+    leg(id,undefined,'a',{visits:[501]}),leg(id,undefined,'a',{status:'cancelled'})]){
+    const result=confirmedStandings(season,[record])
+    assert.equal(result.outstanding,1)
+    assert.equal(result.rows[0].points,0)
+  }
+  assert.equal(confirmedStandings(season,[leg(id)]).rows[0].points,2)
+})
+test('a confirmed series scores once for the winner and only after the clincher',()=>{
+  const draft={...season,fixtures:[{players:['a','b'],bestOf:3,resultId:series}]}
+  const records=[leg(series+'_1'),leg(series+'_2',['b','a'],'b')]
+  assert.equal(confirmedStandings(draft,records).complete,false)
+  records.push(leg(series+'_3',['a','b'],'b'))
+  const result=confirmedStandings(draft,records.reverse())
+  assert.equal(result.complete,true)
+  assert.deepEqual(result.rows.map(r=>[r.id,r.played,r.points]),[['b',1,2],['a',1,0]])
+})
+test('reject duplicate records, pairing, result links and mismatched formats',()=>{
+  const game=season.fixtures[0]
+  assert.throws(()=>confirmedStandings(season,[leg(id),leg(id)]))
+  for(const extra of [{...game,players:['b','a'],resultId:null},{...game,players:['a','c']},
+    {players:['b','c'],bestOf:5,resultId:series}]){
+    assert.throws(()=>confirmedStandings({...season,ids:['a','b','c'],fixtures:[game,extra]},[]))
+  }
+})
+test('county cutoff needs every unique pairing and handles a shared final place',()=>{
+  const ids=['a','b','c','d','e','f'],fixtures=[],records=[]
+  for(const [i,a] of ids.entries())for(const b of ids.slice(i+1)){
+    const resultId=String(fixtures.length).padStart(20,'0')
+    fixtures.push({players:[a,b],resultId,bestOf:1})
+    records.push(leg(resultId,[a,b],a==='d'&&b==='f'?b:a))
+  }
+  const draft={...season,ids,fixtures,county:0}
+  assert.equal(confirmedStandings(draft,records.slice(1)).cutoff,null)
+  assert.equal(confirmedStandings({...draft,fixtures:fixtures.slice(1)},records).cutoff,null)
+  assert.equal(confirmedStandings({...draft,county:null},records).cutoff,null)
+  const result=confirmedStandings(draft,records)
+  assert.equal(result.complete,true)
+  assert.deepEqual(result.cutoff.tied.map(r=>r.id),['d','e','f'])
+  assert.equal(result.rows.reduce((n,r)=>n+r.points,0),30)
+})

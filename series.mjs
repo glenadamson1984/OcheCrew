@@ -57,7 +57,7 @@ export function seriesTable(records){
       const result=wins.indexOf((bestOf+1)/2)
       const next=confirmed&&result<0&&!legs[i+1]?.has(0)?key+'_'+(i+2):null
       const retry=m.status==='invited'&&attempt<9999?key+'_'+(i+1)+'_r'+(attempt+1):null
-      table.set(leg.id,{key,bestOf,number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],next,retry})
+      table.set(leg.id,{key,bestOf,number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],winnerId:result<0?null:players[result],next,retry})
       if(!confirmed||result>=0)break
     }
   }

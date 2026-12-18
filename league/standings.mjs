@@ -1,0 +1,55 @@
+import {seriesTable} from '../series.mjs'
+import {confirmedLeg} from '../score.mjs'
+import {projection,countyCutoff} from './season.mjs'
+
+// Read-only calculation for a single round robin. The caller must supply a
+// trusted competitive schedule, including the exact result IDs authorised
+// for that season. Never link invitations by matching names or dates.
+export function confirmedStandings({phase,ids,fixtures,county},records){
+  if(phase!=='competitive')throw Error('Only competitive seasons have standings.')
+  const roster=new Set(ids)
+  if(roster.size!==ids.length||ids.some(id=>typeof id!=='string'||!id))
+    throw Error('Invalid competition roster.')
+  const matches=new Map(),pairs=new Set()
+  for(const [i,{players,resultId,bestOf}] of fixtures.entries()){
+    if(!Array.isArray(players)||players.length!==2||players[0]===players[1]||
+      !players.every(id=>roster.has(id)))throw Error('Invalid fixture players.')
+    const pair=JSON.stringify([...players].sort())
+    if(pairs.has(pair))throw Error('Duplicate pairing in round robin.')
+    pairs.add(pair)
+    if(![1,3,5,7].includes(bestOf))throw Error('Unknown format.')
+    if(resultId==null)continue
+    const valid=bestOf===1?/^[A-Za-z0-9]{20}$/.test(resultId):
+      new RegExp('^bo'+bestOf+'_[A-Za-z0-9]{20}$').test(resultId)
+    if(typeof resultId!=='string'||!valid||matches.has(resultId))throw Error('Invalid or repeated result link.')
+    matches.set(resultId,i)
+  }
+  const picks=new Map(),seen=new Set()
+  const linked=records.filter(record=>{
+    const key=record.id.replace(/_[1-7](?:_r[1-9]\d{0,3})?$/,'')
+    if(!matches.has(key))return false
+    if(seen.has(record.id))throw Error('Duplicate result document.')
+    seen.add(record.id)
+    const data=record.data()
+    if(!Array.isArray(data?.players)||data.players.length!==2||
+      !Array.isArray(data.left)||data.left.length!==2||
+      !Array.isArray(data.names)||data.names.length!==2)throw Error('Invalid result document.')
+    return true
+  })
+  const table=seriesTable(linked)
+  for(const record of linked){
+    const series=table.get(record.id)
+    if(series&&!series.winnerId)continue
+    const i=matches.get(series?.key??record.id)
+    if(i===undefined)continue
+    const m=record.data()
+    if(!confirmedLeg(m)||!m.players.every(id=>fixtures[i].players.includes(id)))continue
+    // The deciding leg winner wins the series, even with identical aliases.
+    picks.set(i,series?.winnerId??m.players[m.left.indexOf(0)])
+  }
+  const rows=projection(ids,fixtures,picks)
+  const outstanding=fixtures.length-picks.size
+  const complete=ids.length>=2&&!outstanding&&pairs.size===ids.length*(ids.length-1)/2
+  const local=Number.isInteger(county)&&county>=0&&county<32
+  return {rows,outstanding,complete,cutoff:local&&complete?countyCutoff(rows):null}
+}
