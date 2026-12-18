@@ -23,6 +23,7 @@ test('discovery files include public pages and exclude account and demo pages',(
       assert.ok(existsSync(file(target)),target)
   }
   assert.equal(titles.size,4)
+  assert.match(read('index.html').split('</head>')[0],/<head>\s*<meta charset="utf-8">\s*<meta name="google-site-verification"/)
   assert.equal(JSON.parse(read('index.html').match(/application\/ld\+json">([\s\S]+?)<\/script>/)[1])['@graph'][0].url,origin)
 })
 test('each county link uses its stored profile index',()=>{
