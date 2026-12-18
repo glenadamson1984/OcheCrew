@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {visit,undo,checkout,playerRecord} from '../score.mjs'
+import {visit,undo,checkout,playerRecord,visitStats} from '../score.mjs'
+
+test('live visit stats separate throwers and update after a bust or correction',()=>{
+  const visits=[180,60,0,85,141]
+  assert.deepEqual(visitStats([],0),{count:0,high:0,maximums:0,average:'—'})
+  assert.deepEqual(visitStats(visits,0),{count:3,high:180,maximums:1,average:'107.0'})
+  assert.deepEqual(visitStats(visits,1),{count:2,high:85,maximums:0,average:'72.5'})
+  assert.equal(visitStats(undo({visits,left:[180,356],confirmed:[]}).visits,0).average,'90.0')
+})
 
 test('personal records count confirmed legs and separate each player’s visits',()=>{
   const leg={players:['a','b'],status:'accepted',confirmed:['b','a'],left:[0,361],visits:[180,60,180,80,141]}

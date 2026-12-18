@@ -16,6 +16,19 @@ export function playerRecord(matches,uid){
   return record
 }
 
+// A checkout may use fewer than three darts, so average visits, not darts.
+export function visitStats(visits,side){
+  let count=0,total=0,maximums=0,high=0
+  for(let i=side;i<visits.length;i+=2){
+    const points=visits[i]
+    count++
+    total+=points
+    high=Math.max(high,points)
+    if(points===180)maximums++
+  }
+  return {count,high,maximums,average:count?(total/count).toFixed(1):'—'}
+}
+
 export function recordLine(matches,uid){
   const stats=playerRecord(matches,uid)
   if(!stats.played)return 'Your personal record will appear once both players confirm a result.'

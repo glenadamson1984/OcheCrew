@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout,recordLine} from './score.mjs'
+import {visit,undo,checkout,recordLine,visitStats} from './score.mjs'
 import {seriesTable} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {attachRoom,closeRoom} from './room.mjs'
@@ -286,7 +286,13 @@ function render(){
     }else{
       const scores=node(card,'div','')
       scores.className='scores'
-      m.left.forEach((value,i)=>node(node(scores,'div',name(i)),'strong',String(value)))
+      m.left.forEach((value,i)=>{
+        const side=node(scores,'div',name(i))
+        node(side,'strong',String(value))
+        const stats=visitStats(m.visits,i)
+        node(side,'small',stats.count+' '+(stats.count===1?'visit':'visits')+' · '+stats.average+' per visit')
+        if(stats.count)node(side,'small','Best '+stats.high+' · 180s '+stats.maximums)
+      })
       if(!over&&now<at+4*3600000){
         next=Math.min(next,at+4*3600000)
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]))
