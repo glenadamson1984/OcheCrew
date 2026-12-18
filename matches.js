@@ -261,7 +261,22 @@ function render(){
     if(!choices)node(card,'p',clock.format(at)+' · Ireland')
     if(cancelled){node(card,'p','Cancelled');continue}
     if(m.status==='invited'){
-      node(card,'p',!choices.length?'All offered times have passed. Close this invitation and propose a new time.':
+      if(!choices.length&&round?.retry){
+        node(card,'p',me?'This invitation expired. '+name(0)+' can resend it and keep the series score.':'This invitation expired. Send another to keep the series score.')
+        if(!me)button(card,'Retry leg '+round.number+' in 90 seconds',async()=>{
+          const start=Date.now()+90000
+          if(records.some(r=>overlaps(times(r.data(),Date.now()),start)))throw Error('Another booking overlaps. Try again later.')
+          const other=Array.from($('opponent')?.options||[]).find(o=>o.value===m.players[1])
+          if(!other)throw Error('Check that you still share a county or the all-island pool.')
+          await runTransaction(db,async tx=>{
+            const current=(await tx.get(record.ref)).data()
+            if(current?.status!=='invited'||times(current,Date.now()).length)throw Error('Invitation changed. Check your fixtures.')
+            tx.update(record.ref,{status:'cancelled'})
+            tx.set(doc(fixtures,round.retry),{players:[uid,other.value],names:[profile.alias,other.dataset.alias],
+              at:Timestamp.fromMillis(start),alternatives:[],status:'invited',visits:[],left:[501,501],confirmed:[]})
+          })
+        },true)
+      }else node(card,'p',!choices.length?'All offered times have passed. Close this invitation and propose a new time.':
         me?'Choose a start time · Ireland':'Waiting for your opponent to choose a time · Ireland')
       for(const choice of choices){
         const label=clock.format(choice.at)

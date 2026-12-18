@@ -18,28 +18,39 @@ export function pendingLegs(records,uid){
 export function seriesTable(records){
   const groups=new Map(),table=new Map()
   for(const record of records){
-    const match=/^(bo([357])_[A-Za-z0-9]{20})_([1-7])$/.exec(record.id)
+    const match=/^(bo([357])_[A-Za-z0-9]{20})_([1-7])(?:_r([1-9]\d{0,3}))?$/.exec(record.id)
     if(!match)continue
-    const [,key,limit,number]=match
+    const [,key,limit,number,retry='0']=match
     if(Number(number)>Number(limit))continue
     if(!groups.has(key))groups.set(key,{legs:[],bestOf:Number(limit)})
-    groups.get(key).legs[Number(number)-1]=record
+    const attempts=groups.get(key).legs[Number(number)-1]??=new Map()
+    attempts.set(Number(retry),record)
   }
   for(const [key,{legs,bestOf}] of groups){
-    if(!legs[0])continue
-    const {players,names}=legs[0].data()
+    if(!legs[0]?.has(0))continue
+    const {players,names}=legs[0].get(0).data()
     const wins=[0,0]
     for(let i=0;i<legs.length;i++){
-      const leg=legs[i]
-      if(!leg)break
+      const attempts=legs[i]
+      if(!attempts?.has(0))break
+      // Only a cancelled invitation can be replaced. A later ID alone
+      // must never supersede a played leg or change who throws first.
+      let attempt=0,leg=attempts.get(0)
+      if(!players.every((p,j)=>leg.data().players[(j+i)%2]===p))break
+      while(leg.data().status==='cancelled'&&attempts.has(attempt+1)){
+        const replacement=attempts.get(attempt+1)
+        if(!players.every((p,j)=>replacement.data().players[(j+i)%2]===p))break
+        leg=replacement
+        attempt++
+      }
       const m=leg.data()
-      if(m.players[0]!==players[i%2]||m.players[1]!==players[1-i%2])break
       const winner=players.indexOf(m.players[m.left.indexOf(0)])
       const confirmed=m.status==='accepted'&&winner>=0&&players.every(p=>m.confirmed.includes(p))
       if(confirmed)wins[winner]++
       const result=wins.indexOf((bestOf+1)/2)
-      const next=confirmed&&result<0&&!legs[i+1]?key+'_'+(i+2):null
-      table.set(leg.id,{bestOf,number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],next})
+      const next=confirmed&&result<0&&!legs[i+1]?.has(0)?key+'_'+(i+2):null
+      const retry=m.status==='invited'&&attempt<9999?key+'_'+(i+1)+'_r'+(attempt+1):null
+      table.set(leg.id,{bestOf,number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],next,retry})
       if(!confirmed||result>=0)break
     }
   }

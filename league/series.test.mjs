@@ -54,6 +54,21 @@ for(const limit of [5,7])test('best of '+limit+' stops at the clincher and allow
   assert.equal(sweep.size,target)
   assert.equal(sweep.get(legs[target-1].id).champion,'B')
 })
+test('retry chains preserve the score, order and confirmed results',()=>{
+  const a=leg(1,'a'),b=leg(2,'b')
+  const attempt=(suffix,status,players=['b','a'])=>({id:b.id+suffix,data:()=>({...b.data(),players,status,confirmed:[],left:[501,501]})})
+  const expired=attempt('','cancelled'),retry=attempt('_r1','invited')
+  const pending=seriesTable([retry,a,expired]).get(retry.id)
+  assert.equal(pending.score,'1–0')
+  assert.equal(pending.retry,b.id+'_r2')
+  const played={...b,id:b.id+'_r2'}
+  const restored=seriesTable([played,attempt('_r1','cancelled'),expired,a])
+  assert.equal(restored.get(played.id).next,key+'3')
+  assert.equal(restored.get(played.id).score,'1–1')
+  assert.equal(seriesTable([a,b,retry]).has(retry.id),false)
+  assert.equal(seriesTable([a,expired,played]).has(played.id),false)
+  assert.equal(seriesTable([a,expired,attempt('_r1','invited',['a','b'])]).has(retry.id),false)
+})
 test('personal stats count own completed visits only',()=>{
   const matches=[leg(1,'a').data(),leg(1,'a',[]).data()]
   assert.match(recordLine(matches,'a'),/100% won · Points per visit 167.0 · Highest visit 180 · 180s 2 · Best checkout 141/)
