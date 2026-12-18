@@ -7,6 +7,7 @@ import {attachRoom,closeRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked} from './availability.mjs'
 
+const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
   authDomain:'ochecrew.firebaseapp.com',projectId:'ochecrew',
@@ -134,7 +135,7 @@ function counterOffer(card,record,match){
       const current=(await tx.get(record.ref)).data()
       if(current?.status!=='invited')throw Error('This invitation has changed. Check your fixtures.')
       tx.update(record.ref,{status:'cancelled'})
-      tx.set(replacement,{players:[uid,opponent.value],names:[profile.alias,opponent.text],
+      tx.set(replacement,{players:[uid,opponent.value],names:[profile.alias,opponent.dataset.alias],
         at:Timestamp.fromMillis(at),status:'invited',visits:[],left:[501,501],confirmed:[],alternatives:[]})
     }))
   }
@@ -149,7 +150,7 @@ function showWeek(){
     const side=1-pair.players.indexOf(uid),other=pair.players[side]
     if(!Array.from($('opponent')?.options||[]).some(o=>o.value===other))continue
     const card=node(box,'article','')
-    node(card,'h3','Week of '+pair.weekOf+' · '+pair.names[side])
+    node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
     const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
     if(booked){node(card,'p','You already have a match or invitation with this player this week.');continue}
     const at=pair.at?.toMillis()
@@ -316,8 +317,17 @@ async function start(){
   if(!profile)return notice('Join your county in the player area first.')
   const roster=await getDocs(query(collection(db,'members'),where('county','==',profile.county)))
   $('opponent').add(new Option('Choose a player',''))
-  for(const p of roster.docs)if(p.id!==uid)$('opponent').add(new Option(p.data().alias,p.id))
-  if($('opponent').length===1)$('book').replaceChildren('You’re the first player here. Share your county link from the player area to find an opponent.')
+  const people=new Map(roster.docs.map(p=>[p.id,p.data()]))
+  if((await getDoc(doc(db,'pool',uid))).exists()){
+    const pool=await getDocs(collection(db,'pool'))
+    for(const entry of pool.docs)people.set(entry.id,entry.data())
+  }
+  for(const [id,p] of people)if(id!==uid){
+    const option=new Option(p.alias+' · '+counties[p.county],id)
+    option.dataset.alias=p.alias
+    $('opponent').add(option)
+  }
+  if($('opponent').length===1)$('book').replaceChildren('No opponents yet. Check your all-island pool setting in the player area or share your county link.')
   if($('invite'))$('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)offerTimes();delete $('book').dataset.prefilled}
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
     weekly=snapshot.docs.map(d=>d.data()).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
@@ -332,7 +342,7 @@ async function start(){
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
     if(records.some(r=>proposed.some(t=>overlaps(times(r.data(),Date.now()),t))))return notice('Another match or invitation overlaps one of these times.')
     act(async()=>{
-      await addDoc(fixtures,{players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].text],
+      await addDoc(fixtures,{players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].dataset.alias],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]})
       $('book').open=false
     })

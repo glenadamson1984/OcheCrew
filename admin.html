@@ -21,14 +21,16 @@ h3{margin:0}
 </style>
 <header><a href="/"><img src="favicon.svg" width="36" alt=""> OcheCrew</a><a href="player.html">Player area</a></header>
 <small>League operations · Private</small>
-<h1>County dashboard</h1>
+<h1>League dashboard</h1>
 <p id="status" role="status">Checking admin access…</p>
 <main hidden>
 <div id="stats"></div>
+<h2>Welcome matches</h2>
+<p>Play one friendly leg with each newcomer in <a href="matches.html">My fixtures</a>. Check the full board is visible, the connection is usable and the player can enter scores. Both players must confirm the result. Winning is irrelevant.</p>
+<details><summary id="reviewCount">Review players</summary><div id="review"></div></details>
 <h2>Weekly matchmaking</h2>
-<p>Choose a county and a Monday. The preview pairs players once per round and checks both calendars in Irish time. Use the same roster for a round-robin cycle.</p>
+<p>Approved pool members play together until 60, then split into Red, Blue and Green. Above 100, counties with eight or more can start local groups. Preview all groups together before publishing. Use the same roster for a round-robin cycle.</p>
 <form>
-<label>County<select id="county"></select></label>
 <label>Week starting<select id="week"></select></label>
 <label>Round<input id="round" type="number" min="1" value="1" required></label>
 <button>Preview pairings</button>
@@ -36,7 +38,7 @@ h3{margin:0}
 <p id="notice" role="status"></p>
 <div id="preview"></div>
 <button id="publish" hidden>Publish suggestions</button>
-<p>Only the paired players see their suggestion. They still need to send and accept an invitation. Publishing locks this county’s suggestions for the week.</p>
+<p>Only the paired players see their suggestion. They still need to send and accept an invitation. Publishing locks all groups for the week.</p>
 </main>
 <script type="module" src="admin.js"></script>
 </html>

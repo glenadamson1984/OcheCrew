@@ -1,7 +1,8 @@
+import {launchGroups,welcomeOpponent} from './league/pool.mjs'
 import {countyRound,fixtureReservations} from './league/round.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
-import {getFirestore,collection,doc,getDoc,getDocs,query,where,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
+import {getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
   authDomain:'ochecrew.firebaseapp.com',projectId:'ochecrew',
@@ -31,13 +32,41 @@ async function dashboard(user){
   if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists())throw Error()
   const members=(await getDocs(collection(db,'members'))).docs
   const counts=counties.map((_,i)=>members.filter(m=>m.data().county===i).length)
-  for(const [label,value] of [['Players',members.length],['Active counties',counts.filter(Boolean).length],['Ready to pair',counts.filter(n=>n>1).length]]){
+  for(const [label,value] of [['Players',members.length],['Active counties',counts.filter(Boolean).length],['Counties with 2+',counts.filter(n=>n>1).length]]){
     const block=add($('stats'),'div','')
     add(block,'strong',value)
     add(block,'span',label)
   }
-  counties.forEach((name,i)=>$('county').add(new Option(name+' · '+counts[i],i)))
-  $('county').value=String(Math.max(0,counts.findIndex(n=>n>1)))
+  const [approvals,played,pool]=await Promise.all([
+    getDocs(collection(db,'approvals')),getDocs(query(collection(db,'fixtures'),where('players','array-contains',user.uid))),getDocs(collection(db,'pool'))
+  ])
+  const ready=new Set(approvals.docs.map(d=>d.id))
+  const opted=new Set(pool.docs.map(d=>d.id))
+  const reviewed=new Map()
+  for(const record of played.docs){
+    const opponent=welcomeOpponent(record.data(),user.uid)
+    if(opponent)reviewed.set(opponent,record.id)
+  }
+  $('reviewCount').textContent=(members.filter(m=>!ready.has(m.id)&&m.id!==user.uid).length)+' awaiting approval · '+ready.size+' approved'
+  for(const member of members){
+    const {alias,county}=member.data()
+    const card=add($('review'),'article','')
+    add(card,'h3',alias+' · '+counties[county])
+    add(card,'p',opted.has(member.id)?'All-island pool':'County only')
+    if(ready.has(member.id))add(card,'p','Approved')
+    else if(member.id===user.uid)add(card,'p','Your account · Another admin must review you.')
+    else if(reviewed.has(member.id)){
+      const approve=add(card,'button','Approve welcome match')
+      approve.onclick=async()=>{
+        if(!confirm('Did you see a clear board and check scoring during your match with '+alias+'?'))return
+        approve.disabled=true
+        try{
+          await setDoc(doc(db,'approvals',member.id),{fixture:reviewed.get(member.id),reviewer:user.uid})
+          location.reload()
+        }catch{approve.disabled=false;add(card,'p','Unable to approve. Refresh to check the latest status.')}
+      }
+    }else add(card,'p','Waiting for a confirmed friendly with you.')
+  }
   const today=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(new Date())+'T00:00:00Z')
   today.setUTCDate(today.getUTCDate()-(today.getUTCDay()+6)%7)
   for(let i=0;i<2;i++){
@@ -50,16 +79,15 @@ async function dashboard(user){
   main.hidden=false
 }
 async function plan(){
-  const county=Number($('county').value),weekOf=$('week').value,round=Number($('round').value)
-  const key=county+'_'+weekOf
+  const weekOf=$('week').value,round=Number($('round').value)
+  const key='island_'+weekOf
   const ref=doc(db,'rounds',key)
   if((await getDoc(ref)).exists())throw Error('Suggestions have already been published for this week.')
-  const [roster,profiles]=await Promise.all(['members','players'].map(name=>getDocs(query(collection(db,name),where('county','==',county)))))
+  const [roster,profiles,approvals]=await Promise.all(['pool','players','approvals'].map(name=>getDocs(collection(db,name))))
+  const eligible=new Set(approvals.docs.map(d=>d.id))
   const aliases=new Map(roster.docs.map(d=>[d.id,d.data().alias]))
-  const players=profiles.docs.filter(d=>aliases.has(d.id)).map(d=>({uid:d.id,...d.data()}))
-  if(players.length<2)throw Error('At least two registered players are needed in this county.')
-  const limit=players.length-1+players.length%2
-  if(round>limit)throw Error('Choose a round between 1 and '+limit+'.')
+  const players=profiles.docs.filter(d=>aliases.has(d.id)&&eligible.has(d.id)).map(d=>({uid:d.id,...d.data()}))
+  if(players.length<2)throw Error('At least two approved all-island players are needed.')
   const existing=new Map()
   const ids=players.map(p=>p.uid)
   while(ids.length){
@@ -67,10 +95,19 @@ async function plan(){
     matches.docs.forEach(d=>existing.set(d.id,d.data()))
   }
   const reserved=fixtureReservations([...existing.values()])
-  const result=countyRound(county,players,round,{weekOf,notBefore:Date.now()+3600000,reserved})
-  const alias=id=>aliases.get(id)
-  const pairs=result.fixtures.map(f=>({players:f.players,names:f.players.map(alias),startsAt:f.startsAt}))
-  return {ref,key,county,weekOf,round,pairs,bye:result.bye?alias(result.bye):null,limit}
+  const groups=launchGroups(players)
+  const pairs=[],byes=[]
+  const limit=Math.max(...groups.map(g=>g.players.length-1+g.players.length%2))
+  if(round>limit)throw Error('Choose a round between 1 and '+limit+'.')
+  for(const group of groups){
+    const name=group.name||counties[group.county]
+    const size=group.players.length
+    if(round>size-1+size%2){byes.push(name+' cycle complete');continue}
+    const result=countyRound(0,group.players.map(p=>({...p,county:0})),round,{weekOf,notBefore:Date.now()+3600000,reserved})
+    if(result.bye)byes.push(aliases.get(result.bye))
+    for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt})
+  }
+  return {ref,key,weekOf,round,pairs,bye:byes.join(', '),limit}
 }
 function describe(error){
   $('notice').textContent=error.code?'Check admin access and your connection, then try again.':error.message
@@ -83,26 +120,26 @@ form.onsubmit=async e=>{
   $('notice').textContent='Checking shared hours and current fixtures…'
   try{
     const preview=await plan()
-    const {pairs,bye,limit,round,ref,key,county,weekOf}=preview
+    const {pairs,bye,limit,round,ref,key,weekOf}=preview
     const count=pairs.filter(p=>p.startsAt).length
     $('notice').textContent='Round '+round+' of '+limit+' · '+count+' with shared hours · '+(pairs.length-count)+' to arrange'+(bye?' · Bye for '+bye:'')
     for(const pair of pairs){
       const card=add($('preview'),'article','')
-      add(card,'h3',pair.names.join(' v '))
+      add(card,'h3',pair.group+' · '+pair.names.join(' v '))
       add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':'No shared hour. Players can propose a time.')
     }
     $('publish').hidden=false
     $('publish').onclick=async()=>{
-      if(!confirm('Publish '+pairs.length+' pairings for '+counties[county]+' for the week of '+weekOf+'?'))return
+      if(!confirm('Publish '+pairs.length+' pairings across Ireland for the week of '+weekOf+'?'))return
       lock(true)
       try{
         const fresh=await plan()
         if(JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye)throw Error('Availability changed. Preview the round again.')
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
-          tx.set(ref,{county,weekOf,round,count:pairs.length})
-          pairs.forEach(({players,names,startsAt},i)=>tx.set(doc(db,'weekly',key+'_'+i),{
-            players,names,weekOf,at:startsAt?Timestamp.fromDate(new Date(startsAt)):null
+          tx.set(ref,{weekOf,round,count:pairs.length})
+          pairs.forEach(({players,names,startsAt,group},i)=>tx.set(doc(db,'weekly',key+'_'+i),{
+            players,names,weekOf,group,at:startsAt?Timestamp.fromDate(new Date(startsAt)):null
           }))
         })
         $('notice').textContent='Published. Players can now review their pairings in My fixtures.'

@@ -65,7 +65,7 @@ function warnBeforeLeaving(event){
 }
 function trackChanges(){
   const dirty=saved && ($('alias').value.trim()!==saved.alias || $('age').value!==saved.ageBand ||
-    $('level').value!==saved.level || hours.join('')!==saved.hours)
+    $('level').value!==saved.level || $('pool').checked!==pooled || hours.join('')!==saved.hours)
   $('dirty').textContent=dirty?'Unsaved profile changes. Save to update your playing hours and details.':''
   $('restore').hidden=!dirty
   if(dirty)window.addEventListener('beforeunload',warnBeforeLeaving)
@@ -73,6 +73,7 @@ function trackChanges(){
 }
 $('profile').addEventListener('input',trackChanges)
 function loadSavedProfile(){
+  $('pool').checked=pooled
   $('alias').value=saved.alias
   $('county').value=saved.county
   $('county').disabled=true
@@ -170,6 +171,16 @@ function action(id,fn){
 }
 const player=()=>doc(db,'players',auth.currentUser.uid)
 const member=()=>doc(db,'members',auth.currentUser.uid)
+const poolRef=()=>doc(db,'pool',auth.currentUser.uid)
+const approvalRef=()=>doc(db,'approvals',auth.currentUser.uid)
+let pooled=false
+function poolStatus(){
+  $('poolStatus').textContent=pooled?'All-island pool · Find players across Ireland in My fixtures.':'County only · Edit your profile to find opponents across Ireland.'
+}
+async function notifyJoin(){
+  const token=await auth.currentUser.getIdToken()
+  await fetch('/api/new-member',{method:'POST',headers:{Authorization:'Bearer '+token},keepalive:true})
+}
 let summaryRequest=0
 async function showFixtures(){
   const request=++summaryRequest, uid=auth.currentUser.uid
@@ -188,6 +199,7 @@ async function showFixtures(){
   }
 }
 async function table(){
+  $('welcomeStatus').textContent=(await getDoc(approvalRef())).exists()?'Welcome match approved.':'Friendly matches are open. To arrange a welcome leg, email info@ochecrew.com with your player name and available times. A league admin will check your board and scoring before weekly pairings.'
   const county=saved.county
   const list=await getDocs(query(collection(db,'members'),where('county','==',county)))
   const body=document.querySelector('tbody')
@@ -226,7 +238,11 @@ async function start(){
     }
   }).catch(()=>{})
   saved=(await getDoc(player())).data()
-  if(saved)loadSavedProfile()
+  if(saved){
+    pooled=(await getDoc(poolRef())).exists()
+    loadSavedProfile()
+    poolStatus()
+  }
   paint()
   $('profile').hidden=false
   $('save').textContent=saved?'Save changes':'Join my county league'
@@ -262,7 +278,13 @@ action('profile',async()=>{
   const batch=writeBatch(db)
   batch.set(player(),data)
   batch.set(member(),{county:data.county,alias:data.alias})
+  const optedIn=$('pool').checked
+  if(optedIn)batch.set(poolRef(),{county:data.county,alias:data.alias})
+  else if(pooled)batch.delete(poolRef())
   await batch.commit()
+  if(!saved)void notifyJoin().catch(()=>{})
+  pooled=optedIn
+  poolStatus()
   saved=data
   trackChanges()
   resetRepeat()
@@ -286,6 +308,8 @@ action('remove',async()=>{
   if(Date.now()-Date.parse(user.metadata.lastSignInTime)>240000)return notice('Sign out and sign back in before deleting your account.')
   const batch=writeBatch(db)
   batch.delete(member())
+  batch.delete(poolRef())
+  batch.delete(approvalRef())
   batch.delete(player())
   await batch.commit()
   await deleteUser(user)

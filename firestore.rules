@@ -10,6 +10,32 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if verified() && owner(uid);
     }
+    function pooled(uid) {
+      return exists(/databases/$(db)/documents/pool/$(uid));
+    }
+    match /pool/{uid} {
+      allow get: if verified() && (owner(uid) || admin() || pooled(request.auth.uid));
+      allow list: if verified() && (admin() || pooled(request.auth.uid));
+      allow create, update: if verified() && owner(uid)
+        && request.resource.data == getAfter(/databases/$(db)/documents/members/$(uid)).data;
+      allow delete: if owner(uid);
+    }
+    match /approvals/{uid} {
+      function reviewed(d) {
+        let f = get(/databases/$(db)/documents/fixtures/$(d.fixture)).data;
+        return d.keys().hasOnly(['fixture','reviewer']) && d.reviewer == request.auth.uid
+          && d.reviewer != uid && uid in f.players && d.reviewer in f.players
+          && f.status == 'accepted' && 0 in f.left && f.confirmed.size() == 2;
+      }
+      allow get: if owner(uid) || admin();
+      allow list: if admin();
+      allow create: if admin() && reviewed(request.resource.data);
+      allow delete: if admin() || owner(uid);
+    }
+    match /joinAlerts/{uid} {
+      allow create: if verified() && owner(uid) && exists(/databases/$(db)/documents/members/$(uid))
+        && request.resource.data.keys().hasOnly(['claimed']) && request.resource.data.claimed == true;
+    }
     match /players/{uid} { allow list: if admin(); }
     match /members/{uid} { allow list: if admin(); }
     match /fixtures/{id} { allow list: if admin(); }
@@ -59,7 +85,7 @@ service cloud.firestore {
         let options = d.get('alternatives', []);
         return d.keys().hasOnly(['players','names','at','status','visits','confirmed','left','alternatives']) && d.left == [501,501]
           && p is list && p.size() == 2 && p[0] == request.auth.uid && p[1] is string && p[1] != p[0]
-          && member(p[0]).county == member(p[1]).county
+          && (member(p[0]).county == member(p[1]).county || (pooled(p[0]) && pooled(p[1])))
           && d.names == [member(p[0]).alias, member(p[1]).alias]
           && validTime(d.at) && options is list && options.size() <= 2
           && (options.size() == 0 || (validTime(options[0]) && options[0] != d.at))

@@ -69,6 +69,8 @@ details{margin-top:25px}
 <section id="league" hidden>
 <small>Pre-season · Registration open</small>
 <h1 id="leagueName"></h1><p id="count"></p>
+<p id="poolStatus"></p>
+<p id="welcomeStatus"></p>
 <div id="fixtureSummary" role="status" style="overflow-wrap:anywhere"></div>
 <a href="matches.html">My fixtures · Schedule a match or record scores ↗</a>
 <details>
@@ -87,6 +89,8 @@ details{margin-top:25px}
 <label>Player name<input id="alias" required minlength="2" maxlength="32" autocomplete="nickname"></label>
 <label>County<select required id="county"><option value="">Select your county</option></select></label>
 <p>Choose carefully. Your county is fixed once you save.</p>
+<label><input id="pool" type="checkbox" checked style="display:inline;width:20px;height:20px;vertical-align:middle"> Join the free all-island player pool</label>
+<p>Other verified pool members can see your player name and county and invite you to play. Untick to play within your county only. You can change this later.</p>
 <div class="pair">
 <label>Age band<select required id="age"><option value="">Select age · 18+</option><option>18–24</option><option>25–34</option><option>35–44</option><option>45–54</option><option>55–64</option><option>65+</option></select></label>
 <label>Experience<select id="level" required><option value="">Choose level</option><option>New player</option><option>Pub player</option><option>League player</option></select></label>
