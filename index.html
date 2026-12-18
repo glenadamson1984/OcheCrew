@@ -2,7 +2,7 @@
 <html lang="en-IE">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OcheCrew · Darts League Planner</title>
+<title>OcheCrew · Free darts leagues across Ireland</title>
 <meta name="description" content="Create a singles darts league for 2–32 players with OcheCrew. Generate fixtures, enter scores and track standings in your browser.">
 <style>
 *{box-sizing:border-box}
@@ -44,17 +44,41 @@ textarea:not([hidden]){display:block;width:100%;margin:10px 0}
 footer{max-width:none;flex-wrap:wrap;margin-top:18px;font-size:14px}
 @media(max-width:820px){main{grid-template-columns:1fr}.board{width:110px;right:-30px;top:12px}.hero{padding:22px 0}.hero p{width:auto}h1{max-width:70%}.match{gap:5px;grid-template-columns:1fr 44px 44px 1fr}header{letter-spacing:1px}}
 @media print{body,td:last-child,th,p,small,input{color:black}button,form,.board,footer{display:none}section{break-inside:avoid}}
+#club{margin:20px 0;background:linear-gradient(120deg,#124837,#163032)}
+#club summary{cursor:pointer;font-weight:750;font-size:20px}
+#club label{display:inline-grid;gap:5px;margin:8px 10px 8px 0;max-width:100%}
+#club select{max-width:100%;min-width:0}
+#days{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#hours{display:grid;grid-template-columns:repeat(auto-fit,minmax(73px,1fr));gap:5px}
+#club button[aria-pressed=true]{background:#bbf883;color:#102520}
+#countyCount{overflow-wrap:anywhere}
+#times{padding-left:20px;overflow-wrap:anywhere}
+#times li{margin:8px 0}
+#countyCount{color:#bbf883;font-size:15px;display:block}
+@media print{#club{display:none}}
 </style>
 <header><a href="https://www.modern-software.co.uk/">OcheCrew · Modern Software</a> Ireland / Preview</header>
 <div class="hero"><div class="board" aria-hidden="true"></div>
-<small>OcheCrew / Grassroots darts</small><h1>Darts League<br>Planner</h1>
-<p>Run a singles league from your phone. Add your players, get every fixture and enter legs won to update the standings.</p>
-<button class="primary" id="create">Create your league ↗</button></div>
+<small>OcheCrew · All 32 counties</small><h1>Darts across<br>Ireland</h1>
+<p>From a pub league in Armagh to a club night in Cork. Find a time to play, share fixtures and track results anywhere on the island of Ireland.</p>
+<button class="primary" id="create">Start a free league ↗</button></div>
 <form hidden>
 <label>League name<input required maxlength="60" name="league" placeholder="Thursday night singles"></label>
 <label>Players · one name per line (2–32)<textarea rows="6" required maxlength="1024" name="players"></textarea></label>
 <button class="primary">Generate fixtures</button> <button type="button" id="cancel">Cancel</button>
 </form>
+<details id="club">
+<summary>Counties &amp; player availability <span id="countyCount"></span></summary>
+<p>Pick each player in turn and add their home county and usual free hours. This planner works on this device only. Times are local to Ireland.</p>
+<label>Player<select id="who"></select></label>
+<label>County<select id="county"><option value="">Choose a county</option></select></label>
+<div id="days" aria-label="Day of the week"></div>
+<div id="hours" class="actions"></div>
+<p id="selectedTimes"></p>
+<h3>Opponents with a shared hour</h3>
+<ul id="times" aria-live="polite"></ul>
+<p>Suggestions for unplayed fixtures across all rounds. Each pairing is an alternative. No match is booked automatically.</p>
+</details>
 <p id="status" role="status"></p>
 <main>
 <section><small id="title"></small><h2>Fixtures</h2>
@@ -131,8 +155,65 @@ function standings(){
     tr.append(...row.map(v=>element('td',v)))
     $('tbody').append(tr)
   }
+  refreshClub()
   try{localStorage.setItem(key,JSON.stringify(state))}
   catch{$('#status').textContent='Browser storage unavailable. Changes will be lost on reload.'}
+}
+const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
+for(const county of counties)$('#county').add(new Option(county,county))
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+const clock=h=>String(h).padStart(2,'0')+':00'
+const when=s=>days[Math.floor(s/24)]+' '+clock(s%24)
+let day=0
+function refreshClub(){
+  const id=Number($('#who').value)
+  const profile=state.profiles[id]
+  const count=new Set(state.profiles.map(p=>p.county).filter(Boolean)).size
+  $('#countyCount').textContent=count+' of 32 counties in '+state.name
+  $('#county').value=profile.county
+  for(const [i,button] of [...$('#days').children].entries())button.setAttribute('aria-pressed',String(i===day))
+  for(const [h,button] of [...$('#hours').children].entries())button.setAttribute('aria-pressed',String(profile.slots.includes(day*24+h)))
+  $('#selectedTimes').textContent=profile.slots.length?'Available for one hour at '+profile.slots.map(when).join(', '):'Select one or more hourly start times.'
+  const matches=[]
+  state.rounds.forEach((round,r)=>{
+    for(const [a,b,x,y] of round){
+      if(a===null||b===null||x!==''||y!==''||(a!==id&&b!==id))continue
+      const other=a===id?b:a
+      const opponent=state.profiles[other]
+      const shared=profile.slots.filter(s=>opponent.slots.includes(s))
+      if(shared.length)matches.push({other,r,shared,county:opponent.county})
+    }
+  })
+  const list=$('#times')
+  list.replaceChildren()
+  if(!matches.length)list.append(element('li','No overlap yet. Add hours for another player or try a different day.'))
+  for(const {other,r,shared,county} of matches.sort((a,b)=>a.shared[0]-b.shared[0])){
+    const item=element('li',state.players[other]+(county?' · '+county:'')+' — '+shared.map(when).join(', ')+' ')
+    const button=element('button','Round '+(r+1)+' ↓')
+    button.onclick=()=>{state.index=r;render();$('#round').focus()}
+    item.append(button)
+    list.append(item)
+  }
+}
+days.forEach((label,i)=>{
+  const button=element('button',label)
+  button.onclick=()=>{day=i;refreshClub()}
+  $('#days').append(button)
+})
+for(let h=0;h<24;h++){
+  const button=element('button',clock(h))
+  button.onclick=()=>{
+    const profile=state.profiles[Number($('#who').value)]
+    const slot=day*24+h
+    profile.slots=profile.slots.includes(slot)?profile.slots.filter(s=>s!==slot):[...profile.slots,slot].sort((a,b)=>a-b)
+    standings()
+  }
+  $('#hours').append(button)
+}
+$('#who').onchange=refreshClub
+$('#county').onchange=()=>{
+  state.profiles[Number($('#who').value)].county=$('#county').value
+  standings()
 }
 function roundText(){
   const {name,players,rounds,index}=state
@@ -166,6 +247,10 @@ function render(){
   $('#restore').hidden=!previous
   if(previous)$('#restore').textContent='Switch back to '+previous.name
   const {rounds,index,players}=state
+  state.profiles??=players.map(()=>({county:'',slots:[]}))
+  const current=$('#who').value
+  $('#who').replaceChildren(...players.map((name,i)=>new Option(name,i)))
+  if(players[current])$('#who').value=current
   $('#title').textContent=state.name
   $('#round').replaceChildren(...rounds.map((_,i)=>new Option('Round '+(i+1)+' of '+rounds.length,i)))
   $('#round').value=String(index)
