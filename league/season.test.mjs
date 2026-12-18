@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weekOffset,seedGroups,cycle,schedule,placementStats,projection} from './season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff} from './season.mjs'
+
+test('county preview never breaks a fifth-place tie by name or seed order',()=>{
+  const rows=[8,8,6,4,2,2,0].map((points,id)=>({points,id,played:5}))
+  assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,4),tied:rows.slice(4,6)})
+  rows[4].points=4
+  assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,5),tied:[]})
+  assert.equal(countyCutoff(rows.slice(0,4)),null)
+  rows[6].played=0
+  assert.equal(countyCutoff(rows),null)
+  const level=rows.map(r=>({...r,played:2,points:2}))
+  assert.deepEqual(countyCutoff(level),{top:[],tied:level})
+})
 
 const players=['a','b','c','d'].map(uid=>({uid,county:1,hours:'1'.repeat(168)}))
 test('Monday cycle dates handle year and daylight saving changes',()=>{

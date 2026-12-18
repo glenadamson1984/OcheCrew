@@ -65,6 +65,15 @@ export function placementStats(matches){
 }
 
 // Projections are local to the preview and cannot award points to real accounts.
+export function countyCutoff(rows){
+  if(rows.length<5||rows.some(row=>!row.played))return null
+  const boundary=rows[4].points
+  const above=rows.filter(r=>r.points>boundary)
+  const level=rows.filter(r=>r.points===boundary)
+  if(above.length+level.length===5)return {top:[...above,...level],tied:[]}
+  return {top:above,tied:level}
+}
+
 export function projection(ids,fixtures,picks){
   const rows=new Map(ids.map(id=>[id,{id,played:0,won:0,lost:0,points:0}]))
   for(const [i,winner] of picks){
