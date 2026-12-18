@@ -84,6 +84,11 @@ details{margin-top:25px}
 <h2>When can you play?</h2>
 <p>Choose a day and tap each available one-hour start time. Times follow the local clock in Ireland. You can change these later.</p>
 <div id="days"></div><div id="hours"></div>
+<nav aria-label="Repeat availability">
+<button type="button" id="repeatHours"></button>
+<button type="button" id="undoHours" hidden>Undo repeat</button>
+</nav>
+<small>Repeating adds these hours to other days and keeps your existing choices.</small>
 <p id="selection" role="status"></p>
 <div id="week"></div>
 <button id="save" class="go">Save my profile</button>

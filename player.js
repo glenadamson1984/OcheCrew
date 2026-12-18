@@ -17,7 +17,32 @@ let day=0, saved, registering=false
 const hours=Array(168).fill('0')
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const clock=h=>String(h).padStart(2,'0')+':00'
+let beforeRepeat
+function resetRepeat(){
+  beforeRepeat=null
+  $('undoHours').hidden=true
+}
+$('repeatHours').onclick=()=>{
+  const previous=hours.slice()
+  const first=day<5?0:5, end=day<5?5:7
+  for(let d=first;d<end;d++){
+    for(let h=0;h<24;h++){
+      if(hours[day*24+h]==='1')hours[d*24+h]='1'
+    }
+  }
+  if(previous.join('')===hours.join(''))return
+  beforeRepeat=previous
+  $('undoHours').hidden=false
+  paint()
+}
+$('undoHours').onclick=()=>{
+  hours.splice(0,168,...beforeRepeat)
+  resetRepeat()
+  paint()
+}
 function paint(){
+  $('repeatHours').textContent='Repeat '+days[day]+' hours '+(day<5?'Mon–Fri':'Sat–Sun')
+  $('repeatHours').disabled=!hours.slice(day*24,day*24+24).includes('1')
   Array.from($('days').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(day===i)))
   Array.from($('hours').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(hours[day*24+i]==='1')))
   const total=hours.filter(v=>v==='1').length
@@ -49,6 +74,7 @@ function buttons(id,labels,choose){
 }
 buttons('days',days,i=>day=i)
 buttons('hours',Array.from({length:24},(_,i)=>clock(i)),i=>{
+  resetRepeat()
   const slot=day*24+i
   hours[slot]=hours[slot]==='1'?'0':'1'
 })
@@ -167,6 +193,7 @@ action('profile',async()=>{
   batch.set(member(),{county:data.county,alias:data.alias})
   await batch.commit()
   saved=data
+  resetRepeat()
   $('county').disabled=true
   $('save').textContent='Save changes'
   $('profileTitle').textContent='My player profile'
