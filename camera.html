@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en-IE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board camera check · OcheCrew</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}
+body{background:#082922;color:#f3fff6;font:17px/1.5 system-ui;margin:auto;max-width:820px;padding:20px}
+a{color:#c3fc83;font-weight:700}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header img{vertical-align:middle;margin-right:8px}
+h1{font-size:clamp(30px,5vw,46px);margin:24px 0 0;letter-spacing:-.04em}
+p{margin:8px 0 18px}
+.view{background:#041b16;border-radius:20px;position:relative;overflow:hidden;border:1px solid #47776a}
+video{display:block;width:100%;height:min(64vw,50vh);object-fit:contain}
+#guide{position:absolute;inset:0;background:radial-gradient(circle closest-side,transparent 87%,#c3fc83aa 88%,transparent 89%),radial-gradient(circle,#ffc18b 3px,transparent 4px)}
+nav{margin:16px 0;justify-content:flex-start}
+button,select{font:inherit;font-weight:650;border-radius:10px;padding:12px;background:#123930;border:1px solid #71948a;color:inherit;max-width:100%}
+button{cursor:pointer;background:#c3fc83;color:#082922}
+#stop{background:#ffc18b}
+label{display:flex;align-items:center;gap:6px;min-height:44px}
+input{width:20px;height:20px;accent-color:#c3fc83}
+</style>
+<header><a href="./"><img src="favicon.svg" width="32" height="32" alt="">OcheCrew</a><a href="player.html">Player area</a></header>
+<main>
+<h1>Check your board camera</h1>
+<p>Only you can see this preview. No microphone, recording or upload. Live matches are coming later.</p>
+<div class="view"><video autoplay muted playsinline aria-label="Local camera preview"></video><div id="guide"></div></div>
+<nav aria-label="Camera controls">
+<button id="start">Start camera</button><button id="stop" hidden>Stop camera</button>
+<select id="devices" aria-label="Camera" hidden></select>
+<label><input id="toggle" type="checkbox" checked>Show guide</label>
+</nav>
+<p id="status" role="status">Camera off. Allow camera access when prompted.</p>
+<h2>Ready to throw?</h2>
+<p>Centre the bull on the dot and keep the full double ring and numbers in view. Check that the 20 is at the top and the wires are clear. Keep your device out of the path of stray darts.</p>
+</main>
+<script>
+const video=document.querySelector('video')
+const el=id=>document.getElementById(id)
+const devices=el('devices')
+let generation=0
+el('toggle').onchange=()=>el('guide').hidden=!el('toggle').checked
+function stop(message='Camera off.'){
+  generation++
+  video.srcObject?.getTracks().forEach(track=>track.stop())
+  video.srcObject=null
+  el('start').hidden=false
+  el('stop').hidden=devices.hidden=true
+  el('status').textContent=message
+}
+async function start(id){
+  stop('Waiting for camera access…')
+  if(!navigator.mediaDevices?.getUserMedia)return stop('Open this page in Safari or Chrome over HTTPS to use the camera.')
+  const token=generation
+  el('start').hidden=true
+  el('stop').hidden=false
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+      width:{ideal:1280},...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}})
+    }})
+    if(token!==generation)return stream.getTracks().forEach(track=>track.stop())
+    video.srcObject=stream
+    const track=stream.getVideoTracks()[0]
+    track.onended=()=>{if(token===generation)stop('Camera disconnected. Try again.')}
+    await video.play()
+    if(token!==generation)return
+    el('status').textContent='Private preview · '+video.videoWidth+' × '+video.videoHeight
+    const cameras=(await navigator.mediaDevices.enumerateDevices().catch(()=>[])).filter(d=>d.kind==='videoinput')
+    if(token!==generation)return
+    devices.replaceChildren(...cameras.map((d,i)=>new Option(d.label||'Camera '+(i+1),d.deviceId)))
+    devices.value=track.getSettings().deviceId
+    devices.hidden=cameras.length<2
+  }catch(error){
+    if(token===generation)stop(error.name==='NotAllowedError'?'Camera access blocked. Allow camera access in your browser’s site settings and try again.':'Camera unavailable. Check the connection and close other apps using your camera, then try again.')
+  }
+}
+el('start').onclick=()=>start()
+el('stop').onclick=()=>stop()
+devices.onchange=()=>start(devices.value)
+window.addEventListener('pagehide',()=>stop())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+</script>
+</html>
