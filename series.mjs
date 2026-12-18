@@ -50,9 +50,32 @@ export function seriesTable(records){
       const result=wins.indexOf((bestOf+1)/2)
       const next=confirmed&&result<0&&!legs[i+1]?.has(0)?key+'_'+(i+2):null
       const retry=m.status==='invited'&&attempt<9999?key+'_'+(i+1)+'_r'+(attempt+1):null
-      table.set(leg.id,{bestOf,number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],next,retry})
+      table.set(leg.id,{key,bestOf,number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],next,retry})
       if(!confirmed||result>=0)break
     }
   }
   return table
+}
+
+// Continue only the same two players' existing call. Never start a new call here.
+export function callStep(current,records,table,now){
+  const leg=records.find(r=>r.id===current)
+  const round=table.get(current)
+  if(!leg||!round||round.champion!==null)return null
+  const m=leg.data()
+  if(m.status!=='accepted'||now<m.at.toMillis()||now>=m.at.toMillis()+14400000)return null
+  if(m.confirmed.length<2)return {id:current,waiting:false}
+  if(!m.left.includes(0)||!m.players.every(id=>m.confirmed.includes(id)))return null
+  if(round.next)return {id:current,waiting:true}
+  const next=records.find(r=>{
+    const s=table.get(r.id)
+    return s?.key===round.key&&s.number===round.number+1
+  })
+  if(!next)return null
+  const other=next.data()
+  if(other.status==='cancelled'||other.confirmed.length===2)return null
+  const at=other.at.toMillis()
+  if(other.status==='invited')return at>now?{id:current,waiting:true}:null
+  if(other.status!=='accepted'||now>=at+14400000)return null
+  return now<at?{id:current,waiting:true}:{id:next.id,waiting:false}
 }

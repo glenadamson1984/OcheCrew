@@ -32,6 +32,9 @@ summary{cursor:pointer}
 .room h4,.room figure{margin:0;min-width:0}
 .room p,.room figcaption{font-size:.9rem}
 .room button{margin:4px 2px}
+.room input[type=checkbox]{display:inline;width:1.2em;height:1.2em;vertical-align:middle;accent-color:#c3fc83}
+#continuing:not(:empty)~#active .room{display:none}
+#continuing .room{border:2px solid #ffc18b;margin-block:12px}
 .boards{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .boards video{width:100%;background:#041b16;aspect-ratio:1;object-fit:contain;border-radius:8px}
 @media(max-width:480px){.boards{grid-template-columns:1fr}.boards figure:first-child{width:40%;order:1}}
@@ -52,7 +55,7 @@ summary{cursor:pointer}
 <option value="five">Best of five · First to three</option>
 <option value="seven">Best of seven · First to four</option>
 </select></label>
-<p id="formatHint" hidden>Alternate who starts. Confirm each leg, then the next starter invites the other player. Accept and rejoin the camera for each leg.</p>
+<p id="formatHint" hidden>Alternate who starts. Confirm each leg, then the next starter invites the other player. Both players can choose to stay on camera between legs.</p>
 <label>Start time in Ireland<select id="time" required></select></label>
 <button id="soon" type="button">Start in 3–4 minutes</button>
 <details style="width:100%" id="moreTimes"><summary>Offer up to two other times</summary>
@@ -66,6 +69,7 @@ summary{cursor:pointer}
 <button class="primary">Send invitation</button>
 </form></details>
 <h2>Invitations and matches</h2>
+<div id="continuing"></div>
 <div id="series"></div>
 <div id="active"></div>
 <h2>My pre-season record</h2>

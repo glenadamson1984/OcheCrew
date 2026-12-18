@@ -1,10 +1,20 @@
 // Only completed, mutually confirmed legs contribute to personal statistics.
+function confirmedSide(match,uid){
+  return match.status==='accepted'&&match.left.includes(0)&&match.players.every(id=>match.confirmed.includes(id))
+    ? match.players.indexOf(uid) : -1
+}
+export function recentForm(matches,uid){
+  return matches.flatMap(m=>{
+    const side=confirmedSide(m,uid),at=m.at?.toMillis?.()
+    if(side<0||!Number.isFinite(at))return []
+    return [{at,won:m.left[side]===0,opponent:m.names[1-side],...visitStats(m.visits,side)}]
+  }).sort((a,b)=>a.at-b.at).slice(-5)
+}
 export function playerRecord(matches,uid){
   const record={played:0,wins:0,losses:0,highVisit:0,highFinish:0}
   for(const match of matches){
-    const side=match.players.indexOf(uid)
-    if(side<0 || match.status!=='accepted' || !match.left.includes(0)
-      || !match.players.every(id=>match.confirmed.includes(id)))continue
+    const side=confirmedSide(match,uid)
+    if(side<0)continue
     record.played++
     if(match.left[side]===0){
       record.wins++
@@ -33,8 +43,8 @@ export function recordLine(matches,uid){
   const stats=playerRecord(matches,uid)
   if(!stats.played)return 'Your personal record will appear once both players confirm a result.'
   const visits=matches.flatMap(m=>{
-    const side=m.players.indexOf(uid)
-    if(side<0||m.status!=='accepted'||!m.left.includes(0)||!m.players.every(id=>m.confirmed.includes(id)))return []
+    const side=confirmedSide(m,uid)
+    if(side<0)return []
     return m.visits.filter((_,i)=>i%2===side)
   })
   const average=visits.length?(visits.reduce((a,b)=>a+b,0)/visits.length).toFixed(1):'—'

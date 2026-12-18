@@ -4,7 +4,7 @@ import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot
 import {visit,undo,checkout,recordLine,visitStats} from './score.mjs'
 import {seriesTable,formats} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
-import {attachRoom,closeRoom} from './room.mjs'
+import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked} from './availability.mjs'
 
@@ -192,12 +192,9 @@ function render(){
     const m=r.data()
     return m.status==='accepted'||m.players[0]===uid ? times(m,now) : []
   }))
-  closeRoom(new Set(records.filter(r=>{
-    const m=r.data()
-    return m.status==='accepted'&&m.confirmed.length<2&&now<m.at.toMillis()+4*3600000
-  }).map(r=>r.id)))
   $('history').replaceChildren()
   const series=seriesTable(records)
+  updateRoom(records,series,now,$('continuing'))
   $('series').replaceChildren()
   let next=Infinity
   for(const record of records){
@@ -246,7 +243,7 @@ function render(){
         node(panel,'h3',line)
         if(!me)node(panel,'p','Waiting for '+name(1)+' to invite you to the next leg.')
         else{
-          node(panel,'p','You throw first next. Both players will need to rejoin the camera.')
+          node(panel,'p','You throw first next. If the call ended, rejoin at the start time.')
           button(panel,'Invite for leg '+(round.number+1)+' in 90 seconds',async()=>{
             const start=Date.now()+90000
             if(records.some(r=>overlaps(times(r.data(),Date.now()),start)))throw Error('Another booking overlaps. Try again later.')
@@ -314,7 +311,7 @@ function render(){
       })
       if(!over&&now<at+4*3600000){
         next=Math.min(next,at+4*3600000)
-        attachRoom(card,record.id,me===0,channel(record,m.players[1-me]))
+        attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
       }
       if(winner>=0){
         node(card,'p',name(winner)+' won · '+(over?'Confirmed by both players':m.confirmed.includes(uid)?'Waiting for opponent confirmation':'Check the score before confirming'))

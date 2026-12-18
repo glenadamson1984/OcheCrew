@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {visit,undo,checkout,playerRecord,visitStats} from '../score.mjs'
+import {visit,undo,checkout,playerRecord,visitStats,recentForm} from '../score.mjs'
+
+test('recent form keeps the latest five confirmed legs in order with personal stats',()=>{
+  const matches=[5,6,1,4,2,3].map(n=>({at:{toMillis:()=>n},players:['a','b'],names:['A','B'],status:'accepted',
+    confirmed:['a','b'],left:[0,361],visits:[180,60,180,80,141]}))
+  matches.push({...matches[0],confirmed:['a'],at:{toMillis:()=>7}})
+  const legs=recentForm(matches,'b')
+  assert.deepEqual(legs.map(l=>l.at),[2,3,4,5,6])
+  assert.equal(legs[4].won,false)
+  assert.equal(legs[4].average,'70.0')
+  assert.equal(legs[4].opponent,'A')
+  assert.deepEqual(recentForm(matches,'c'),[])
+})
 
 test('live visit stats separate throwers and update after a bust or correction',()=>{
   const visits=[180,60,0,85,141]

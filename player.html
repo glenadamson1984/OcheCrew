@@ -52,6 +52,14 @@ summary{cursor:pointer}
 details{margin-top:25px}
 #account,#identity,#leagueName{overflow-wrap:anywhere}
 #identity{font-size:1.15rem;font-weight:700;color:#c3fc83}
+#formCard{background:#082922;padding:14px;border-radius:16px;margin:18px 0;overflow-wrap:anywhere}
+#formCard h2{font-size:1.25rem;margin:0 0 6px}
+#formCard p{margin:6px 0;font-size:.93rem}
+#formLegs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:14px 0}
+#formLegs button{padding:10px 0;background:#ffbf94;color:#082922;border:none;border-radius:8px}
+#formLegs button.win{background:#c3fc83}
+#formLegs button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+#formLegs button:focus-visible{outline:3px dashed white;outline-offset:2px}
 #actions{position:sticky;bottom:0;background:#123930;border-top:1px solid #ffffff36;display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 max(12px,env(safe-area-inset-bottom));margin-top:16px}
 #save{flex:1}
 #profile :is(input,button,select){scroll-margin-block:90px 140px}
@@ -86,6 +94,13 @@ details{margin-top:25px}
 <p id="identity"></p>
 <nav><a class="go" href="matches.html">My fixtures ↗</a><button type="button" id="edit">Edit profile &amp; hours</button></nav>
 <div id="fixtureSummary" role="status" style="overflow-wrap:anywhere"></div>
+<div id="formCard" hidden>
+<h2>My recent form</h2>
+<p>Up to five confirmed legs, newest on the right. Tap a win or loss for details.</p>
+<div id="formLegs" role="group" aria-label="Recent legs"></div>
+<strong id="formOpponent"></strong>
+<p id="formDetails" aria-live="polite"></p>
+</div>
 <p id="poolStatus"></p>
 <p id="welcomeStatus"></p>
 <a id="welcomeRequest" href="mailto:info@ochecrew.com?subject=Welcome%20match" hidden>Request a welcome match by email ↗</a>

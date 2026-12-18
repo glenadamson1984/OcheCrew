@@ -1,9 +1,21 @@
 // One active peer connection per tab. Keep media outside scorecard re-renders.
+import {callStep} from './series.mjs'
 let active
-export function closeRoom(unlessOpen){
-  if(active&&!unlessOpen?.has(active.id))active.leave('Call ended.')
+export function closeRoom(){
+  active?.leave('Call ended.')
 }
-export function attachRoom(parent,id,first,channel){
+export function updateRoom(records,table,now,holder){
+  if(!active)return
+  if(active.linked){
+    const step=callStep(active.current,records,table,now)
+    if(!step)return closeRoom()
+    if(step.waiting||active.carried||step.id!==active.current)active.carry(step,holder,now)
+    return
+  }
+  const m=records.find(r=>r.id===active.id)?.data()
+  if(m?.status!=='accepted'||m.confirmed.length===2||now<m.at.toMillis()||now>=m.at.toMillis()+14400000)closeRoom()
+}
+export function attachRoom(parent,id,first,channel,multi=false){
   if(active?.id===id){parent.append(active.box);return}
   const box=document.createElement('section')
   box.className='room'
@@ -12,6 +24,8 @@ export function attachRoom(parent,id,first,channel){
     <div class="boards" hidden><figure><video playsinline autoplay muted></video><figcaption>Your board</figcaption></figure>
     <figure><video playsinline autoplay></video><figcaption>Opponent</figcaption></figure></div>
     <p role="status">Camera and microphone off</p>
+    <p hidden><label><input type="checkbox"> Keep this call live between legs</label>
+    <span>Both players must opt in. Camera and any active mic stay live for up to three minutes between legs.</span></p>
     <button type="button" class="primary">Join with camera</button>
     <button type="button" hidden>Turn mic on</button>
     <button type="button" hidden>Switch camera (live)</button>
@@ -21,18 +35,28 @@ export function attachRoom(parent,id,first,channel){
   parent.append(box)
   const [join,mic,swap,play,retry,end]=box.querySelectorAll('button')
   const [local,remote]=box.querySelectorAll('video')
+  const keep=box.querySelector('input'),option=keep.closest('p'),hint=option.querySelector('span')
+  const initialHint=hint.textContent
   const status=box.querySelector('[role=status]'),boards=box.querySelector('.boards')
   const say=text=>status.textContent=text
   join.onclick=async()=>{
     if(active)return say('Leave your other call before joining this one.')
     if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return say('Camera calling is unavailable in this browser.')
     let pc,stream,audio,unwatch,timer,peer,session,refreshRequested,closed=false
+    let control,peerOpted=false,pauseTimer,deadline,limitTimer
     const token=crypto.randomUUID()
     function leave(message,restarting=false){
       if(closed)return
       closed=true
       active=null
       clearTimeout(timer)
+      clearTimeout(pauseTimer)
+      clearTimeout(limitTimer)
+      option.hidden=true
+      keep.checked=false
+      hint.textContent=initialHint
+      if(call.carried)box.remove()
+      control?.close()
       unwatch?.()
       pc?.close()
       stream?.getTracks().forEach(t=>t.stop())
@@ -44,7 +68,43 @@ export function attachRoom(parent,id,first,channel){
       say(message)
       if(!restarting)channel.clear(token).catch(()=>{})
     }
-    active={id,box,leave}
+    const call=active={id,current:id,box,leave,carry(step,holder,now){
+      if(deadline&&now>=deadline)return leave('Break ended. Rejoin when ready.')
+      if(!call.carried){
+        call.carried=true
+        holder.append(box)
+        box.querySelector('h4').textContent='Series call · Camera live'
+      }
+      call.current=step.id
+      if(step.waiting){
+        if(!deadline){
+          deadline=now+180000
+          pauseTimer=setTimeout(()=>leave('Break ended. Rejoin when ready.'),180000)
+        }
+        say('Still live between legs · Accept the next invitation to continue.')
+      }else{
+        clearTimeout(pauseTimer)
+        deadline=null
+        say('Connected · Live boards')
+      }
+    }}
+    function consent(){
+      if(closed||control?.readyState!=='open')return
+      if(!keep.checked||!peerOpted){
+        if(call.linked)return leave('Series call ended.')
+        hint.textContent=keep.checked?'Waiting for your opponent to opt in.':initialHint
+        return
+      }
+      if(call.linked)return
+      // After both opt in, the established peer channel handles hang-up.
+      // No reads of the completed fixture's signalling documents are needed.
+      call.linked=true
+      limitTimer=setTimeout(()=>leave('Series call time limit reached.'),14400000)
+      retry.hidden=true
+      unwatch?.()
+      unwatch=null
+      hint.textContent='Both opted in. Your camera and any active mic stay live. Untick to end the call.'
+    }
     join.hidden=true
     end.hidden=false
     end.onclick=()=>leave('Call ended. Scoring stays open.')
@@ -132,6 +192,31 @@ export function attachRoom(parent,id,first,channel){
       async function negotiate(offer){
         pc?.close()
         const link=pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]})
+        if(multi&&link.createDataChannel){
+          peerOpted=false
+          option.hidden=true
+          const wire=control=link.createDataChannel('series',{negotiated:true,id:0})
+          wire.onopen=()=>{
+            if(closed||link!==pc)return
+            option.hidden=false
+            keep.onchange=()=>{
+              if(wire.readyState!=='open')return leave('Call interrupted. Please rejoin.')
+              wire.send(keep.checked?'stay':'stop')
+              consent()
+            }
+            if(keep.checked)wire.send('stay')
+          }
+          wire.onmessage=e=>{
+            if(closed||link!==pc)return
+            peerOpted=e.data==='stay'
+            consent()
+          }
+          wire.onclose=()=>{
+            if(closed||link!==pc)return
+            option.hidden=true
+            if(call.linked)leave('Opponent left. Rejoin when ready.')
+          }
+        }
         const incoming=new MediaStream()
         remote.srcObject=incoming
         link.ontrack=e=>{
@@ -142,7 +227,10 @@ export function attachRoom(parent,id,first,channel){
         link.onconnectionstatechange=()=>{
           if(link!==pc||closed)return
           if(link.connectionState==='connected'){clearTimeout(timer);say('Connected · Live boards')}
-          if(['failed','disconnected'].includes(link.connectionState))say('Connection interrupted. Try Reconnect or switch networks.')
+          if(['failed','disconnected'].includes(link.connectionState)){
+            if(call.linked)return leave('Connection interrupted. Rejoin when ready.')
+            say('Connection interrupted. Try Reconnect or switch networks.')
+          }
         }
         link.videoSender=link.addTrack(stream.getVideoTracks()[0],stream)
         link.audioSender=link.addTransceiver('audio',{direction:'sendrecv'}).sender
@@ -160,7 +248,7 @@ export function attachRoom(parent,id,first,channel){
       let queue=Promise.resolve()
       unwatch=channel.watch(data=>{
         queue=queue.then(async()=>{
-          if(closed)return
+          if(closed||call.linked)return
           if(!data){if(peer)leave('Opponent left. Rejoin when ready.');return}
           if(data.stale){
             // A metadata refresh on a long call is not a hang-up. On a

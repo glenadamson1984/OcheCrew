@@ -1,6 +1,6 @@
 import {fixtureSummary} from './availability.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
-import {recordLine} from './score.mjs'
+import {recordLine,recentForm} from './score.mjs'
 import {pendingLegs} from './series.mjs'
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
@@ -210,15 +210,38 @@ async function notifyJoin(){
     }catch{}
   }
 }
+function showForm(legs){
+  const strip=$('formLegs')
+  strip.replaceChildren()
+  $('formCard').hidden=!legs.length
+  const date=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+  for(const leg of legs){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=leg.won?'W':'L'
+    button.classList.toggle('win',leg.won)
+    const label=(leg.won?'Won':'Lost')+' against '+leg.opponent+' · '+date.format(leg.at)
+    button.setAttribute('aria-label',label)
+    button.onclick=()=>{
+      for(const item of strip.children)item.setAttribute('aria-pressed',String(item===button))
+      $('formOpponent').textContent=label
+      $('formDetails').textContent=leg.count+' visits · '+leg.average+' points per visit · Best '+leg.high
+    }
+    strip.append(button)
+  }
+  strip.lastElementChild?.click()
+}
 let summaryRequest=0
 async function showFixtures(){
   const request=++summaryRequest, uid=auth.currentUser.uid
   const box=$('fixtureSummary')
   box.replaceChildren()
+  $('formCard').hidden=true
   try{
     const list=await getDocs(query(collection(db,'fixtures'),where('players','array-contains',uid)))
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
     const matches=list.docs.map(d=>d.data())
+    showForm(recentForm(matches,uid))
     for(const text of pendingLegs(list.docs,uid)){
       const link=document.createElement('a')
       link.textContent=text

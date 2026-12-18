@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {seriesTable,pendingLegs} from '../series.mjs'
+import {seriesTable,pendingLegs,callStep} from '../series.mjs'
 import {recordLine} from '../score.mjs'
 const key='bo3_abcdefghijklmnopqrst_'
 function leg(n,winner,confirmed=['a','b']){
@@ -68,6 +68,20 @@ test('retry chains preserve the score, order and confirmed results',()=>{
   assert.equal(seriesTable([a,b,retry]).has(retry.id),false)
   assert.equal(seriesTable([a,expired,played]).has(played.id),false)
   assert.equal(seriesTable([a,expired,attempt('_r1','invited',['a','b'])]).has(retry.id),false)
+})
+test('camera continuity requires a valid next leg, never another pair or a finished match',()=>{
+  const timed=(record,patch={})=>({...record,data:()=>({...record.data(),at:{toMillis:()=>1000},...patch})})
+  const a=timed(leg(1,'a')),b=timed(leg(2,'a',[]),{left:[501,501]})
+  const next=(list,now=2000,current=a.id)=>callStep(current,list,seriesTable(list),now)
+  assert.deepEqual(next([a]),{id:a.id,waiting:true})
+  assert.deepEqual(next([a,b]),{id:b.id,waiting:false})
+  assert.deepEqual(next([a,timed(b,{status:'invited',at:{toMillis:()=>3000}})]),{id:a.id,waiting:true})
+  assert.equal(next([a,timed(b,{status:'invited'})]),null)
+  assert.equal(next([a,timed(b,{status:'cancelled'})]),null)
+  assert.equal(next([a,timed(b,{players:['c','a']})]),null)
+  assert.equal(next([a,b],14401000),null)
+  assert.equal(next([a,timed(leg(2,'a'))],2000,b.id),null)
+  assert.equal(next([]),null)
 })
 test('personal stats count own completed visits only',()=>{
   const matches=[leg(1,'a').data(),leg(1,'a',[]).data()]
