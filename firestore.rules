@@ -92,6 +92,23 @@ service cloud.firestore {
           && (options.size() < 2 || (validTime(options[1]) && options[1] != d.at && options[1] != options[0]))
           && d.status == 'invited' && d.visits == [] && d.confirmed == [];
       }
+      function validMove(a,b) {
+        let diff = b.diff(a).affectedKeys();
+        let old = a.get('move', null);
+        let next = b.get('move', null);
+        let options = next == null ? [] : next.options;
+        return a.status == 'accepted' && a.visits == [] && a.confirmed == []
+          && ((diff.hasOnly(['move']) && next is map
+            && next.keys().hasOnly(['by','options']) && next.by == request.auth.uid
+            && options is list && options.size() >= 1 && options.size() <= 3
+            && !(a.at in options) && options.toSet().size() == options.size()
+            && validTime(options[0]) && (options.size() < 2 || validTime(options[1]))
+            && (options.size() < 3 || validTime(options[2])))
+          || (old != null && next == null && (diff.hasOnly(['move'])
+            || (diff.hasOnly(['move','at','prior']) && old.by != request.auth.uid
+              && b.at in old.options && validTime(b.at)
+              && b.prior == a.get('prior', []).concat([a.at])))));
+      }
       function validChange(a,b) {
         let uid = request.auth.uid;
         let diff = b.diff(a).affectedKeys();
@@ -116,7 +133,8 @@ service cloud.firestore {
       }
       allow read: if participant();
       allow create: if verified() && validInvite(request.resource.data);
-      allow update: if participant() && validChange(resource.data, request.resource.data);
+      allow update: if participant() && (validChange(resource.data, request.resource.data)
+        || validMove(resource.data, request.resource.data));
     }
     match /members/{uid} {
       allow read: if verified() && get(profile(request.auth.uid)).data.county == resource.data.county;

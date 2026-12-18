@@ -5,6 +5,14 @@ import {fixtureSummary} from '../availability.mjs'
 const now=Date.parse('2027-06-07T17:00:00Z')
 const at=h=>({toMillis:()=>now+h*3600000})
 const game={players:['a','b'],names:['Anne','Ben'],status:'accepted',at:at(1),left:[501,501],confirmed:[]}
+test('only the recipient sees a live rearrangement prompt before scoring',()=>{
+  const request={...game,move:{by:'a',options:[at(-1),at(2)]}}
+  const prompted=(uid,m)=>fixtureSummary([m],uid,now).some(line=>line.includes('rearrangement'))
+  assert.ok(prompted('b',request))
+  assert.ok(!prompted('a',request))
+  assert.ok(!prompted('b',{...request,visits:[0]}))
+  assert.ok(!prompted('b',{...request,move:{by:'a',options:[at(-1)]}}))
+})
 test('player summary picks nearest accepted Irish start and valid incoming offers',()=>{
   const matches=[{...game,at:at(3)},game,{...game,status:'invited',at:at(-1),alternatives:[at(2)]}]
   const summary=fixtureSummary(matches,'b',now)

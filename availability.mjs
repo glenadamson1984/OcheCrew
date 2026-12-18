@@ -15,6 +15,8 @@ export function fixtureSummary(matches,uid,now){
   const open=accepted.filter(m=>!m.left.includes(0)&&m.at.toMillis()<=now)
   const next=accepted.filter(m=>m.at.toMillis()>now).sort((a,b)=>a.at.toMillis()-b.at.toMillis())[0]
   const lines=[]
+  const requests=accepted.filter(m=>!m.visits?.length&&m.move&&m.move.by!==uid&&m.move.options.some(t=>t.toMillis()>now))
+  if(requests.length)lines.push(requests.length===1?'One rearrangement request needs a reply.':requests.length+' rearrangement requests need a reply.')
   if(open.length)lines.push(open.length===1?'Scoring is open for one match.':'Scoring is open for '+open.length+' matches.')
   if(results.length)lines.push(results.length===1?'One result needs your confirmation.':results.length+' results need your confirmation.')
   if(received.length)lines.push(received.length===1?'One invitation needs a reply.':received.length+' invitations need a reply.')

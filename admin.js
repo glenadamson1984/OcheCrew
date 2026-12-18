@@ -5,7 +5,7 @@ import {fixtureReservations} from './league/round.mjs'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
-import {getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
+import {getFirestore,collection,doc,documentId,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
   authDomain:'ochecrew.firebaseapp.com',projectId:'ochecrew',
@@ -34,6 +34,28 @@ function lock(value){
 }
 async function dashboard(user){
   if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists())throw Error()
+  $('lookupBooking').onclick=async()=>{
+    const ref=$('bookingRef').value.trim(),box=$('bookingResult')
+    if(!/^[a-zA-Z0-9_-]{1,48}$/.test(ref)){
+      box.textContent='Enter the fixture reference from the report.'
+      return
+    }
+    $('lookupBooking').disabled=true
+    box.textContent='Checking booking…'
+    try{
+      const result=await getDocs(query(collection(db,'fixtures'),where(documentId(),'==',ref)))
+      const match=result.docs[0]?.data()
+      if(!match){box.textContent='No fixture found for this reference.';return}
+      const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'medium',timeStyle:'short'})
+      box.textContent=match.names.join(' v ')+' · '+match.status+' · Ireland time'
+      for(const old of match.prior||[])add(box,'p','Previously booked · '+clock.format(old.toMillis()))
+      add(box,'p',(match.status==='accepted'?'Booked':'Fixture time')+' · '+clock.format(match.at.toMillis()))
+      if(match.move&&match.status==='accepted'&&!match.visits.length)
+        add(box,'p','Unconfirmed alternatives · '+match.move.options.map(t=>clock.format(t.toMillis())).join(' / '))
+      add(box,'p',match.visits.length+' visits recorded · '+match.confirmed.length+' of 2 confirmations')
+    }catch{box.textContent='Booking unavailable. Check your admin sign-in and try again.'}
+    finally{$('lookupBooking').disabled=false}
+  }
   fetch('/api/new-member',{method:'HEAD',cache:'no-store'}).then(response=>{
     $('checkMail').hidden=response.status!==204
     $('emailHealth').textContent=response.status===204?'Member alerts configured · Delivery unverified.':response.status===503?'Member alerts need email configuration. Check this roster for new players.':'Member alert settings unavailable.'

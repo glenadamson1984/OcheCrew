@@ -4,6 +4,7 @@ import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot
 import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs'
 import {seriesTable,formats,resultRecords} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
+import {bookingKey,rearrange} from './rearrange.mjs'
 import {welcomeSlots} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
@@ -20,12 +21,12 @@ const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures'
 const $=id=>document.getElementById(id)
 const notice=s=>$('notice').textContent=s
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
-function fillTimes(select){
+function fillTimes(select,ignoreId){
   const hour=3600000, first=Math.ceil((Date.now()+60000)/hour)*hour
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
   preferred.label='Your saved hours'
   other.label='Other times'
-  const reserved=new Set(records.flatMap(r=>times(r.data(),Date.now())))
+  const reserved=new Set(records.flatMap(r=>r.id===ignoreId?[]:times(r.data(),Date.now())))
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
     if(overlaps(reserved,at))continue
@@ -118,6 +119,45 @@ function button(parent,label,fn,primary=false){
   const b=node(parent,'button',label)
   if(primary)b.className='primary'
   b.onclick=()=>act(fn)
+}
+function movePanel(card,record,m,change,now){
+  const others=()=>records.filter(r=>r.id!==record.id).map(r=>r.data())
+  const save=(action,values=[])=>change(rearrange(m,uid,action,values,others(),Date.now(),t=>Timestamp.fromMillis(t)))
+  const mine=m.move?.by===uid
+  if(m.move){
+    const box=node(card,'div','')
+    box.className='request'
+    node(box,'strong',mine?'Waiting for your opponent':'Your opponent wants to rearrange')
+    node(box,'p','Still booked for '+clock.format(m.at.toMillis())+' unless you both agree.')
+    const busy=others().flatMap(other=>times(other,now))
+    const options=m.move.options.map(t=>t.toMillis()).filter(t=>t>now)
+    if(!options.length)node(box,'p','These proposed times have passed.')
+    for(const at of options){
+      if(mine)node(box,'p',clock.format(at))
+      else if(overlaps(busy,at))node(box,'p',clock.format(at)+' · Clashes with another fixture')
+      else button(box,'Accept '+clock.format(at),()=>save('accept',[at]),true)
+    }
+    button(box,mine?'Withdraw request':'Keep original time',()=>save('dismiss'))
+  }
+  const panel=node(card,'details','')
+  node(panel,'summary',m.move?(mine?'Edit proposed times':'Suggest other times'):'Rearrange match')
+  node(panel,'p','Choose up to three times in Ireland. This replaces any earlier request. Your booking stays in place until the other player accepts.')
+  const form=node(panel,'form','')
+  const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
+  fields[0].required=true
+  panel.ontoggle=()=>{
+    if(!panel.open)return
+    fillTimes(fields[0],record.id)
+    for(const o of Array.from(fields[0].options))if(Number(o.value)===m.at.toMillis())o.remove()
+    for(const field of fields.slice(1))field.replaceChildren(new Option('Optional',''),...Array.from(fields[0].children,g=>g.cloneNode(true)))
+    fields[0].prepend(new Option('Choose a time',''))
+    fields.forEach((field,i)=>field.value=m.move&&mine&&m.move.options[i]?String(m.move.options[i].toMillis()):'')
+  }
+  node(form,'button','Send request').className='primary'
+  form.onsubmit=e=>{
+    e.preventDefault()
+    act(()=>save('propose',fields.map(f=>f.value).filter(Boolean).map(Number)))
+  }
 }
 function counterOffer(card,record,match){
   const panel=node(card,'details','')
@@ -243,7 +283,9 @@ function render(){
     const previous=existing.get(record.id)
     const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
-    const version=JSON.stringify([m.status,m.visits,m.confirmed,at,at<=now,now<at+4*3600000,choices])
+    const offered=m.move&&!m.visits.length&&!finished?m.move.options.map(t=>t.toMillis()).filter(t=>t>now):[]
+    if(offered.length)next=Math.min(next,...offered)
+    const version=JSON.stringify([m.status,m.visits,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,offered.length?[...booked]:null])
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
     if(!finished&&m.status==='accepted'&&now<at+4*3600000)next=Math.min(next,at+4*3600000)
     if(!finished && previous && previous.dataset.version===version){
@@ -263,7 +305,7 @@ function render(){
     const name=i=>m.names[i]+(i===me?' (you)':'')
     const change=patch=>runTransaction(db,async tx=>{
       const current=(await tx.get(record.ref)).data()
-      if(['status','visits','confirmed'].some(k=>JSON.stringify(current[k])!==JSON.stringify(m[k])))
+      if(!current||bookingKey(current)!==bookingKey(m)||['status','visits','confirmed'].some(k=>JSON.stringify(current[k])!==JSON.stringify(m[k])))
         throw Error('The match changed. Review the latest score and try again.')
       tx.update(record.ref,patch)
     })
@@ -295,6 +337,12 @@ function render(){
       }
     }
     if(!choices)node(card,'p',clock.format(at)+' · Ireland')
+    if(m.prior?.length){
+      const history=node(card,'details','')
+      node(history,'summary','Previous bookings ('+m.prior.length+')')
+      for(const t of m.prior)node(history,'p',clock.format(t.toMillis()))
+      node(history,'p','If you saved an earlier time to your calendar, remove it and save the latest booking.')
+    }
     if(cancelled){node(card,'p','Cancelled');continue}
     if(m.status==='invited'){
       if(!choices.length&&round?.retry){
@@ -330,6 +378,7 @@ function render(){
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
       continue
     }
+    if(!m.visits.length&&!finished)movePanel(card,record,m,change,now)
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
