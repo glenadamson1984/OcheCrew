@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {countyRound} from './round.mjs'
+import {countyRound,fixtureReservations} from './round.mjs'
 
 test('dated fixtures use Irish time, skip expired slots and respect clock changes', () => {
   const schedule = (weekOf, slots, notBefore) =>
@@ -20,6 +20,20 @@ test('dated fixtures use Irish time, skip expired slots and respect clock change
 
 const player = (uid, slots = [], county = 5) => ({
   uid, county, hours: Array.from({length: 168}, (_, i) => slots.includes(i) ? '1' : '0').join('')
+})
+
+test('weekly allocator avoids off-hour fixtures and releases unused alternatives',()=>{
+  const weekOf='2026-12-14'
+  const stamp=minutes=>({toMillis:()=>Date.parse(weekOf)+minutes*60000})
+  const match={players:['a','c'],at:stamp(18*60+32),alternatives:[stamp(20*60)],confirmed:[],status:'invited'}
+  const players=['a','b'].map(id=>player(id,[18,19,20,21]))
+  const suggest=fixtures=>countyRound(5,players,1,{weekOf,reserved:fixtureReservations(fixtures)}).fixtures[0].suggestedHour
+  assert.equal(suggest([match]),21)
+  assert.equal(suggest([{...match,status:'accepted'}]),20)
+  assert.equal(suggest([{...match,status:'cancelled'}]),18)
+  assert.equal(suggest([{...match,status:'accepted',confirmed:['a','c']}]),18)
+  assert.equal(suggest([{...match,players:['c','b'],at:stamp(17*60+59)}]),19)
+  assert.equal(suggest([{...match,players:['d','c']}]),18)
 })
 
 test('weekly offers respect both calendars and favour different days',()=>{

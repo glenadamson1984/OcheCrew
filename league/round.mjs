@@ -1,3 +1,19 @@
+import {overlaps,times} from '../availability.mjs'
+
+// Accept server-side fixture data only. Keep both players' commitments private.
+export function fixtureReservations(fixtures){
+  const reserved=new Map()
+  for(const match of fixtures){
+    if(match.status==='cancelled'||match.confirmed.length===2)continue
+    const starts=times(match)
+    for(const uid of match.players){
+      if(!reserved.has(uid))reserved.set(uid,new Set())
+      for(const at of starts)reserved.get(uid).add(at)
+    }
+  }
+  return reserved
+}
+
 // Run against a fixed, verified county roster on the server. Update hours
 // between rounds, but keep the same UIDs throughout a round-robin cycle.
 // Slots follow the profile's Monday-first Irish local week, starting at 0.
@@ -37,11 +53,12 @@ export function countyRound(county, players, round, {weekOf, notBefore = 0, rese
       continue
     }
     const left = hours.get(a), right = hours.get(b)
+    const bookedA = reserved.get(a) || [], bookedB = reserved.get(b) || []
     const shared = []
     for (let slot = 0; slot < 168; slot++) {
       if (starts && (starts[slot] === null || starts[slot] < notBefore)) continue
       if (left[slot] !== '1' || right[slot] !== '1') continue
-      if (starts && (reserved.get(a)?.has(starts[slot]) || reserved.get(b)?.has(starts[slot]))) continue
+      if (starts && (overlaps(bookedA,starts[slot]) || overlaps(bookedB,starts[slot]))) continue
       shared.push(slot)
     }
     const suggestedHour = shared[0] ?? null
