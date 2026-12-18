@@ -4,7 +4,9 @@ import {confirmedStandings} from './standings.mjs'
 import {sampleReview} from './review-demo.mjs'
 
 test('private result examples withhold cutoff until every fixture counts',()=>{
-  for(const mode of ['pending','invalid','unlinked']){
+  assert.equal(sampleReview('late').status,'Outside fixture week')
+  assert.equal(sampleReview('unknown').status,'Start unverified')
+  for(const mode of ['pending','invalid','unlinked','late','unknown']){
     assert.equal(sampleReview(mode).accepted,14)
     assert.equal(sampleReview(mode).cutoff,null)
   }
