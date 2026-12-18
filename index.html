@@ -32,7 +32,7 @@ main{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
 section,form{padding:clamp(14px,2vw,26px);border-radius:18px;background:#1a2d30;border:1px solid #31494b}
 h2{margin:0 0 16px;letter-spacing:-1px}
 .match{padding:16px 0;border-top:1px solid #385054;display:grid;grid-template-columns:1fr 56px 56px 1fr}
-.match span:last-child{text-align:right}
+.match span:last-of-type{text-align:right}
 span,td{overflow-wrap:anywhere}
 input{width:100%;text-align:center;font-weight:800;padding:10px 0;color:#bbf883}
 table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
@@ -54,6 +54,7 @@ footer{max-width:none;flex-wrap:wrap;margin-top:18px;font-size:14px}
 #countyCount{overflow-wrap:anywhere}
 #times{padding-left:20px;overflow-wrap:anywhere}
 #times li{margin:8px 0}
+.overlap{grid-column:1/-1;color:#bbf883;font-size:14px}
 #countyCount{color:#bbf883;font-size:15px;display:block}
 @media print{#club{display:none}}
 </style>
@@ -165,7 +166,16 @@ const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const clock=h=>String(h).padStart(2,'0')+':00'
 const when=s=>days[Math.floor(s/24)]+' '+clock(s%24)
 let day=0
+function sharedHours(a,b){
+  return state.profiles[a].slots.filter(s=>state.profiles[b].slots.includes(s))
+}
 function refreshClub(){
+  for(const note of document.querySelectorAll('.overlap')){
+    const [a,b,x,y]=state.rounds[state.index][note.dataset.fixture]
+    const hours=sharedHours(a,b)
+    note.hidden=x!==''||y!==''||!state.profiles[a].slots.length||!state.profiles[b].slots.length
+    note.textContent=hours.length?'Both free · '+hours.map(when).join(', '):'No shared hours yet'
+  }
   const id=Number($('#who').value)
   const profile=state.profiles[id]
   const count=new Set(state.profiles.map(p=>p.county).filter(Boolean)).size
@@ -180,7 +190,7 @@ function refreshClub(){
       if(a===null||b===null||x!==''||y!==''||(a!==id&&b!==id))continue
       const other=a===id?b:a
       const opponent=state.profiles[other]
-      const shared=profile.slots.filter(s=>opponent.slots.includes(s))
+      const shared=sharedHours(id,other)
       if(shared.length)matches.push({other,r,shared,county:opponent.county})
     }
   })
@@ -190,7 +200,13 @@ function refreshClub(){
   for(const {other,r,shared,county} of matches.sort((a,b)=>a.shared[0]-b.shared[0])){
     const item=element('li',state.players[other]+(county?' · '+county:'')+' — '+shared.map(when).join(', ')+' ')
     const button=element('button','Round '+(r+1)+' ↓')
-    button.onclick=()=>{state.index=r;render();$('#round').focus()}
+    button.onclick=()=>{
+      state.index=r
+      render()
+      const score=$('[data-player="'+id+'"]')
+      score.focus({preventScroll:true})
+      score.scrollIntoView({block:'center'})
+    }
     item.append(button)
     list.append(item)
   }
@@ -257,7 +273,7 @@ function render(){
   $('#prev').disabled=index===0
   $('#next').disabled=index===rounds.length-1
   $('#matches').replaceChildren()
-  for(const pair of rounds[index]){
+  for(const [fixture,pair] of rounds[index].entries()){
     const [a,b]=pair
     if(a===null||b===null){
       $('#matches').append(element('p',players[a??b]+' has a bye'))
@@ -283,6 +299,10 @@ function render(){
       line.append(box)
     }
     line.append(element('span',players[b]))
+    const note=element('div','')
+    note.className='overlap'
+    note.dataset.fixture=fixture
+    line.append(note)
     $('#matches').append(line)
   }
   standings()
