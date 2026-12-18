@@ -4,6 +4,8 @@ import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot
 import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs'
 import {seriesTable,formats,resultRecords} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
+import {welcomeSlots} from './availability.mjs'
+import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots} from './availability.mjs'
@@ -184,6 +186,36 @@ function showWeek(){
       $('time').focus()
     }
   }
+}
+function draftWelcome({target,slots,checked}){
+  const current=records.find(r=>{
+    const m=r.data(),now=Date.now()
+    return m.players.includes(target)&&times(m,now).some(at=>at+3600000>now)
+  })
+  const card=current&&Array.from($('active').children).find(c=>c.dataset.fixture===current.id)
+  if(card){
+    card.prepend(document.createTextNode('You already have a match or invitation with this player. Review it here.'))
+    card.scrollIntoView()
+    return
+  }
+  const book=$('book')
+  book.dataset.prefilled='true'
+  book.open=true
+  offerTimes()
+  $('opponent').value=target
+  $('opponent').addEventListener('change',offerTimes,{once:true})
+  $('format').value='one'
+  $('format').onchange()
+  const allowed=new Set(Array.from($('time').options,o=>Number(o.value)))
+  const [first,second,third]=slots.filter(at=>allowed.has(at))
+  $('time').value=first?String(first):''
+  $('second').value=second?String(second):''
+  $('third').value=third?String(third):''
+  $('moreTimes').open=!!second
+  for(const id of ['second','third'])$(id).onchange=$('time').onchange
+  $('hoursHint').textContent=first?'Welcome leg · These times fit both saved calendars. Check them before sending. The player can accept or suggest a different time.':
+    checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
+  book.scrollIntoView()
 }
 function render(){
   clearTimeout(timer)
@@ -408,12 +440,23 @@ async function start(){
   }
   if($('invite'))$('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)offerTimes();delete $('book').dataset.prefilled}
   if($('format'))$('format').onchange=()=>{$('formatHint').hidden=$('format').value==='one'}
+  let welcome=null
   if(location.hash==='#welcome'){
     const target=sessionStorage.getItem('welcomePlayer')
     sessionStorage.removeItem('welcomePlayer')
     if(target&&$('opponent')&&Array.from($('opponent').options).some(o=>o.value===target)){
-      $('opponent').value=target
-      $('book').open=true
+      welcome={target,slots:[],checked:false}
+      try{
+        const [guest,bookings]=await Promise.all([
+          getDocs(query(collection(db,'players'),where(documentId(),'==',target))),
+          getDocs(query(fixtures,where('players','array-contains-any',[uid,target])))
+        ])
+        const guestHours=guest.docs[0]?.data().hours
+        if(guestHours){
+          welcome.slots=welcomeSlots(profile.hours,guestHours,bookings.docs.map(d=>d.data()),Date.now())
+          welcome.checked=true
+        }
+      }catch{ /* A failed check must not leave a default time selected. */ }
     }else $('weekly').before(document.createTextNode('Welcome opponent unavailable. Both players must share a county or join the all-island pool.'))
   }
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
@@ -443,6 +486,7 @@ async function start(){
     const firstRender=document.querySelector('main').hidden
     render()
     document.querySelector('main').hidden=false
+    if(welcome){draftWelcome(welcome);welcome=null}
     if(firstRender&&location.hash==='#series'&&$('series').childElementCount)$('series').scrollIntoView()
     if(!busy)notice('')
   },()=>{closeRoom();notice('Fixtures unavailable. Check your sign-in and reload.')})

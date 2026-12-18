@@ -1,11 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts} from '../availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
 const monday=Date.parse('2027-06-07T18:00:00Z')
 const earlier=monday-3600000, later=monday+3600000
+test('welcome offers use both weekly calendars, Irish time and reservations from either player',()=>{
+  const all='1'.repeat(168),week=7*24*3600000
+  assert.deepEqual(welcomeSlots(all,hours,[],earlier),[monday,monday+week])
+  assert.deepEqual(welcomeSlots(hours,'0'.repeat(168),[],earlier),[])
+  const invite={status:'invited',at:slot(monday),alternatives:[slot(monday+week)]}
+  assert.deepEqual(welcomeSlots(all,hours,[invite],earlier),[])
+  assert.deepEqual(welcomeSlots(all,hours,[{...invite,status:'accepted'}],earlier),[monday+week])
+  assert.deepEqual(welcomeSlots(all,all,[],earlier),[monday,monday+5*3600000,monday+29*3600000])
+})
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
 test('player dashboard only prompts for current or upcoming unbooked pairings',()=>{
   const pair={players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}

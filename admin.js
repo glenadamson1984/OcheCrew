@@ -103,7 +103,7 @@ async function dashboard(user){
         }catch{approve.disabled=false;add(card,'p','Unable to approve. Refresh to check the latest status.')}
       }
     }else{
-      add(card,'p','Waiting for a confirmed friendly with you.')
+      add(card,'p','Check both players’ saved hours and review up to three times before sending. Players can suggest another time in My Fixtures or email info@ochecrew.com from their player area.')
       const arrange=add(card,'button','Arrange welcome leg')
       arrange.type='button'
       arrange.onclick=()=>{

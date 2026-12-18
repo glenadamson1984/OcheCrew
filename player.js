@@ -1,4 +1,4 @@
-import {fixtureSummary,pairingPrompts} from './availability.mjs'
+import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
@@ -223,15 +223,37 @@ function showForm(legs){
   strip.lastElementChild?.click()
 }
 let summaryRequest=0
+function updateWelcomeEmail(){
+  const choices=Array.from($('welcomeChoices').querySelectorAll('input:checked'),el=>el.value)
+  const body=['Hi, I’d like to arrange a welcome leg. My player name is '+saved.alias+'.',
+    choices.length?'I can play at these times in Ireland:\n'+choices.join('\n'):'',
+    $('welcomeNote').value.trim()||(!choices.length?'When are you free?':'')].filter(Boolean).join('\n\n')
+  $('welcomeEmail').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent(body)
+}
+function welcomeChoices(matches){
+  const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+  for(const at of welcomeSlots(saved.hours,saved.hours,matches,Date.now())){
+    const label=document.createElement('label'),box=document.createElement('input')
+    box.type='checkbox'
+    box.style.cssText='display:inline;width:auto;margin:0 10px 0 0'
+    box.value=clock.format(at)
+    label.append(box,box.value)
+    $('welcomeChoices').append(label)
+  }
+  $('welcomeChoices').onchange=updateWelcomeEmail
+}
 async function showFixtures(){
   const request=++summaryRequest, uid=auth.currentUser.uid
   const box=$('fixtureSummary')
+  $('welcomeChoices').replaceChildren()
+  updateWelcomeEmail()
   box.replaceChildren()
   $('formCard').hidden=true
   try{
     const list=await getDocs(query(collection(db,'fixtures'),where('players','array-contains',uid)))
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
     const matches=list.docs.map(d=>d.data())
+    welcomeChoices(matches)
     const results=resultRecords(list.docs).map(record=>record.data())
     showForm(recentForm(results,uid))
     if(!$('formCard').hidden)renderProgress($('progressStats'),progress(results,uid))
@@ -284,6 +306,10 @@ function dashboard(){
   $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
   $('profile').hidden=true
   $('league').hidden=false
+  $('welcomeRequest').hidden=true
+  $('welcomeRequest').open=false
+  $('welcomeNote').value=''
+  $('welcomeNote').oninput=updateWelcomeEmail
   poolStatus()
   void showFixtures()
   void table()
@@ -292,8 +318,7 @@ async function table(){
   $('count').textContent='Loading county players…'
   getDoc(approvalRef()).then(status=>{
     $('welcomeRequest').hidden=status.exists()
-    $('welcomeRequest').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent('My player name is '+saved.alias+'. My preferred playing times are ')
-    $('welcomeStatus').textContent=status.exists()?'Welcome match approved.':'Friendly matches are open. A welcome match is only needed for weekly pairings. Email info@ochecrew.com with your player name and available times to arrange one.'
+    $('welcomeStatus').textContent=status.exists()?'Welcome match approved.':'You can play friendlies now. For weekly pairings, arrange one short leg with an admin, confirm the result together and wait for approval.'
   }).catch(()=>{$('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'})
   const county=saved.county
   let list

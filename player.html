@@ -113,7 +113,15 @@ details{margin-top:25px}
 </div>
 <p id="poolStatus"></p>
 <p id="welcomeStatus"></p>
-<a id="welcomeRequest" href="mailto:info@ochecrew.com?subject=Welcome%20match" hidden>Request a welcome match by email ↗</a>
+<details id="welcomeRequest" hidden>
+<summary>Arrange a welcome leg</summary>
+<p>Choose any times that suit you from your saved hours (Ireland time), or suggest another time in your message.</p>
+<div id="welcomeChoices"></div>
+<label>Message for the league admin<input id="welcomeNote" maxlength="300" placeholder="Could we play after 8 on Thursday?"></label>
+<p>Review the draft and press Send in your email app. The admin at info@ochecrew.com will see your email address and can reply there. No phone number needed.</p>
+<a id="welcomeEmail" href="mailto:info@ochecrew.com">Open email draft ↗</a>
+<p>Already invited? <a href="matches.html">Open My Fixtures</a> to accept or suggest another time.</p>
+</details>
 <h2>County players</h2>
 <p id="count" role="status"></p>
 <details>

@@ -55,6 +55,18 @@ export function weeklyBooked(pair,uid,matches,now){
     })
   })
 }
+// Draft only. Both players must still agree to the invitation.
+export function welcomeSlots(hostHours,guestHours,fixtures,now){
+  const hour=3600000,first=Math.ceil((now+60000)/hour)*hour
+  const busy=fixtures.flatMap(m=>times(m,now))
+  const choices=[]
+  for(let i=0;i<14*24;i++){
+    const at=first+i*hour
+    if(available(hostHours,at)&&available(guestHours,at)&&!overlaps(busy,at))choices.push(at)
+  }
+  return choices.length?[choices[0],...suggestExtras(choices[0],choices)]:[]
+}
+
 export function suggestExtras(first,candidates){
   const days=new Set([irishDate.format(first)])
   const preferred=[],fallback=[]
