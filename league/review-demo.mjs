@@ -1,16 +1,20 @@
-import {confirmedStandings} from './standings.mjs'
+import {competitionPlan,reviewCompetition} from './competition.mjs'
 
 // Isolated example. No database reads, player data, or publishing controls.
 export function sampleReview(scenario){
-  const ids=['A','B','C','D','E','F'],fixtures=[],records=[]
+  const snapshot={phase:'competitive',seasonId:'fictional',ids:['A','B','C','D','E','F'],county:0,bestOf:1}
+  const {fixtures}=competitionPlan(snapshot)
+  const links=[],records=[]
   let focus
-  for(const [i,a] of ids.entries())for(const b of ids.slice(i+1)){
-    const players=[a,b],selected=a==='D'&&b==='F'
+  for(const [index,game] of fixtures.entries()){
+    const {players}=game
+    const [a,b]=[...players].sort()
+    const selected=a==='D'&&b==='F'
     const mode=selected?scenario:'confirmed'
-    const resultId=String(fixtures.length).padStart(20,'0')
-    if(selected)focus=fixtures.length
-    fixtures.push({players,resultId:mode==='unlinked'?null:resultId,bestOf:1})
-    const reverse=mode==='tie'
+    const resultId=String(index).padStart(20,'0')
+    if(selected)focus=index
+    if(mode!=='unlinked')links.push({...game,seasonId:snapshot.seasonId,resultId})
+    const reverse=players[1]===(mode==='tie'?b:a)
     const result={
       players,names:players,status:'accepted',confirmed:mode==='pending'?[a]:players,
       left:reverse?[501,0]:[0,501],
@@ -19,13 +23,13 @@ export function sampleReview(scenario){
     if(mode==='invalid')result.visits=[180,0,180,0,140]
     records.push({id:resultId,data:()=>result})
   }
-  const {rows,review,outstanding,cutoff}=confirmedStandings({phase:'competitive',county:0,ids,fixtures},records)
-  return {rows,status:review[focus],accepted:fixtures.length-outstanding,cutoff}
+  const {rows,games,outstanding,cutoff}=reviewCompetition(snapshot,links,records)
+  return {rows,games,status:games[focus].status,accepted:fixtures.length-outstanding,cutoff}
 }
 
-export function showReviewDemo(select,summary,list){
+export function showReviewDemo(select,summary,list,schedule){
   function update(){
-    const {rows,status,accepted,cutoff}=sampleReview(select.value)
+    const {rows,status,accepted,cutoff,games}=sampleReview(select.value)
     const names=entries=>entries.map(r=>r.id).join(', ')
     const outcome=!cutoff?'Top five pending until all fixtures count.':
       cutoff.tied.length?'Tie for the last '+(5-cutoff.top.length)+' places between '+names(cutoff.tied)+'.':
@@ -37,6 +41,19 @@ export function showReviewDemo(select,summary,list){
       item.value=row.rank
       return item
     }))
+    schedule.replaceChildren()
+    for(const {round,players,status} of games){
+      if(schedule.childElementCount<round){
+        const group=document.createElement('article')
+        const heading=document.createElement('h3')
+        heading.textContent='Round '+round
+        group.append(heading)
+        schedule.append(group)
+      }
+      const line=document.createElement(status==='Counted'?'p':'strong')
+      line.textContent=[...players].sort().join(' v ')+' · '+status
+      schedule.lastElementChild.append(line)
+    }
   }
   select.onchange=update
   update()

@@ -104,7 +104,7 @@ async function dashboard(user){
     today.setUTCDate(today.getUTCDate()+7)
   }
   $('week').selectedIndex=1
-  showReviewDemo($('reviewScenario'),$('reviewOutcome'),$('reviewRows'))
+  showReviewDemo($('reviewScenario'),$('reviewOutcome'),$('reviewRows'),$('reviewSchedule'))
   $('example').ontoggle=()=>{
     if(!$('example').open||$('demoCycle').childElementCount)return
     const sample=['A','B','C','D','E','F'].map(uid=>({uid,hours:'0'.repeat(168)}))

@@ -1,0 +1,44 @@
+import {countyRound} from './round.mjs'
+import {confirmedStandings} from './standings.mjs'
+
+// Private review only. A future trusted publisher must reserve each result ID
+// atomically across seasons before invitations go out. This browser calculation
+// cannot grant authority, change a schedule or label existing friendlies.
+export function competitionPlan({phase,seasonId,ids,county,bestOf}){
+  if(phase!=='competitive'||typeof seasonId!=='string'||!seasonId.trim())
+    throw Error('Choose an explicit competitive season.')
+  if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length||
+    ids.some(id=>typeof id!=='string'||!id.trim()))throw Error('Invalid competition roster.')
+  if(county!==null&&(!Number.isInteger(county)||county<0||county>31))throw Error('Invalid county.')
+  if(![1,3,5,7].includes(bestOf))throw Error('Choose a match format.')
+  const players=ids.map(uid=>({uid,county:county??0,hours:'0'.repeat(168)}))
+  const fixtures=[],byes=[]
+  const rounds=ids.length-1+ids.length%2
+  for(let round=1;round<=rounds;round++){
+    const week=countyRound(county??0,players,round)
+    if(week.bye!==null)byes.push({round,player:week.bye})
+    for(const [i,game] of week.fixtures.entries()){
+      fixtures.push({slot:round+'-'+(i+1),round,players:game.players,bestOf})
+    }
+  }
+  return {phase,seasonId,county,ids:[...ids],fixtures,byes,rounds}
+}
+
+// Links come from a private schedule snapshot, never from a result or player
+// input. A slot must retain the original season, format and two identities.
+export function reviewCompetition(snapshot,links,records){
+  const plan=competitionPlan(snapshot)
+  const slots=new Map(plan.fixtures.map(game=>[game.slot,game]))
+  for(const link of links){
+    const game=slots.get(link.slot)
+    if(!game||link.seasonId!==plan.seasonId||link.bestOf!==game.bestOf||
+      !Array.isArray(link.players)||link.players.length!==2||
+      game.players.some((id,i)=>link.players[i]!==id))
+      throw Error('Result link does not match the schedule.')
+    if(game.resultId||!link.resultId)throw Error('Repeated or missing result link.')
+    game.resultId=link.resultId
+  }
+  const {review,...result}=confirmedStandings(plan,records)
+  return {...result,rounds:plan.rounds,byes:plan.byes,
+    games:plan.fixtures.map(({round,players},i)=>({round,players,status:review[i]}))}
+}
