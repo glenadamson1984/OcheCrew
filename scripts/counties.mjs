@@ -41,6 +41,7 @@ const data=[
 ]
 if(data.length!==names.length||data.some(([id],i)=>id!==i))throw Error('County ID mismatch')
 const origin='https://ochecrew.ie'
+const northern=new Set([0,1,6,8,10,27])
 const path=id=>'/counties/'+names[id].toLowerCase().replace('/','-')+'.html'
 const link=id=>`<a href="${path(id)}">${names[id]}</a>`
 const signup=id=>'/player.html?county='+id+'#register'
@@ -95,7 +96,7 @@ function render([id,province,places,near,also,first,last]){
 <body>
 <header><a href="/"><img src="/favicon.svg" width="36" alt=""> OcheCrew</a><a href="/player.html">Player login</a></header>
 <main data-county="${id}">
-<p class="trail"><a href="/counties.html">All counties</a> &nbsp; / &nbsp; ${province}</p>
+<p class="trail"><a href="/counties.html">All counties</a> &nbsp; / &nbsp; ${province}${northern.has(id)?' · Northern Ireland':''}</p>
 <div class="hero">
 <section>
 <small>Pre-season · Registration open</small>
@@ -142,7 +143,12 @@ export function generate(){
   }).join('\n')
   pages.set('darts-practice.html',read('darts-practice.html').replace(/<ol id="scorecard">[\s\S]*?<\/ol>/,'<ol id="scorecard">\n'+card+'\n</ol>'))
   const extra={0:'Belfast',8:'Belfast Newry',1:'Newry',19:'Drogheda',21:'Drogheda',24:'Athlone',29:'Athlone'}
-  const nav=data.map(([id,province,places])=>link(id).replace('<a ',`<a data-places="${province} ${places} ${extra[id]||''}" `)).join('\n')
+  const provinces=['Connacht','Leinster','Munster','Ulster'].map(province=>{
+    const counties=data.filter(row=>row[1]===province)
+    return `<details><summary>${province} · ${counties.length}</summary>${counties.map(([id])=>link(id)).join('')}</details>`
+  }).join('\n')
+  pages.set('index.html',read('index.html').replace(/(<nav aria-label="County leagues by province">)[\s\S]*?<\/nav>/,(_,tag)=>tag+'\n'+provinces+'\n</nav>'))
+  const nav=data.map(([id,province,places])=>link(id).replace('<a ',`<a data-region="${northern.has(id)?'ni':'roi'}" data-places="${province} ${places} ${extra[id]||''}" `)).join('\n')
   pages.set('counties.html',read('counties.html').replace(/(<nav aria-label="Choose a county">)[\s\S]*?<\/nav>/,(_,tag)=>tag+'\n'+nav+'\n</nav>'))
   const sitemap=read('sitemap.xml').replace(/^  <url><loc>https:\/\/ochecrew\.ie\/counties\/.*\n/gm,'')
   pages.set('sitemap.xml',sitemap.replace('</urlset>',names.map((_,id)=>'  <url><loc>'+origin+path(id)+'</loc></url>').join('\n')+'\n</urlset>'))

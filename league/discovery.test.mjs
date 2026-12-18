@@ -79,6 +79,15 @@ test('each county page is discoverable, links to its stored profile index and of
   })
   for(const set of [scores,titles,descriptions])assert.equal(set.size,32)
 })
+test('homepage directly links all counties once and the six Northern Ireland counties are identifiable',()=>{
+  const directory=read('counties.html')
+  const home=read('index.html')
+  const paths=html=>[...html.matchAll(/href="(\/counties\/[a-z-]+\.html)"/g)].map(m=>m[1]).sort()
+  assert.deepEqual(paths(home),paths(directory))
+  const northern=[...directory.matchAll(/data-region="ni"[^>]*>([^<]+)/g)].map(m=>m[1])
+  assert.deepEqual(northern,['Antrim','Armagh','Derry/Londonderry','Down','Fermanagh','Tyrone'])
+  assert.equal(directory.match(/data-region="roi"/g).length,26)
+})
 test('published county files match the generator',()=>{
   for(const [name,html] of generate())assert.equal(read(name).replaceAll('\r',''),html,name)
 })

@@ -24,45 +24,50 @@
 <div id="finder" hidden>
 <label for="search">Search by county, province or one of 96 featured places</label>
 <input type="search" id="search" placeholder="Try Portadown or Cork">
+<label for="region">Show counties in</label>
+<select id="region"><option value="">All of Ireland</option><option value="ni">Northern Ireland</option><option value="roi">Republic of Ireland</option></select>
 <p id="results" role="status"></p>
 </div>
 <nav aria-label="Choose a county">
-<a data-places="Ulster Ballymena, Larne and Ballycastle Belfast" href="/counties/antrim.html">Antrim</a>
-<a data-places="Ulster Portadown, Lurgan and Armagh city Newry" href="/counties/armagh.html">Armagh</a>
-<a data-places="Leinster Carlow town, Tullow and Bagenalstown " href="/counties/carlow.html">Carlow</a>
-<a data-places="Ulster Cavan town, Ballyjamesduff and Belturbet " href="/counties/cavan.html">Cavan</a>
-<a data-places="Munster Ennis, Kilrush and Shannon " href="/counties/clare.html">Clare</a>
-<a data-places="Munster Cork city, Mallow and Skibbereen " href="/counties/cork.html">Cork</a>
-<a data-places="Ulster Coleraine, Limavady and Derry city " href="/counties/derry-londonderry.html">Derry/Londonderry</a>
-<a data-places="Ulster Letterkenny, Buncrana and Donegal town " href="/counties/donegal.html">Donegal</a>
-<a data-places="Ulster Bangor, Downpatrick and Banbridge Belfast Newry" href="/counties/down.html">Down</a>
-<a data-places="Leinster Swords, Dublin city and Dún Laoghaire " href="/counties/dublin.html">Dublin</a>
-<a data-places="Ulster Enniskillen, Lisnaskea and Irvinestown " href="/counties/fermanagh.html">Fermanagh</a>
-<a data-places="Connacht Galway city, Tuam and Ballinasloe " href="/counties/galway.html">Galway</a>
-<a data-places="Munster Tralee, Killarney and Dingle " href="/counties/kerry.html">Kerry</a>
-<a data-places="Leinster Naas, Newbridge and Athy " href="/counties/kildare.html">Kildare</a>
-<a data-places="Leinster Kilkenny city, Callan and Thomastown " href="/counties/kilkenny.html">Kilkenny</a>
-<a data-places="Leinster Portlaoise, Portarlington and Abbeyleix " href="/counties/laois.html">Laois</a>
-<a data-places="Connacht Manorhamilton, Drumshanbo and Ballinamore " href="/counties/leitrim.html">Leitrim</a>
-<a data-places="Munster Limerick city, Newcastle West and Kilmallock " href="/counties/limerick.html">Limerick</a>
-<a data-places="Leinster Longford town, Granard and Ballymahon " href="/counties/longford.html">Longford</a>
-<a data-places="Leinster Dundalk, Ardee and Carlingford Drogheda" href="/counties/louth.html">Louth</a>
-<a data-places="Connacht Castlebar, Westport and Ballina " href="/counties/mayo.html">Mayo</a>
-<a data-places="Leinster Navan, Trim and Kells Drogheda" href="/counties/meath.html">Meath</a>
-<a data-places="Ulster Monaghan town, Carrickmacross and Clones " href="/counties/monaghan.html">Monaghan</a>
-<a data-places="Leinster Tullamore, Birr and Edenderry " href="/counties/offaly.html">Offaly</a>
-<a data-places="Connacht Roscommon town, Boyle and Castlerea Athlone" href="/counties/roscommon.html">Roscommon</a>
-<a data-places="Connacht Sligo town, Ballymote and Enniscrone " href="/counties/sligo.html">Sligo</a>
-<a data-places="Munster Clonmel, Nenagh and Thurles " href="/counties/tipperary.html">Tipperary</a>
-<a data-places="Ulster Omagh, Dungannon and Strabane " href="/counties/tyrone.html">Tyrone</a>
-<a data-places="Munster Waterford city, Dungarvan and Tramore " href="/counties/waterford.html">Waterford</a>
-<a data-places="Leinster Mullingar, Moate and Kinnegad Athlone" href="/counties/westmeath.html">Westmeath</a>
-<a data-places="Leinster Wexford town, Gorey and Enniscorthy " href="/counties/wexford.html">Wexford</a>
-<a data-places="Leinster Bray, Arklow and Wicklow town " href="/counties/wicklow.html">Wicklow</a>
+<a data-region="ni" data-places="Ulster Ballymena, Larne and Ballycastle Belfast" href="/counties/antrim.html">Antrim</a>
+<a data-region="ni" data-places="Ulster Portadown, Lurgan and Armagh city Newry" href="/counties/armagh.html">Armagh</a>
+<a data-region="roi" data-places="Leinster Carlow town, Tullow and Bagenalstown " href="/counties/carlow.html">Carlow</a>
+<a data-region="roi" data-places="Ulster Cavan town, Ballyjamesduff and Belturbet " href="/counties/cavan.html">Cavan</a>
+<a data-region="roi" data-places="Munster Ennis, Kilrush and Shannon " href="/counties/clare.html">Clare</a>
+<a data-region="roi" data-places="Munster Cork city, Mallow and Skibbereen " href="/counties/cork.html">Cork</a>
+<a data-region="ni" data-places="Ulster Coleraine, Limavady and Derry city " href="/counties/derry-londonderry.html">Derry/Londonderry</a>
+<a data-region="roi" data-places="Ulster Letterkenny, Buncrana and Donegal town " href="/counties/donegal.html">Donegal</a>
+<a data-region="ni" data-places="Ulster Bangor, Downpatrick and Banbridge Belfast Newry" href="/counties/down.html">Down</a>
+<a data-region="roi" data-places="Leinster Swords, Dublin city and Dún Laoghaire " href="/counties/dublin.html">Dublin</a>
+<a data-region="ni" data-places="Ulster Enniskillen, Lisnaskea and Irvinestown " href="/counties/fermanagh.html">Fermanagh</a>
+<a data-region="roi" data-places="Connacht Galway city, Tuam and Ballinasloe " href="/counties/galway.html">Galway</a>
+<a data-region="roi" data-places="Munster Tralee, Killarney and Dingle " href="/counties/kerry.html">Kerry</a>
+<a data-region="roi" data-places="Leinster Naas, Newbridge and Athy " href="/counties/kildare.html">Kildare</a>
+<a data-region="roi" data-places="Leinster Kilkenny city, Callan and Thomastown " href="/counties/kilkenny.html">Kilkenny</a>
+<a data-region="roi" data-places="Leinster Portlaoise, Portarlington and Abbeyleix " href="/counties/laois.html">Laois</a>
+<a data-region="roi" data-places="Connacht Manorhamilton, Drumshanbo and Ballinamore " href="/counties/leitrim.html">Leitrim</a>
+<a data-region="roi" data-places="Munster Limerick city, Newcastle West and Kilmallock " href="/counties/limerick.html">Limerick</a>
+<a data-region="roi" data-places="Leinster Longford town, Granard and Ballymahon " href="/counties/longford.html">Longford</a>
+<a data-region="roi" data-places="Leinster Dundalk, Ardee and Carlingford Drogheda" href="/counties/louth.html">Louth</a>
+<a data-region="roi" data-places="Connacht Castlebar, Westport and Ballina " href="/counties/mayo.html">Mayo</a>
+<a data-region="roi" data-places="Leinster Navan, Trim and Kells Drogheda" href="/counties/meath.html">Meath</a>
+<a data-region="roi" data-places="Ulster Monaghan town, Carrickmacross and Clones " href="/counties/monaghan.html">Monaghan</a>
+<a data-region="roi" data-places="Leinster Tullamore, Birr and Edenderry " href="/counties/offaly.html">Offaly</a>
+<a data-region="roi" data-places="Connacht Roscommon town, Boyle and Castlerea Athlone" href="/counties/roscommon.html">Roscommon</a>
+<a data-region="roi" data-places="Connacht Sligo town, Ballymote and Enniscrone " href="/counties/sligo.html">Sligo</a>
+<a data-region="roi" data-places="Munster Clonmel, Nenagh and Thurles " href="/counties/tipperary.html">Tipperary</a>
+<a data-region="ni" data-places="Ulster Omagh, Dungannon and Strabane " href="/counties/tyrone.html">Tyrone</a>
+<a data-region="roi" data-places="Munster Waterford city, Dungarvan and Tramore " href="/counties/waterford.html">Waterford</a>
+<a data-region="roi" data-places="Leinster Mullingar, Moate and Kinnegad Athlone" href="/counties/westmeath.html">Westmeath</a>
+<a data-region="roi" data-places="Leinster Wexford town, Gorey and Enniscorthy " href="/counties/wexford.html">Wexford</a>
+<a data-region="roi" data-places="Leinster Bray, Arklow and Wicklow town " href="/counties/wicklow.html">Wicklow</a>
 </nav>
 <h2>What happens after I join?</h2>
 <p>Verify your email and check your county before you save your profile. Your choice is fixed once saved. Verified members of your county and other members of the optional all-island pool can see your player name and county. League admins use your availability for scheduling.</p>
 <p>Set the times you can play in Irish local time. If another player has joined, open My Fixtures to propose a pre-season match. Check back there for invitations and accepted times.</p>
+<h2>Can I join from Northern Ireland?</h2>
+<p>Yes. You can represent Antrim, Armagh, Derry/Londonderry, Down, Fermanagh or Tyrone. If you live in Belfast, search for Belfast to see Antrim and Down. For Newry, choose between Armagh and Down.</p>
+<p>County registration helps you find local players. For opponents on either side of the border, opt into the all-island pool. Both players see match times in Irish local time.</p>
 <h2>What if I’m the first player?</h2>
 <p>Join the all-island pool in your player profile to find opponents outside your county. You can also copy the link on your county page to recruit another player. The link contains no account details.</p>
 <p>While you wait, <a href="501.html">practise your 501 checkouts</a>.</p>
@@ -71,16 +76,21 @@
 <footer><a href="/">Online darts in Ireland</a><a href="camera.html">Darts webcam test</a></footer>
 <script type="module">
 const search=document.getElementById('search')
+const region=document.getElementById('region')
 const links=Array.from(document.querySelectorAll('nav a'))
 const normal=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 function filter(){
-  const term=normal(search.value).replace(/^county\s+/,'')
-  for(const a of links)a.hidden=!normal(a.textContent+' '+a.dataset.places).includes(term)
+  const term=normal(search.value).replace(/^(county|co\.?)\s+/,'')
+  for(const a of links){
+    const area=a.dataset.region==='ni'?'northern ireland':'republic of ireland'
+    const match=term==='ni'||term==='roi'?a.dataset.region===term:normal(a.textContent+' '+a.dataset.places+' '+area).includes(term)
+    a.hidden=!!(region.value&&region.value!==a.dataset.region)||!match
+  }
   const n=links.filter(a=>!a.hidden).length
-  document.getElementById('results').textContent=!term?'':!n?'No match. Try your county name or clear the search to see all 32.':n===1?'1 county':n+' counties · Choose the one you represent.'
+  document.getElementById('results').textContent=!term&&!region.value?'':!n?'No match. Try another county or choose All of Ireland.':n===1?'1 county':n+' counties · Choose the one you represent.'
 }
 document.getElementById('finder').hidden=false
-search.oninput=filter
+search.oninput=region.onchange=filter
 window.addEventListener('pageshow',filter)
 filter()
 </script>
