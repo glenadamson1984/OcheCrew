@@ -12,6 +12,28 @@ const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures'
 const $=id=>document.getElementById(id)
 const notice=s=>$('notice').textContent=s
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+const localSlot=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',weekday:'short',hour:'2-digit',hourCycle:'h23'})
+function offerTimes(){
+  const select=$('time')
+  const hour=3600000, first=Math.ceil((Date.now()+60000)/hour)*hour
+  const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
+  preferred.label='Your saved hours'
+  other.label='Other times'
+  const reserved=new Set(records.filter(r=>r.data().status!=='cancelled').map(r=>r.data().at.toMillis()))
+  for(let i=0;i<14*24;i++){
+    const at=first+i*hour
+    if(reserved.has(at))continue
+    const parts=localSlot.formatToParts(at)
+    const day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.find(p=>p.type==='weekday').value)
+    const slot=day*24+Number(parts.find(p=>p.type==='hour').value)
+    const group=profile.hours?.[slot]==='1'?preferred:other
+    group.append(new Option(clock.format(at),String(at)))
+  }
+  select.replaceChildren(...[preferred,other].filter(g=>g.childElementCount))
+  $('hoursHint').textContent=preferred.childElementCount
+    ? 'Your saved hours appear first. Existing fixtures and invitations are excluded. Your opponent still needs to accept.'
+    : 'No free slots in your saved hours over the next fortnight. Choose another time or edit your hours in the player area.'
+}
 let uid,profile,records=[],busy=false,timer
 function node(parent,tag,text){
   const el=document.createElement(tag)
@@ -111,11 +133,7 @@ async function start(){
   $('opponent').add(new Option('Choose a player',''))
   for(const p of roster.docs)if(p.id!==uid)$('opponent').add(new Option(p.data().alias,p.id))
   if($('opponent').length===1)$('book').replaceChildren('You’re the first player here. Share your county link from the player area to find an opponent.')
-  const hour=3600000, first=Math.ceil((Date.now()+60000)/hour)*hour
-  for(let i=0;i<14*24;i++){
-    const at=first+i*hour
-    $('time').add(new Option(clock.format(at),String(at)))
-  }
+  if($('invite'))$('book').ontoggle=()=>{if($('book').open)offerTimes()}
   if($('invite'))$('invite').onsubmit=e=>{
     e.preventDefault()
     const other=$('opponent').value, at=Number($('time').value)
