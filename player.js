@@ -2,6 +2,7 @@ import {fixtureSummary,pairingPrompts} from './availability.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
+import {progress,renderProgress} from './progress.mjs'
 import {pendingLegs,resultRecords} from './series.mjs'
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
@@ -233,6 +234,7 @@ async function showFixtures(){
     const matches=list.docs.map(d=>d.data())
     const results=resultRecords(list.docs).map(record=>record.data())
     showForm(recentForm(results,uid))
+    if(!$('formCard').hidden)renderProgress($('progressStats'),progress(results,uid))
     if(pooled){
       getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))).then(snapshot=>{
         if(request!==summaryRequest||auth.currentUser?.uid!==uid||!pooled)return

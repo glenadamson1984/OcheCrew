@@ -57,6 +57,13 @@ details{margin-top:25px}
 #formCard{background:#082922;padding:14px;border-radius:16px;margin:18px 0;overflow-wrap:anywhere}
 #formCard h2{font-size:1.25rem;margin:0 0 6px}
 #formCard p{margin:6px 0;font-size:.93rem}
+#formCard details{border-top:1px solid #497160;margin-top:14px;padding-top:12px}
+#formCard summary{font-weight:700;color:#c3fc83;padding:6px 0}
+#progressStats dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:8px}
+#progressStats dl div{border-radius:12px;padding:12px;background:#153f35}
+#progressStats dt{color:#d2e2d8;font-size:.85rem}
+#progressStats dd{margin:4px 0 0;font-size:1.3rem;font-weight:750;font-variant-numeric:tabular-nums}
+#progressStats a{display:inline-block;margin-top:10px}
 #formLegs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:14px 0}
 #formLegs button{padding:10px 0;background:#ffbf94;color:#082922;border:none;border-radius:8px}
 #formLegs button.win{background:#c3fc83}
@@ -102,6 +109,7 @@ details{margin-top:25px}
 <div id="formLegs" role="group" aria-label="Recent legs"></div>
 <strong id="formOpponent"></strong>
 <p id="formDetails" aria-live="polite"></p>
+<details><summary>My scoring and finishing progress</summary><div id="progressStats"></div></details>
 </div>
 <p id="poolStatus"></p>
 <p id="welcomeStatus"></p>
