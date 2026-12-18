@@ -1,14 +1,17 @@
 // Each leg uses the existing invitation, scoring and two-party confirmation rules.
-// A non-guessable series ID links up to three legs. Never infer a series from dates.
+// The series ID links legs and fixes the format. Never infer a series from dates.
+export const formats={three:3,five:5,seven:7}
 export function seriesTable(records){
   const groups=new Map(),table=new Map()
   for(const record of records){
-    const match=/^(bo3_[A-Za-z0-9]{20})_([123])$/.exec(record.id)
+    const match=/^(bo([357])_[A-Za-z0-9]{20})_([1-7])$/.exec(record.id)
     if(!match)continue
-    if(!groups.has(match[1]))groups.set(match[1],[])
-    groups.get(match[1])[Number(match[2])-1]=record
+    const [,key,limit,number]=match
+    if(Number(number)>Number(limit))continue
+    if(!groups.has(key))groups.set(key,{legs:[],bestOf:Number(limit)})
+    groups.get(key).legs[Number(number)-1]=record
   }
-  for(const [key,legs] of groups){
+  for(const [key,{legs,bestOf}] of groups){
     if(!legs[0])continue
     const {players,names}=legs[0].data()
     const wins=[0,0]
@@ -20,9 +23,9 @@ export function seriesTable(records){
       const winner=players.indexOf(m.players[m.left.indexOf(0)])
       const confirmed=m.status==='accepted'&&winner>=0&&players.every(p=>m.confirmed.includes(p))
       if(confirmed)wins[winner]++
-      const result=wins.indexOf(2)
+      const result=wins.indexOf((bestOf+1)/2)
       const next=confirmed&&result<0&&!legs[i+1]?key+'_'+(i+2):null
-      table.set(leg.id,{number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],next})
+      table.set(leg.id,{bestOf,number:i+1,names,score:wins.join('–'),champion:result<0?null:names[result],next})
       if(!confirmed||result>=0)break
     }
   }

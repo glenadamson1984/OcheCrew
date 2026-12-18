@@ -46,7 +46,12 @@ summary{cursor:pointer}
 <details id="book"><summary>Propose a friendly match</summary>
 <form id="invite">
 <label>Opponent<select id="opponent" required></select></label>
-<label>Format<select id="format"><option value="one">One leg · Friendly or welcome</option><option value="three">Best of three · First to two</option></select></label>
+<label>Format<select id="format">
+<option value="one">One leg · Friendly or welcome</option>
+<option value="three">Best of three · First to two</option>
+<option value="five">Best of five · First to three</option>
+<option value="seven">Best of seven · First to four</option>
+</select></label>
 <p id="formatHint" hidden>Alternate who starts. Confirm each leg, then the next starter invites the other player. Accept and rejoin the camera for each leg.</p>
 <label>Start time in Ireland<select id="time" required></select></label>
 <button id="soon" type="button">Start in 3–4 minutes</button>

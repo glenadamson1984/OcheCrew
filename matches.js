@@ -2,7 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats} from './score.mjs'
-import {seriesTable} from './series.mjs'
+import {seriesTable,formats} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {attachRoom,closeRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -239,7 +239,7 @@ function render(){
     node(report,'p','Reference '+record.id+' · Review the email and press Send to submit.')
     const round=series.get(record.id)
     if(round){
-      const line='Best of three · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
+      const line='Best of '+round.bestOf+' · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
       node(card,'p',line+(round.champion?' · '+round.champion+' won the match':''))
       if(round.next){
         const panel=node($('series'),'article','')
@@ -386,7 +386,7 @@ async function start(){
     node(card,'a','Try the '+name+' checkout').href=url.href+'#challenge'
   }
   if($('invite'))$('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)offerTimes();delete $('book').dataset.prefilled}
-  if($('format'))$('format').onchange=()=>{$('formatHint').hidden=$('format').value!=='three'}
+  if($('format'))$('format').onchange=()=>{$('formatHint').hidden=$('format').value==='one'}
   if(location.hash==='#welcome'){
     const target=sessionStorage.getItem('welcomePlayer')
     sessionStorage.removeItem('welcomePlayer')
@@ -410,7 +410,8 @@ async function start(){
     act(async()=>{
       const invitation={players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].dataset.alias],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]}
-      if($('format').value==='three')await setDoc(doc(fixtures,'bo3_'+doc(fixtures).id+'_1'),invitation)
+      const bestOf=formats[$('format').value]
+      if(bestOf)await setDoc(doc(fixtures,'bo'+bestOf+'_'+doc(fixtures).id+'_1'),invitation)
       else await addDoc(fixtures,invitation)
       $('book').open=false
     })

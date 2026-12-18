@@ -4,7 +4,7 @@ import {seriesTable} from '../series.mjs'
 import {recordLine} from '../score.mjs'
 const key='bo3_abcdefghijklmnopqrst_'
 function leg(n,winner,confirmed=['a','b']){
-  const players=n===2?['b','a']:['a','b']
+  const players=n%2===0?['b','a']:['a','b']
   return {id:key+n,data:()=>({players,names:players.map(id=>id.toUpperCase()),status:'accepted',confirmed,
     left:players.map(p=>p===winner?0:361),visits:[180,60,180,80,141]})}
 }
@@ -28,6 +28,22 @@ test('unconfirmed and unrelated results cannot advance the series',()=>{
   assert.equal(seriesTable([{...a,id:'ordinary'}]).size,0)
   const wrong={...b,data:()=>({...b.data(),players:['c','a']})}
   assert.equal(seriesTable([leg(1,'a'),wrong]).has(b.id),false)
+})
+for(const limit of [5,7])test('best of '+limit+' stops at the clincher and allows a full decider',()=>{
+  const make=(i,winner)=>({...leg(i,winner),id:key.replace('bo3','bo'+limit)+i})
+  const legs=Array.from({length:limit},(_,i)=>make(i+1,i%2?'b':'a'))
+  const target=(limit+1)/2
+  const before=seriesTable(legs.slice(0,-1)).get(legs.at(-2).id)
+  assert.equal(before.next,legs.at(-1).id)
+  assert.equal(before.champion,null)
+  const final=seriesTable([...legs].reverse()).get(legs.at(-1).id)
+  assert.equal(final.bestOf,limit)
+  assert.equal(final.score,target+'–'+(target-1))
+  assert.equal(final.champion,'A')
+  assert.equal(final.next,null)
+  const sweep=seriesTable(legs.map((_,i)=>make(i+1,'b')))
+  assert.equal(sweep.size,target)
+  assert.equal(sweep.get(legs[target-1].id).champion,'B')
 })
 test('personal stats count own completed visits only',()=>{
   const matches=[leg(1,'a').data(),leg(1,'a',[]).data()]
