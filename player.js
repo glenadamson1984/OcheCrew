@@ -1,3 +1,4 @@
+import {fixtureSummary} from './availability.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
@@ -169,6 +170,23 @@ function action(id,fn){
 }
 const player=()=>doc(db,'players',auth.currentUser.uid)
 const member=()=>doc(db,'members',auth.currentUser.uid)
+let summaryRequest=0
+async function showFixtures(){
+  const request=++summaryRequest, uid=auth.currentUser.uid
+  const box=$('fixtureSummary')
+  box.replaceChildren()
+  try{
+    const list=await getDocs(query(collection(db,'fixtures'),where('players','array-contains',uid)))
+    if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
+    for(const text of fixtureSummary(list.docs.map(d=>d.data()),uid,Date.now())){
+      const line=document.createElement('p')
+      line.textContent=text
+      box.append(line)
+    }
+  }catch{
+    if(request===summaryRequest)box.textContent='Open My fixtures to check your next match.'
+  }
+}
 async function table(){
   const county=saved.county
   const list=await getDocs(query(collection(db,'members'),where('county','==',county)))
@@ -185,6 +203,7 @@ async function table(){
   $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
   $('count').textContent=list.size===1?'You’re the first player in your county.':list.size+' registered players'
   $('league').hidden=false
+  void showFixtures()
 }
 async function start(){
   const user=auth.currentUser

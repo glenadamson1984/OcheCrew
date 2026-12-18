@@ -1,3 +1,19 @@
+const startLabel=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+export function fixtureSummary(matches,uid,now){
+  const pending=matches.filter(m=>m.players.includes(uid)&&m.confirmed.length<2)
+  const received=pending.filter(m=>m.status==='invited'&&m.players[1]===uid&&times(m).some(t=>t>now))
+  const accepted=pending.filter(m=>m.status==='accepted')
+  const results=accepted.filter(m=>m.left.includes(0)&&!m.confirmed.includes(uid))
+  const open=accepted.filter(m=>!m.left.includes(0)&&m.at.toMillis()<=now)
+  const next=accepted.filter(m=>m.at.toMillis()>now).sort((a,b)=>a.at.toMillis()-b.at.toMillis())[0]
+  const lines=[]
+  if(open.length)lines.push(open.length===1?'Scoring is open for one match.':'Scoring is open for '+open.length+' matches.')
+  if(results.length)lines.push(results.length===1?'One result needs your confirmation.':results.length+' results need your confirmation.')
+  if(received.length)lines.push(received.length===1?'One invitation needs a reply.':received.length+' invitations need a reply.')
+  if(next)lines.push('Next match against '+next.names[1-next.players.indexOf(uid)]+' · '+startLabel.format(next.at.toMillis()))
+  return lines
+}
+
 const irishDate=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'short'})
 export function suggestExtras(first,candidates){
   const days=new Set([irishDate.format(first)])
