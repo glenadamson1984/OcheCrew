@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Free Darts Scorer for 301 and 501 | OcheCrew</title>
-<meta name="description" content="Play 301 or 501 on one phone with two players. Track scores, busts, checkout routes and points per visit for free. No app or sign-up needed.">
+<meta name="description" content="Practise 301 or 501 solo or keep score for two players on one phone. Get checkout suggestions, automatic busts and points per visit. Free, no sign-up.">
 <link rel="canonical" href="https://ochecrew.ie/darts-scorer.html">
 <meta property="og:url" content="https://ochecrew.ie/darts-scorer.html">
 <meta property="og:title" content="Free Darts Scorer for 301 and 501">
-<meta property="og:description" content="Play 301 or 501 on one phone with two players. Track scores, busts, checkout routes and points per visit for free. No app or sign-up needed.">
+<meta property="og:description" content="Practise 301 or 501 solo or keep score for two players on one phone. Get checkout suggestions, automatic busts and points per visit. Free, no sign-up.">
 <meta property="og:image" content="https://ochecrew.ie/league-preview.png">
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/guide.css">
@@ -18,7 +18,7 @@
 <header><a href="/"><img src="/favicon.svg" alt="" width="34" height="34"> OcheCrew</a><a href="counties.html">Find your county</a></header>
 <main>
 <h1>Free darts scorer</h1>
-<div class="row"><label>Start score <select id="start"><option>501</option><option>301</option></select></label><button id="reset">New leg</button></div>
+<div class="row"><label>Players<select id="players"><option value="2">Two</option><option value="1">Solo</option></select></label><label>Start score <select id="start"><option>501</option><option>301</option></select></label><button id="reset">New leg</button></div>
 <div class="row" id="board"><div>Player 1<b></b><span></span></div><div>Player 2<b></b><span></span></div></div>
 <form id="turn">
 <output id="status" aria-live="polite"></output>
@@ -30,7 +30,9 @@
 <p id="history"></p>
 <noscript>Enable JavaScript to play, or use the printable chart below.</noscript>
 <h2>How to score 301 or 501</h2>
-<p>Share one screen and take turns. Enter the total for up to three darts or tap a quick score to record it immediately. Finish on a double or the inner bull. If you go over, leave one or miss the required double at zero, the entire visit scores zero.</p>
+<p>Choose Solo for practice or Two to share one screen and take turns. Enter the total for up to three darts or tap a quick score to record it immediately. Finish on a double or the inner bull. If you go over, leave one or miss the required double at zero, the entire visit scores zero.</p>
+<h2>Solo practice challenge</h2>
+<p>Try to finish 301 in ten visits. Scoring 45 each time for six visits leaves 31. A single 15 leaves double 8. If you hit single 8 instead, aim for double 4 with your last dart. Count every visit, including busts, and try to beat your total next leg.</p>
 <p>Each new leg starts with Player 1. Scores stay on this screen only. Refreshing clears the leg. Practice scores never affect league standings.</p>
 <script type="module" src="/scorer.mjs"></script>
 <aside><h2>Ready for an opponent?</h2>

@@ -44,9 +44,10 @@ export function playerRecord(matches,uid){
 }
 
 // A checkout may use fewer than three darts, so average visits, not darts.
-export function visitStats(visits,side){
+export function visitStats(visits,side,players=2){
+  if(players!==1&&players!==2)throw Error('Choose one or two players.')
   let count=0,total=0,maximums=0,high=0
-  for(let i=side;i<visits.length;i+=2){
+  for(let i=side;i<visits.length;i+=players){
     const points=visits[i]
     count++
     total+=points
@@ -91,7 +92,7 @@ export function checkout(points,darts=3){
 export function visit(match, points, doubleOut=false){
   if(match.left.includes(0)) throw Error('This leg has ended.')
   if(!totals.has(points)) throw Error('Enter a possible three-dart score from 0 to 180.')
-  const left=match.left.slice(), i=match.visits.length%2
+  const left=match.left.slice(), i=match.visits.length%left.length
   const remaining=left[i]-points
   if(remaining<0 || remaining===1 || (remaining===0 && !doubleOut)) points=0
   if(points===left[i] && !finishes.has(points)) throw Error('That checkout is impossible. Record a bust or correct the score.')
@@ -102,6 +103,6 @@ export function visit(match, points, doubleOut=false){
 export function undo(match){
   if(!match.visits.length || match.confirmed.length===2) throw Error('No editable visit.')
   const left=match.left.slice(), visits=match.visits.slice()
-  left[(visits.length-1)%2]+=visits.pop()
+  left[(visits.length-1)%left.length]+=visits.pop()
   return {left,visits,confirmed:[]}
 }

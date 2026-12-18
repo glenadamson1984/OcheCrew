@@ -2,6 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {visit,undo,checkout,playerRecord,visitStats,recentForm,confirmedLeg,validFinish} from '../score.mjs'
 
+test('solo practice scores every visit, supports undo and cannot qualify as a league leg',()=>{
+  let m={left:[301],visits:[]}
+  for(let i=0;i<6;i++)m=visit(m,45)
+  assert.deepEqual(m.left,[31])
+  m=visit(m,30)
+  assert.equal(m.visits.at(-1),0)
+  assert.equal(visitStats(m.visits,0,1).count,7)
+  m=undo({...m,confirmed:[]})
+  m=visit(m,31,true)
+  assert.deepEqual(m.left,[0])
+  assert.equal(visitStats(m.visits,0,1).average,'43.0')
+  assert.equal(confirmedLeg({...m,status:'accepted',players:['a','b'],confirmed:['a','b']}),false)
+  assert.deepEqual(undo({...m,confirmed:[]}).left,[31])
+})
+
 test('result replay validates both totals and the final double before counting a leg',()=>{
   const m={players:['a','b'],status:'accepted',confirmed:['a','b'],left:[0,501],visits:[180,0,180,0,141]}
   assert.equal(confirmedLeg(m),true)
