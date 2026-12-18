@@ -20,47 +20,67 @@
 <main>
 <small>All 32 counties · Free for adults</small>
 <h1>Find your county darts league</h1>
-<p>Choose your county to start registration. You can play from home anywhere on the island of Ireland, including Northern Ireland. You don’t need a team or an invitation.</p>
-<nav aria-label="Choose a county to register">
-<a href="player.html?county=0#register">Antrim</a>
-<a href="player.html?county=1#register">Armagh</a>
-<a href="player.html?county=2#register">Carlow</a>
-<a href="player.html?county=3#register">Cavan</a>
-<a href="player.html?county=4#register">Clare</a>
-<a href="player.html?county=5#register">Cork</a>
-<a href="player.html?county=6#register">Derry/Londonderry</a>
-<a href="player.html?county=7#register">Donegal</a>
-<a href="player.html?county=8#register">Down</a>
-<a href="player.html?county=9#register">Dublin</a>
-<a href="player.html?county=10#register">Fermanagh</a>
-<a href="player.html?county=11#register">Galway</a>
-<a href="player.html?county=12#register">Kerry</a>
-<a href="player.html?county=13#register">Kildare</a>
-<a href="player.html?county=14#register">Kilkenny</a>
-<a href="player.html?county=15#register">Laois</a>
-<a href="player.html?county=16#register">Leitrim</a>
-<a href="player.html?county=17#register">Limerick</a>
-<a href="player.html?county=18#register">Longford</a>
-<a href="player.html?county=19#register">Louth</a>
-<a href="player.html?county=20#register">Mayo</a>
-<a href="player.html?county=21#register">Meath</a>
-<a href="player.html?county=22#register">Monaghan</a>
-<a href="player.html?county=23#register">Offaly</a>
-<a href="player.html?county=24#register">Roscommon</a>
-<a href="player.html?county=25#register">Sligo</a>
-<a href="player.html?county=26#register">Tipperary</a>
-<a href="player.html?county=27#register">Tyrone</a>
-<a href="player.html?county=28#register">Waterford</a>
-<a href="player.html?county=29#register">Westmeath</a>
-<a href="player.html?county=30#register">Wexford</a>
-<a href="player.html?county=31#register">Wicklow</a>
+<p>Choose a county to join free, invite another player or try its two-dart checkout. Each county has a different finish. Work through all 32 without signing in.</p>
+<div id="finder" hidden>
+<label for="search">Search by county, province or one of 96 featured places</label>
+<input type="search" id="search" placeholder="Try Portadown or Cork">
+<p id="results" role="status"></p>
+</div>
+<nav aria-label="Choose a county">
+<a data-places="Ulster Ballymena, Larne and Ballycastle Belfast" href="/counties/antrim.html">Antrim</a>
+<a data-places="Ulster Portadown, Lurgan and Armagh city Newry" href="/counties/armagh.html">Armagh</a>
+<a data-places="Leinster Carlow town, Tullow and Bagenalstown " href="/counties/carlow.html">Carlow</a>
+<a data-places="Ulster Cavan town, Ballyjamesduff and Belturbet " href="/counties/cavan.html">Cavan</a>
+<a data-places="Munster Ennis, Kilrush and Shannon " href="/counties/clare.html">Clare</a>
+<a data-places="Munster Cork city, Mallow and Skibbereen " href="/counties/cork.html">Cork</a>
+<a data-places="Ulster Coleraine, Limavady and Derry city " href="/counties/derry-londonderry.html">Derry/Londonderry</a>
+<a data-places="Ulster Letterkenny, Buncrana and Donegal town " href="/counties/donegal.html">Donegal</a>
+<a data-places="Ulster Bangor, Downpatrick and Banbridge Belfast Newry" href="/counties/down.html">Down</a>
+<a data-places="Leinster Swords, Dublin city and Dún Laoghaire " href="/counties/dublin.html">Dublin</a>
+<a data-places="Ulster Enniskillen, Lisnaskea and Irvinestown " href="/counties/fermanagh.html">Fermanagh</a>
+<a data-places="Connacht Galway city, Tuam and Ballinasloe " href="/counties/galway.html">Galway</a>
+<a data-places="Munster Tralee, Killarney and Dingle " href="/counties/kerry.html">Kerry</a>
+<a data-places="Leinster Naas, Newbridge and Athy " href="/counties/kildare.html">Kildare</a>
+<a data-places="Leinster Kilkenny city, Callan and Thomastown " href="/counties/kilkenny.html">Kilkenny</a>
+<a data-places="Leinster Portlaoise, Portarlington and Abbeyleix " href="/counties/laois.html">Laois</a>
+<a data-places="Connacht Manorhamilton, Drumshanbo and Ballinamore " href="/counties/leitrim.html">Leitrim</a>
+<a data-places="Munster Limerick city, Newcastle West and Kilmallock " href="/counties/limerick.html">Limerick</a>
+<a data-places="Leinster Longford town, Granard and Ballymahon " href="/counties/longford.html">Longford</a>
+<a data-places="Leinster Dundalk, Ardee and Carlingford Drogheda" href="/counties/louth.html">Louth</a>
+<a data-places="Connacht Castlebar, Westport and Ballina " href="/counties/mayo.html">Mayo</a>
+<a data-places="Leinster Navan, Trim and Kells Drogheda" href="/counties/meath.html">Meath</a>
+<a data-places="Ulster Monaghan town, Carrickmacross and Clones " href="/counties/monaghan.html">Monaghan</a>
+<a data-places="Leinster Tullamore, Birr and Edenderry " href="/counties/offaly.html">Offaly</a>
+<a data-places="Connacht Roscommon town, Boyle and Castlerea Athlone" href="/counties/roscommon.html">Roscommon</a>
+<a data-places="Connacht Sligo town, Ballymote and Enniscrone " href="/counties/sligo.html">Sligo</a>
+<a data-places="Munster Clonmel, Nenagh and Thurles " href="/counties/tipperary.html">Tipperary</a>
+<a data-places="Ulster Omagh, Dungannon and Strabane " href="/counties/tyrone.html">Tyrone</a>
+<a data-places="Munster Waterford city, Dungarvan and Tramore " href="/counties/waterford.html">Waterford</a>
+<a data-places="Leinster Mullingar, Moate and Kinnegad Athlone" href="/counties/westmeath.html">Westmeath</a>
+<a data-places="Leinster Wexford town, Gorey and Enniscorthy " href="/counties/wexford.html">Wexford</a>
+<a data-places="Leinster Bray, Arklow and Wicklow town " href="/counties/wicklow.html">Wicklow</a>
 </nav>
 <h2>What happens after I join?</h2>
-<p>Verify your email and check your county before you save your profile. Your choice is fixed once saved. Other verified players in that county can see your player name. Your email and playing hours stay private.</p>
+<p>Verify your email and check your county before you save your profile. Your choice is fixed once saved. Verified members of your county and other members of the optional all-island pool can see your player name and county. League admins use your availability for scheduling.</p>
 <p>Set the times you can play in Irish local time. If another player has joined, open My Fixtures to propose a pre-season match. Check back there for invitations and accepted times.</p>
 <h2>What if I’m the first player?</h2>
-<p>Registration is open in every county. Some are still waiting for opponents. In your player area, choose “Invite a county player” and copy the sign-up link. It includes your county and keeps your details private.</p>
+<p>Join the all-island pool in your player profile to find opponents outside your county. You can also copy the link on your county page to recruit another player. The link contains no account details.</p>
 <p>While you wait, <a href="501.html">practise your 501 checkouts</a>.</p>
 </main>
 <footer><a href="/">Online darts in Ireland</a><a href="camera.html">Darts webcam test</a></footer>
+<script type="module">
+const search=document.getElementById('search')
+const links=Array.from(document.querySelectorAll('nav a'))
+const normal=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+function filter(){
+  const term=normal(search.value).replace(/^county\s+/,'')
+  for(const a of links)a.hidden=!normal(a.textContent+' '+a.dataset.places).includes(term)
+  const n=links.filter(a=>!a.hidden).length
+  document.getElementById('results').textContent=!term?'':!n?'No match. Try your county name or clear the search to see all 32.':n===1?'1 county':n+' counties · Choose the one you represent.'
+}
+document.getElementById('finder').hidden=false
+search.oninput=filter
+window.addEventListener('pageshow',filter)
+filter()
+</script>
 </html>

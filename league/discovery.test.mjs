@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {generate} from '../scripts/counties.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 const file=name=>new URL('../'+name,import.meta.url)
@@ -23,7 +24,8 @@ test('discovery files include public pages and exclude account and demo pages',(
       assert.ok(existsSync(file(target)),target)
   }
   assert.equal(titles.size,5)
-  assert.equal(locations.length,5)
+  assert.equal(new Set(locations).size,37)
+  assert.equal(locations.length,37)
   assert.match(read('index.html').split('</head>')[0],/<head>\s*<meta charset="utf-8">\s*<meta name="google-site-verification"/)
   assert.equal(JSON.parse(read('index.html').match(/application\/ld\+json">([\s\S]+?)<\/script>/)[1])['@graph'][0].url,origin)
 })
@@ -32,8 +34,33 @@ test('guide chapters resolve and players can reach the guide from each stage',()
   for(const [,id] of guide.matchAll(/href="#([a-z]+)"/g))assert.ok(guide.includes('id="'+id+'"'))
   for(const name of ['index.html','player.html','matches.html'])assert.ok(read(name).includes('href="guide.html'))
 })
-test('each county link uses its stored profile index',()=>{
+test('each county page is discoverable, links to its stored profile index and offers a distinct checkout',()=>{
   const names=read('player.js').match(/const counties='([^']+)'/)[1].split('|')
   assert.equal(names.length,32)
-  names.forEach((name,i)=>assert.ok(read('counties.html').includes('href="player.html?county='+i+'#register">'+name+'</a>')))
+  const paths=[...read('counties.html').matchAll(/href="\/(counties\/[a-z-]+\.html)">([^<]+)</g)]
+  assert.equal(paths.length,32)
+  const scores=new Set(),titles=new Set(),descriptions=new Set()
+  paths.forEach(([,path,name],i)=>{
+    assert.equal(name,names[i])
+    const page=read(path),url=origin+path
+    assert.ok(page.includes('href="/player.html?county='+i+'#register"'))
+    assert.ok(page.includes('rel="canonical" href="'+url+'"'))
+    assert.ok(page.includes('property="og:url" content="'+url+'"'))
+    assert.ok(read('sitemap.xml').includes('<loc>'+url+'</loc>'))
+    assert.ok(!page.includes('noindex')&&!page.includes('firebase'))
+    assert.equal(JSON.parse(page.match(/application\/ld\+json">(.+?)<\/script>/)[1]).itemListElement.at(-1).item,url)
+    for(const [,target] of page.matchAll(/(?:href|src)="\/([\w./-]+)(?:[#?][^"]*)?"/g))assert.ok(existsSync(file(target)),target)
+    titles.add(page.match(/<title>(.+?)<\/title>/)[1])
+    descriptions.add(page.match(/name="description" content="([^"]+)"/)[1])
+    const [,type,n,last]=page.match(/(Single|Treble) (\d+) <b>2<\/b> Double (\d+)/)
+    assert.ok(+n>=1&&+n<=20&&+last>=1&&+last<=20)
+    const total=+n*(type==='Single'?1:3)+2*last
+    assert.equal(total,i+41)
+    assert.ok(page.includes('Finish '+total+' in two darts'))
+    scores.add(total)
+  })
+  for(const set of [scores,titles,descriptions])assert.equal(set.size,32)
+})
+test('published county files match the generator',()=>{
+  for(const [name,html] of generate())assert.equal(read(name).replaceAll('\r',''),html,name)
 })

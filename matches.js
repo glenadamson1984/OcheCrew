@@ -306,7 +306,7 @@ function render(){
     ? 'Confirmed legs · '+stats.wins+' won · '+stats.losses+' lost · Highest visit '+stats.highVisit+' · Best checkout '+(stats.highFinish||'—')
     : 'Your personal record will appear once both players confirm a result.'
   $('historyTitle').textContent='Results and cancellations ('+$('history').childElementCount+')'
-  if(!$('active').childElementCount)node($('active'),'p','No upcoming matches. Propose a time above or invite someone from your player area.')
+  if(!$('active').childElementCount)node($('active'),'p',$('invite')?'No upcoming matches. Propose a time above or invite someone from your player area.':'No upcoming matches yet.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))
 }
 async function start(){
@@ -318,7 +318,8 @@ async function start(){
   const roster=await getDocs(query(collection(db,'members'),where('county','==',profile.county)))
   $('opponent').add(new Option('Choose a player',''))
   const people=new Map(roster.docs.map(p=>[p.id,p.data()]))
-  if((await getDoc(doc(db,'pool',uid))).exists()){
+  const inPool=(await getDoc(doc(db,'pool',uid))).exists()
+  if(inPool){
     const pool=await getDocs(collection(db,'pool'))
     for(const entry of pool.docs)people.set(entry.id,entry.data())
   }
@@ -327,7 +328,26 @@ async function start(){
     option.dataset.alias=p.alias
     $('opponent').add(option)
   }
-  if($('opponent').length===1)$('book').replaceChildren('No opponents yet. Check your all-island pool setting in the player area or share your county link.')
+  if($('opponent').length===1){
+    const name=counties[profile.county]
+    const url=new URL('/counties/'+name.toLowerCase().replace('/','-')+'.html',location.origin)
+    const card=document.createElement('article')
+    $('book').replaceWith(card)
+    node(card,'h3','Find your first opponent')
+    node(card,'p',inPool?'You’re in the all-island pool. No other opponents are listed yet.':'No other players are listed in '+name+' yet. Choose Edit profile & hours in the player area to join the all-island pool.')
+    if(!inPool)node(card,'a','Open player area').href='player.html'
+    const copy=node(card,'button','Copy '+name+' invite link')
+    copy.className='primary'
+    const status=node(card,'p','')
+    status.setAttribute('role','status')
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(url.href)
+        status.textContent='Link copied. Share it with another adult player, then refresh once they join.'
+      }catch{status.textContent='Share this link · '+url.href}
+    }
+    node(card,'a','Try the '+name+' checkout').href=url.href+'#challenge'
+  }
   if($('invite'))$('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)offerTimes();delete $('book').dataset.prefilled}
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
     weekly=snapshot.docs.map(d=>d.data()).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
