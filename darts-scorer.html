@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Darts Scorer for 301 and 501 | OcheCrew</title>
+<meta name="description" content="Play 301 or 501 on one phone with two players. Track scores, busts, checkout routes and points per visit for free. No app or sign-up needed.">
+<link rel="canonical" href="https://ochecrew.ie/darts-scorer.html">
+<meta property="og:url" content="https://ochecrew.ie/darts-scorer.html">
+<meta property="og:title" content="Free Darts Scorer for 301 and 501">
+<meta property="og:description" content="Play 301 or 501 on one phone with two players. Track scores, busts, checkout routes and points per visit for free. No app or sign-up needed.">
+<meta property="og:image" content="https://ochecrew.ie/league-preview.png">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/guide.css">
+<link rel="stylesheet" href="/tools.css">
+</head>
+<body>
+<header><a href="/"><img src="/favicon.svg" alt="" width="34" height="34"> OcheCrew</a><a href="counties.html">Find your county</a></header>
+<main>
+<h1>Free darts scorer</h1>
+<div class="row"><label>Start score <select id="start"><option>501</option><option>301</option></select></label><button id="reset">New leg</button></div>
+<div class="row" id="board"><div>Player 1<b></b><span></span></div><div>Player 2<b></b><span></span></div></div>
+<form id="turn">
+<output id="status" aria-live="polite"></output>
+<label for="points">Visit total</label>
+<div class="row"><input id="points" type="text" inputmode="numeric" autocomplete="off" required pattern="[0-9]{1,3}" maxlength="3"><button class="primary">Score</button></div>
+<div id="quick"><button type="button">0</button><button type="button">26</button><button type="button">45</button><button type="button">60</button><button type="button">100</button><button type="button">140</button><button type="button">180</button></div>
+</form>
+<div class="row"><button id="undo">Undo last visit</button><button id="bust">Bust</button></div>
+<p id="history"></p>
+<noscript>Enable JavaScript to play, or use the printable chart below.</noscript>
+<h2>How to score 301 or 501</h2>
+<p>Share one screen and take turns. Enter the total for up to three darts or tap a quick score to record it immediately. Finish on a double or the inner bull. If you go over, leave one or miss the required double at zero, the entire visit scores zero.</p>
+<p>Each new leg starts with Player 1. Scores stay on this screen only. Refreshing clears the leg. Practice scores never affect league standings.</p>
+<script type="module" src="/scorer.mjs"></script>
+<aside><h2>Ready for an opponent?</h2>
+<p>Join OcheCrew free across all 32 counties of Ireland. Choose your county and share when you can play an online darts match from home.</p>
+<nav><a href="counties.html">Choose your county ↗</a><a href="501.html">Checkout calculator</a><a href="darts-checkout-chart.html">Printable checkout chart</a></nav></aside>
+</main>
+<footer><a href="/">OcheCrew Ireland</a><a href="/guide.html">Player guide</a></footer>
+</body>
+</html>

@@ -40,7 +40,7 @@ const data=[
 [31,'Leinster','Bray, Arklow and Wicklow town',9,30,'T16',12]
 ]
 if(data.length!==names.length||data.some(([id],i)=>id!==i))throw Error('County ID mismatch')
-const origin='https://ochecrew.com'
+const origin='https://ochecrew.ie'
 const path=id=>'/counties/'+names[id].toLowerCase().replace('/','-')+'.html'
 const link=id=>`<a href="${path(id)}">${names[id]}</a>`
 const signup=id=>'/player.html?county='+id+'#register'
@@ -125,7 +125,7 @@ ${board(first,last)}
 <p>Friendlies are open before approval. For weekly pairings, join the pool and play a welcome leg with an admin. Pre-season games don’t award county points.</p>
 <div class="invite"><strong>Know another ${name} player?</strong><button hidden id="copy">Copy county link</button><span role="status" id="copied"></span></div>
 </section>
-<nav aria-label="More about online darts"><a href="/guide.html">Player guide</a><a href="/camera.html">Test your camera</a><a href="/501.html">501 checkouts</a></nav>
+<nav aria-label="More about online darts"><a href="/guide.html">Player guide</a><a href="/camera.html">Test your camera</a><a href="/501.html">501 checkouts</a><a href="/darts-scorer.html">Free 301 &amp; 501 scorer</a><a href="/darts-checkout-chart.html">Printable checkout chart</a></nav>
 </main>
 <footer><span>Nearby &nbsp; ${link(near)} · ${link(also)}</span><a href="/counties.html">All 32 counties</a></footer>
 <script type="module" src="/county.js"></script>
@@ -138,7 +138,7 @@ export function generate(){
   const extra={0:'Belfast',8:'Belfast Newry',1:'Newry',19:'Drogheda',21:'Drogheda',24:'Athlone',29:'Athlone'}
   const nav=data.map(([id,province,places])=>link(id).replace('<a ',`<a data-places="${province} ${places} ${extra[id]||''}" `)).join('\n')
   pages.set('counties.html',read('counties.html').replace(/(<nav aria-label="Choose a county">)[\s\S]*?<\/nav>/,(_,tag)=>tag+'\n'+nav+'\n</nav>'))
-  const sitemap=read('sitemap.xml').replace(/^  <url><loc>https:\/\/ochecrew\.com\/counties\/.*\n/gm,'')
+  const sitemap=read('sitemap.xml').replace(/^  <url><loc>https:\/\/ochecrew\.ie\/counties\/.*\n/gm,'')
   pages.set('sitemap.xml',sitemap.replace('</urlset>',names.map((_,id)=>'  <url><loc>'+origin+path(id)+'</loc></url>').join('\n')+'\n</urlset>'))
   return pages
 }

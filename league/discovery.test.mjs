@@ -4,12 +4,12 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 const file=name=>new URL('../'+name,import.meta.url)
 const read=name=>readFileSync(file(name),'utf8')
-const origin='https://ochecrew.com/'
+const origin='https://ochecrew.ie/'
 test('discovery files include public pages and exclude account and demo pages',()=>{
   assert.ok(read('robots.txt').includes('Sitemap: '+origin+'sitemap.xml'))
   const locations=[...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1])
   const titles=new Set()
-  for(const name of ['index.html','counties.html','501.html','camera.html','guide.html','matches.html','player.html','planner.html','admin.html']){
+  for(const name of ['index.html','darts-scorer.html','darts-checkout-chart.html','counties.html','501.html','camera.html','guide.html','matches.html','player.html','planner.html','admin.html']){
     const body=read(name)
     const url=origin+(name==='index.html'?'':name)
     const privatePage=['player.html','matches.html','planner.html','admin.html'].includes(name)
@@ -23,9 +23,9 @@ test('discovery files include public pages and exclude account and demo pages',(
     for(const [,target] of body.matchAll(/(?:href|src)="\/?([\w.-]+\.[a-z]+)(?:[#?][^"]*)?"/g))
       assert.ok(existsSync(file(target)),target)
   }
-  assert.equal(titles.size,5)
-  assert.equal(new Set(locations).size,37)
-  assert.equal(locations.length,37)
+  assert.equal(titles.size,7)
+  assert.equal(new Set(locations).size,39)
+  assert.equal(locations.length,39)
   assert.match(read('index.html').split('</head>')[0],/<head>\s*<meta charset="utf-8">\s*<meta name="google-site-verification"/)
   assert.equal(JSON.parse(read('index.html').match(/application\/ld\+json">([\s\S]+?)<\/script>/)[1])['@graph'][0].url,origin)
 })
@@ -63,4 +63,11 @@ test('each county page is discoverable, links to its stored profile index and of
 })
 test('published county files match the generator',()=>{
   for(const [name,html] of generate())assert.equal(read(name).replaceAll('\r',''),html,name)
+})
+
+import {rows} from '../scripts/chart.mjs'
+test('public checkout chart stays in sync with match finishes',()=>{
+  assert.ok(read('darts-checkout-chart.html').includes(rows))
+  assert.equal(rows.split('\n').length,169)
+  assert.equal(rows.split('No finish').length-1,7)
 })
