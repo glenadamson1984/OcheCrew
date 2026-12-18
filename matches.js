@@ -3,7 +3,7 @@ import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.j
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,playerRecord} from './score.mjs'
 import {fixtureCalendar} from './calendar.mjs'
-import {available,times,rankTimes,suggestExtras} from './availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps} from './availability.mjs'
 
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
@@ -22,7 +22,7 @@ function fillTimes(select){
   const reserved=new Set(records.flatMap(r=>times(r.data())))
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
-    if(reserved.has(at))continue
+    if(overlaps(reserved,at))continue
     const group=available(profile.hours,at)?preferred:other
     group.append(new Option(clock.format(at),String(at)))
   }
@@ -37,11 +37,25 @@ function offerTimes(){
   }
   $('moreTimes').open=false
   $('suggestion').textContent=''
+  $('soon').onclick=()=>{
+    const at=quickStart(Date.now())
+    if(records.some(r=>overlaps(times(r.data()),at)))
+      return notice('Another match or invitation overlaps the next hour. Choose a later time.')
+    select.querySelector('[data-quick]')?.remove()
+    const option=new Option(clock.format(at)+' · Quick start',String(at))
+    option.dataset.quick='true'
+    select.prepend(option)
+    select.value=String(at)
+    $('second').value=$('third').value=''
+    $('moreTimes').open=false
+    select.onchange()
+    notice('')
+  }
   $('suggest').onclick=()=>{
     const reserved=new Set(records.flatMap(r=>times(r.data())))
     const now=Date.now()
     const candidates=Array.from(select.options,o=>Number(o.value))
-      .filter(at=>at>now&&!reserved.has(at)&&available(profile.hours,at))
+      .filter(at=>at>now&&!overlaps(reserved,at)&&at%3600000===0&&available(profile.hours,at))
     const extras=suggestExtras(Number(select.value),candidates)
     if(!extras.length){
       $('suggestion').textContent='No other saved hours are free. You can still pick a time below.'
@@ -51,9 +65,15 @@ function offerTimes(){
     $('third').value=extras[1]?String(extras[1]):''
     $('suggestion').textContent='Review the suggested times below before sending your invitation.'
   }
-  $('hoursHint').textContent=preferredCount
+  const normalHint=preferredCount
     ? 'Your saved hours appear first. Existing fixtures and invitations are excluded. Your opponent still needs to accept.'
     : 'No free slots in your saved hours over the next fortnight. Choose another time or edit your hours in the player area.'
+  select.onchange=()=>{
+    $('hoursHint').textContent=select.selectedOptions[0]?.hasAttribute('data-quick')
+      ? 'Send the invitation now. Your opponent must accept in My Fixtures before '+clock.format(Number(select.value))+'.'
+      : normalHint
+  }
+  select.onchange()
 }
 let uid,profile,records=[],busy=false,timer
 function node(parent,tag,text){
@@ -87,7 +107,7 @@ function counterOffer(card,record,match){
   form.onsubmit=e=>{
     e.preventDefault()
     const at=Number(select.value)
-    if(at<=Date.now()||records.some(r=>times(r.data()).includes(at))){
+    if(at<=Date.now()||records.some(r=>overlaps(times(r.data()),at))){
       fillTimes(select)
       return notice('That time is unavailable. Choose a new time.')
     }
@@ -239,7 +259,7 @@ async function start(){
     const proposed=[at,...extras]
     if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
-    if(records.some(r=>times(r.data()).some(t=>proposed.includes(t))))return notice('You already have a match or invitation at one of these times.')
+    if(records.some(r=>proposed.some(t=>overlaps(times(r.data()),t))))return notice('Another match or invitation overlaps one of these times.')
     act(async()=>{
       await addDoc(fixtures,{players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].text],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]})

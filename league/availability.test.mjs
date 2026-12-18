@@ -1,12 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,times,rankTimes,suggestExtras} from '../availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
 const monday=Date.parse('2027-06-07T18:00:00Z')
 const earlier=monday-3600000, later=monday+3600000
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
+test('quick starts leave three minutes to accept and protect the whole playing hour',()=>{
+  assert.equal(quickStart(monday),monday+180000)
+  const at=quickStart(monday+1000)
+  assert.equal(at,monday+240000)
+  assert.ok(overlaps([monday],at))
+  assert.ok(overlaps([later],at))
+  assert.equal(overlaps([at+3600000],at),false)
+  const [choice]=rankTimes({status:'invited',at:slot(at)},hours,new Set([later]),monday)
+  assert.equal(choice.fits,false)
+  assert.equal(choice.busy,true)
+})
 test('alternative suggestions favour distinct Irish dates and never duplicate the primary time',()=>{
   const midnight=Date.parse('2027-06-07T23:00:00Z')
   const next=midnight+86400000

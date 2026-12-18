@@ -1,3 +1,11 @@
+export function quickStart(now){
+  return Math.ceil((now+3*60000)/60000)*60000
+}
+export function overlaps(reserved,at){
+  for(const start of reserved)if(Math.abs(start-at)<3600000)return true
+  return false
+}
+
 const startLabel=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
 export function fixtureSummary(matches,uid,now){
   const pending=matches.filter(m=>m.players.includes(uid)&&m.confirmed.length<2)
@@ -45,6 +53,6 @@ export function times(match){
 
 export function rankTimes(match,hours,booked,now){
   return times(match).filter(t=>t>now).map(at=>({
-    at, fits:available(hours,at), busy:booked.has(at)
+    at, fits:available(hours,at)&&available(hours,at+3599999), busy:overlaps(booked,at)
   })).sort((a,b)=>Number(a.busy)-Number(b.busy)||Number(b.fits)-Number(a.fits)||a.at-b.at)
 }
