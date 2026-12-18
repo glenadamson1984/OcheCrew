@@ -32,7 +32,7 @@ $('copyInvite').onclick=async()=>{
     $('copyStatus').textContent='Select Copy to share this link.'
   }
 }
-let day=0, saved, registering=false
+let day=0, saved, registering=false, dirty=false
 const hours=Array(168).fill('0')
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const clock=h=>String(h).padStart(2,'0')+':00'
@@ -64,10 +64,9 @@ function warnBeforeLeaving(event){
   event.returnValue=true
 }
 function trackChanges(){
-  const dirty=saved && ($('alias').value.trim()!==saved.alias || $('age').value!==saved.ageBand ||
+  dirty=!!saved && ($('alias').value.trim()!==saved.alias || $('age').value!==saved.ageBand ||
     $('level').value!==saved.level || $('pool').checked!==pooled || hours.join('')!==saved.hours)
   $('dirty').textContent=dirty?'Unsaved profile changes. Save to update your playing hours and details.':''
-  $('restore').hidden=!dirty
   if(dirty)window.addEventListener('beforeunload',warnBeforeLeaving)
   else window.removeEventListener('beforeunload',warnBeforeLeaving)
 }
@@ -80,14 +79,30 @@ function loadSavedProfile(){
   $('age').value=saved.ageBand
   $('level').value=saved.level
   hours.splice(0,168,...saved.hours)
-  $('profileTitle').textContent='My player profile'
+  $('profileTitle').textContent='Edit profile & hours'
+  $('setupHint').hidden=true
+  $('cancel').hidden=false
+  $('save').textContent='Save changes'
   resetRepeat()
 }
-$('restore').onclick=()=>{
-  if(!saved || !confirm('Discard edits and restore your last saved profile and hours?'))return
+$('edit').onclick=()=>{
   loadSavedProfile()
   paint()
-  notice('Restored your saved profile.')
+  notice('')
+  $('league').hidden=true
+  $('profile').hidden=false
+  window.scrollTo(0,0)
+  $('alias').focus({preventScroll:true})
+}
+$('cancel').onclick=()=>{
+  if(!saved || $('profile').dataset.busy || (dirty&&!confirm('Discard your unsaved changes?')))return
+  loadSavedProfile()
+  paint()
+  $('profile').hidden=true
+  $('league').hidden=false
+  notice('')
+  window.scrollTo(0,0)
+  $('edit').focus({preventScroll:true})
 }
 function paint(){
   trackChanges()
@@ -175,6 +190,10 @@ const poolRef=()=>doc(db,'pool',auth.currentUser.uid)
 const approvalRef=()=>doc(db,'approvals',auth.currentUser.uid)
 let pooled=false
 function poolStatus(){
+  if(pooled===null){
+    $('poolStatus').textContent='Pool preference unavailable. Reload before editing your profile.'
+    return
+  }
   $('poolStatus').textContent=pooled?'All-island pool · Find players across Ireland in My fixtures.':'County only · Edit your profile to find opponents across Ireland.'
 }
 async function notifyJoin(){
@@ -198,10 +217,31 @@ async function showFixtures(){
     if(request===summaryRequest)box.textContent='Open My fixtures to check your next match.'
   }
 }
-async function table(){
-  $('welcomeStatus').textContent=(await getDoc(approvalRef())).exists()?'Welcome match approved.':'Friendly matches are open. To arrange a welcome leg, email info@ochecrew.com with your player name and available times. A league admin will check your board and scoring before weekly pairings.'
+function dashboard(){
   const county=saved.county
-  const list=await getDocs(query(collection(db,'members'),where('county','==',county)))
+  $('leagueName').textContent=counties[county]+' league'
+  $('identity').textContent=saved.alias+' · Profile saved'
+  $('inviteUrl').value=inviteUrl(county)
+  $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
+  $('profile').hidden=true
+  $('league').hidden=false
+  poolStatus()
+  void showFixtures()
+  void table()
+}
+async function table(){
+  $('count').textContent='Loading county players…'
+  getDoc(approvalRef()).then(status=>{
+    $('welcomeStatus').textContent=status.exists()?'Welcome match approved.':'Friendly matches are open. A welcome match is only needed for weekly pairings. Email info@ochecrew.com with your player name and available times to arrange one.'
+  }).catch(()=>{$('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'})
+  const county=saved.county
+  let list
+  try{
+    list=await getDocs(query(collection(db,'members'),where('county','==',county)))
+  }catch{
+    $('count').textContent='Couldn’t load the county list. Use Refresh table to try again.'
+    return
+  }
   const body=document.querySelector('tbody')
   body.replaceChildren()
   for(const entry of list.docs.sort((a,b)=>a.data().alias.localeCompare(b.data().alias,'en'))){
@@ -210,12 +250,13 @@ async function table(){
     row.insertCell().textContent='0'
     row.insertCell().textContent='0'
   }
-  $('leagueName').textContent=counties[county]+' league'
-  $('inviteUrl').value=inviteUrl(county)
-  $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
+  if(!list.docs.some(entry=>entry.id===auth.currentUser.uid)){
+    $('identity').textContent=saved.alias+' · Profile saved'
+    $('count').textContent='Your profile is saved but your county entry is missing. Choose Edit profile & hours, then Save changes to restore it.'
+    return
+  }
+  $('identity').textContent=saved.alias+' · Registered in '+counties[county]
   $('count').textContent=list.size===1?'You’re the first player in your county.':list.size+' registered players'
-  $('league').hidden=false
-  void showFixtures()
 }
 async function start(){
   const user=auth.currentUser
@@ -223,6 +264,8 @@ async function start(){
   $('login').hidden=!!user
   $('settings').hidden=$('logout').hidden=!user
   if(!user)return
+  $('account').hidden=false
+  $('account').textContent='Signed in as '+user.email
   $('verify').hidden=user.emailVerified
   if(!user.emailVerified){
     $('sent').textContent='Verify '+user.email+' to continue. Search for OcheCrew in your inbox and spam or junk folder. If you find the verification email in spam, mark it as not spam.'
@@ -239,14 +282,14 @@ async function start(){
   }).catch(()=>{})
   saved=(await getDoc(player())).data()
   if(saved){
-    pooled=(await getDoc(poolRef())).exists()
-    loadSavedProfile()
-    poolStatus()
+    pooled=await getDoc(poolRef()).then(snapshot=>snapshot.exists()).catch(()=>null)
+    $('edit').disabled=pooled===null
+    dashboard()
+    return
   }
   paint()
   $('profile').hidden=false
-  $('save').textContent=saved?'Save changes':'Join my county league'
-  if(saved)await table()
+  window.scrollTo(0,0)
 }
 action('login',async()=>{
   const create=registering
@@ -274,30 +317,30 @@ action('refresh',async()=>{
 action('profile',async()=>{
   const data={alias:$('alias').value.trim(),county:Number($('county').value),ageBand:$('age').value,level:$('level').value,hours:hours.join('')}
   if(data.alias.length<2)return notice('Choose a player name with at least two characters.')
-  if(!data.hours.includes('1'))return notice('Choose at least one hour when you can play.')
+  if(!data.hours.includes('1')){
+    $('hours').querySelector('button').focus()
+    return notice('Choose at least one hour when you can play, then save.')
+  }
   const batch=writeBatch(db)
   batch.set(player(),data)
   batch.set(member(),{county:data.county,alias:data.alias})
   const optedIn=$('pool').checked
   if(optedIn)batch.set(poolRef(),{county:data.county,alias:data.alias})
   else if(pooled)batch.delete(poolRef())
-  await batch.commit()
+  $('profile').inert=true
+  try{await batch.commit()}finally{$('profile').inert=false}
   if(!saved)void notifyJoin().catch(()=>{})
   pooled=optedIn
-  poolStatus()
   saved=data
   trackChanges()
   resetRepeat()
-  $('county').disabled=true
-  $('save').textContent='Save changes'
-  $('profileTitle').textContent='My player profile'
-  await table()
-  notice($('restore').hidden?'Saved. You’re in the '+counties[data.county]+' league.':'Earlier changes saved. Your latest edits still need saving.')
+  dashboard()
+  notice('Saved. You’re in the '+counties[data.county]+' league.')
   window.scrollTo(0,0)
 })
-action('reload',async()=>{await table();notice('Table updated.')})
+action('reload',async()=>{await table();notice('')})
 action('logout',async()=>{
-  if(!$('restore').hidden&&!confirm('Discard unsaved edits and sign out?'))return notice('')
+  if(dirty&&!confirm('Discard unsaved edits and sign out?'))return notice('')
   await signOut(auth)
   window.removeEventListener('beforeunload',warnBeforeLeaving)
   location.replace('player.html')

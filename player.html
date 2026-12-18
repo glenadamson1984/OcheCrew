@@ -45,10 +45,18 @@ th,td{text-align:right;border-bottom:1px solid #ffffff30;padding:10px 4px;overfl
 th:first-child,td:first-child{text-align:left;width:55%}
 summary{cursor:pointer}
 details{margin-top:25px}
+#account,#identity,#leagueName{overflow-wrap:anywhere}
+#identity{font-size:1.15rem;font-weight:700;color:#c3fc83}
+#actions{position:sticky;bottom:0;background:#123930;border-top:1px solid #ffffff36;display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 max(12px,env(safe-area-inset-bottom));margin-top:16px}
+#save{flex:1}
+#profile :is(input,button,select){scroll-margin-block:90px 140px}
+#league nav{margin:12px 0 20px}
+#league nav a.go{padding:12px 16px;border-radius:10px;font-weight:700;text-decoration:none}
 </style>
 <header><a href="./"><img alt="" width="34" height="34" style="vertical-align:middle;margin-right:6px" src="/favicon.svg">Oche<strong>Crew</strong></a><button id="logout" hidden>Sign out</button></header>
 <main>
 <small>Player area · All 32 counties</small>
+<p id="account" hidden></p>
 <div id="notice" role="status">Connecting to OcheCrew…</div>
 <form hidden id="login">
 <h1 id="heading">Welcome back</h1>
@@ -56,7 +64,7 @@ details{margin-top:25px}
 <label>Email<input required type="email" id="email" autocomplete="email"></label>
 <label>Password<input required type="password" id="password" autocomplete="current-password"></label>
 <p id="hint">Use at least 10 characters. Registration is free for players aged 18 and over.</p>
-<p>OcheCrew uses Firebase to store your login, age band, county, experience and availability. Only your player name and county are shared with verified members of your county. Use a nickname if you prefer.</p>
+<p>OcheCrew uses Firebase to store your login and profile. Verified county members and other players in the optional all-island pool can see your player name and county. Use a nickname if you prefer.</p>
 <nav><button class="go" id="enter">Sign in</button><a id="toggle" href="#register">Create account</a></nav>
 <button type="button" id="reset">Reset password</button>
 </form>
@@ -67,12 +75,15 @@ details{margin-top:25px}
 <nav><button class="go" id="refresh">I’ve verified my email</button><button id="resend">Send link again</button></nav>
 </section>
 <section id="league" hidden>
-<small>Pre-season · Registration open</small>
-<h1 id="leagueName"></h1><p id="count"></p>
+<small>My county · Pre-season</small>
+<h1 id="leagueName"></h1>
+<p id="identity"></p>
+<nav><a class="go" href="matches.html">My fixtures ↗</a><button type="button" id="edit">Edit profile &amp; hours</button></nav>
+<div id="fixtureSummary" role="status" style="overflow-wrap:anywhere"></div>
 <p id="poolStatus"></p>
 <p id="welcomeStatus"></p>
-<div id="fixtureSummary" role="status" style="overflow-wrap:anywhere"></div>
-<a href="matches.html">My fixtures · Schedule a match or record scores ↗</a>
+<h2>County players</h2>
+<p id="count" role="status"></p>
 <details>
 <summary>Invite a county player</summary>
 <p id="inviteDescription"></p>
@@ -82,10 +93,11 @@ details{margin-top:25px}
 </details>
 <table><thead><tr><th>Player</th><th>Played</th><th>Points</th></tr></thead><tbody></tbody></table>
 <p>Alphabetical until the season begins. Check My fixtures for weekly pairings and invitations.</p>
-<nav><button id="reload">Refresh table</button><a href="#profile">Edit my hours ↓</a><a href="camera.html" target="_blank" rel="noopener">Test my camera ↗</a></nav>
+<nav><button id="reload">Refresh table</button><a href="camera.html" target="_blank" rel="noopener">Test my camera ↗</a></nav>
 </section>
 <form hidden id="profile">
-<h2 id="profileTitle">Create your player profile</h2>
+<h2 id="profileTitle">Finish joining your county</h2>
+<p id="setupHint">Your login is verified. Complete your profile, select at least one playing hour and save to join your county.</p>
 <label>Player name<input id="alias" required minlength="2" maxlength="32" autocomplete="nickname"></label>
 <label>County<select required id="county"><option value="">Select your county</option></select></label>
 <p>Choose carefully. Your county is fixed once you save.</p>
@@ -106,13 +118,15 @@ details{margin-top:25px}
 <p id="selection" role="status"></p>
 <div id="week"></div>
 <p id="dirty" role="status"></p>
-<button id="save" class="go">Save my profile</button>
-<button type="button" id="restore" hidden>Discard changes</button>
+<div id="actions">
+<button id="save" class="go" type="submit">Save &amp; join county</button>
+<button type="button" id="cancel" hidden>Cancel</button>
+</div>
 </form>
 <details id="settings" hidden><summary>Account settings</summary>
 <p>Deleting removes your player profile, county entry and login. Existing match records keep your player name and scores for your opponents. Sign in again first if your session is old.</p>
 <button id="remove">Delete account</button></details>
 <p><a href="guide.html" target="_blank" rel="noopener">Player guide · From registration to your first match ↗</a></p>
 </main>
-<script type="module" src="player.js" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
+<script type="module" src="player.js?v=dashboard1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
 </html>
