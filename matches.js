@@ -14,8 +14,7 @@ const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures'
 const $=id=>document.getElementById(id)
 const notice=s=>$('notice').textContent=s
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
-function offerTimes(){
-  const select=$('time')
+function fillTimes(select){
   const hour=3600000, first=Math.ceil((Date.now()+60000)/hour)*hour
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
   preferred.label='Your saved hours'
@@ -28,11 +27,16 @@ function offerTimes(){
     group.append(new Option(clock.format(at),String(at)))
   }
   select.replaceChildren(...[preferred,other].filter(g=>g.childElementCount))
+  return preferred.childElementCount
+}
+function offerTimes(){
+  const select=$('time')
+  const preferredCount=fillTimes(select)
   for(const id of ['second','third']){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
   }
   $('moreTimes').open=false
-  $('hoursHint').textContent=preferred.childElementCount
+  $('hoursHint').textContent=preferredCount
     ? 'Your saved hours appear first. Existing fixtures and invitations are excluded. Your opponent still needs to accept.'
     : 'No free slots in your saved hours over the next fortnight. Choose another time or edit your hours in the player area.'
 }
@@ -55,6 +59,34 @@ function button(parent,label,fn,primary=false){
   const b=node(parent,'button',label)
   if(primary)b.className='primary'
   b.onclick=()=>act(fn)
+}
+function counterOffer(card,record,match){
+  const panel=node(card,'details','')
+  node(panel,'summary','Suggest a different time')
+  const form=node(panel,'form','')
+  const select=node(node(form,'label','New time in Ireland'),'select','')
+  select.required=true
+  panel.ontoggle=()=>{if(panel.open)fillTimes(select)}
+  node(form,'p','Sending replaces this invitation. Your opponent must accept the new time and you will throw first.')
+  node(form,'button','Send new time').className='primary'
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const at=Number(select.value)
+    if(at<=Date.now()||records.some(r=>times(r.data()).includes(at))){
+      fillTimes(select)
+      return notice('That time is unavailable. Choose a new time.')
+    }
+    const opponent=Array.from($('opponent')?.options||[]).find(o=>o.value===match.players[0])
+    if(!opponent)return notice('Opponent unavailable. Refresh to check your county roster.')
+    const replacement=doc(fixtures)
+    act(()=>runTransaction(db,async tx=>{
+      const current=(await tx.get(record.ref)).data()
+      if(current?.status!=='invited')throw Error('This invitation has changed. Check your fixtures.')
+      tx.update(record.ref,{status:'cancelled'})
+      tx.set(replacement,{players:[uid,opponent.value],names:[profile.alias,opponent.text],
+        at:Timestamp.fromMillis(at),status:'invited',visits:[],left:[501,501],confirmed:[],alternatives:[]})
+    }))
+  }
 }
 function render(){
   clearTimeout(timer)
@@ -118,6 +150,7 @@ function render(){
           return change({status:'accepted',at:Timestamp.fromMillis(choice.at)})
         },choice.fits)
       }
+      if(me)counterOffer(card,record,m)
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
       continue
     }
