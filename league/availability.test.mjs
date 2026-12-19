@@ -21,6 +21,8 @@ test('last new weekly slot follows Irish clock changes without closing existing 
     const cutoff=Date.parse(last)
     assert.equal(lastWeeklyOffer(weekOf),cutoff)
     const pair={id:'round',weekOf,players:['a','b'],names:['Amy','Ben'],at:slot(cutoff+60000)}
+    assert.deepEqual(weeklySlots(pair,'1'.repeat(168),[],cutoff),[cutoff+60000])
+    assert.deepEqual(weeklySlots(pair,'1'.repeat(168),[],cutoff+1),[])
     const prompt=(now,fixtures=[])=>pairingPrompts([pair],'b',hours,fixtures,now)[0]
     assert.match(prompt(cutoff),/Choose a time/)
     assert.match(prompt(cutoff+1),/No new start times/)

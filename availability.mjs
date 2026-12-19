@@ -112,7 +112,7 @@ export function weeklySlots(pair,hours,matches,now,uid){
   const slots=new Set()
   for(const item of [pair.at,...(pair.alternatives||[])]){
     const at=item?.toMillis?.()
-    if(!Number.isFinite(at)||at<=now+60000||at%3600000!==0)continue
+    if(!Number.isFinite(at)||at<now+60000||at%3600000!==0)continue
     const elapsed=Date.parse(dateKey.format(at))-Date.parse(pair.weekOf)
     if(elapsed>=0&&elapsed<7*86400000&&available(hours,at)&&!overlaps(reserved,at))slots.add(at)
   }

@@ -282,11 +282,13 @@ function showWeek(){
     deadline=Math.min(deadline,end)
     const side=1-pair.players.indexOf(uid),other=pair.players[side]
     if(!Array.from($('opponent')?.options||[]).some(o=>o.value===other))continue
-    const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
+    const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),now)
     const linked=records.find(r=>r.data().weeklyId===pair.id)
     const existing=linked?.data()
-    const action=weeklyAction(existing,uid,Date.now())
-    const slots=booked?[]:weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now(),uid)
+    const action=weeklyAction(existing,uid,now)
+    const slots=booked?[]:weeklySlots(pair,profile.hours,records.map(r=>r.data()),now,uid)
+    // Retire each advertised option as soon as the booking form drops it.
+    for(const at of slots)deadline=Math.min(deadline,at-60000+1)
     const cutoff=lastWeeklyOffer(pair.weekOf)
     if(now<=cutoff)deadline=Math.min(deadline,cutoff+1)
     const version=JSON.stringify([pair,slots,action,linked?.id,existing?.at?.toMillis(),now>cutoff])
