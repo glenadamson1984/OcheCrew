@@ -159,7 +159,7 @@ export function resultFollowUps(records,included,now){
     const {error,winner}=replayLeg(m)
     if(!error&&winner<0)continue
     const missing=error?[]:m.players.filter(id=>!m.confirmed?.includes(id))
-    rows.set(record.id,{ref:record.id,week:m.weekOf,at:m.at.toMillis(),players:m.players,error,missing})
+    rows.set(record.id,{ref:record.id,weeklyId:m.weeklyId,week:m.weekOf,at:m.at.toMillis(),players:m.players,names:m.names,error,missing})
   }
   return [...rows.values()].sort((a,b)=>a.at-b.at)
 }
@@ -181,11 +181,22 @@ export function* completedWeekly(records,included,now){
 export function personalWeekly(records,assignments,uid,now){
   const pairs=new Map(assignments.filter(p=>p.players.length===2&&p.players.includes(uid)).map(p=>[p.id,p]))
   const players=new Set(Array.from(pairs.values()).flatMap(p=>p.players))
+  function assigned(id,week,opponents){
+    const pair=pairs.get(id)
+    return pair&&pair.weekOf===week&&opponents.every(player=>pair.players.includes(player))
+  }
+  const pending=resultFollowUps(records,players,now)
+    .filter(row=>assigned(row.weeklyId,row.week,row.players))
+    .map(row=>({
+      week:row.week,opponent:row.names?.[1-row.players.indexOf(uid)]||'Opponent',
+      action:row.error?'Check recorded visits':row.missing.includes(uid)?'Review your score':
+        row.missing.length?'Waiting for opponent confirmation':'Check confirmations',
+      href:'matches.html#fixture='+encodeURIComponent(row.ref)
+    }))
   const games=[]
   let points=0,visits=0,maximums=0,bestFinish=0
   for(const {m} of completedWeekly(records,players,now)){
-    const pair=pairs.get(m.weeklyId)
-    if(!pair||pair.weekOf!==m.weekOf||!m.players.every(id=>pair.players.includes(id)))continue
+    if(!assigned(m.weeklyId,m.weekOf,m.players))continue
     const side=m.players.indexOf(uid)
     const stats=visitStats(m.visits,side)
     points+=501-m.left[side]
@@ -198,7 +209,7 @@ export function personalWeekly(records,assignments,uid,now){
   }
   games.sort((a,b)=>b.at-a.at)
   const won=games.filter(game=>game.won).length
-  return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),
+  return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),pending,
     visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish}
 }
 

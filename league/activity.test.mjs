@@ -97,6 +97,13 @@ test('private weekly history requires the exact assigned opponents and week, reg
   assert.equal(stats.recent[0].href,'matches.html#fixture=wk_one')
   assert.equal(personalWeekly([leg('one',['a','c']),leg('two',['a','c'])],pairs,'a',now).played,0)
   assert.equal(personalWeekly(docs,pairs,'d',now).played,0)
+  const pending=leg('one',['b','a'],undefined,{names:['Ben','Amy'],confirmed:['a']})
+  const other=leg('two',['b','a'],'2027-03-15',{confirmed:[]})
+  const unsigned=[pending,other,{...pending,id:'friendly'},leg('extra',undefined,undefined,{confirmed:[]})]
+  assert.deepEqual(personalWeekly(unsigned,pairs,'a',now).pending,[{week:'2027-03-22',opponent:'Ben',
+    action:'Waiting for opponent confirmation',href:'matches.html#fixture=wk_one'}])
+  assert.equal(personalWeekly(unsigned,pairs,'b',now).pending[0].action,'Review your score')
+  assert.equal(stats.pending.length,0)
 })
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]

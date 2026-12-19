@@ -309,6 +309,22 @@ async function showFixtures(approval){
         }
         const prompts=pairingPrompts(assignments,uid,saved.hours,matches,now)
         const step=approved===null?null:firstMatchStep(list.docs,uid,approved,assignments,now)
+        const pending=stats.pending.filter(game=>game.href!==step?.[4])
+        if(pending.length){
+          const panel=document.createElement('div')
+          const title=document.createElement('strong')
+          title.textContent='Unconfirmed weekly results'
+          panel.append(title)
+          for(const game of pending){
+            const link=document.createElement('a')
+            link.href=game.href
+            link.textContent=game.action+' · '+game.opponent+' · Week of '+game.week+' ↗'
+            const row=document.createElement('p')
+            row.append(link)
+            panel.append(row)
+          }
+          box.prepend(panel)
+        }
         if(!prompts.length&&!step)return
         const group=document.createElement('div')
         group.className='weekly-prompt'
