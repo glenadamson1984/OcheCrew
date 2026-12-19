@@ -1,5 +1,5 @@
 import {confirmedLeg,validFinish} from '../score.mjs'
-import {weekBounds,missedStart} from '../availability.mjs'
+import {weekBounds,missedStart,times,reviewAfter} from '../availability.mjs'
 
 function weeklyEnd(record,m){
   if(!m?.weeklyId||record.id!=='wk_'+m.weeklyId)return null
@@ -29,6 +29,43 @@ export function firstMatchStep(records,uid,approved,assigned,now){
   if(!validFinish(match))return [3,'Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match','matches.html']
   if(match.confirmed.includes(uid))return [3,'Waiting for your opponent','You’ve confirmed the result. Your first weekly match counts when your opponent confirms too.','View result','matches.html#active']
   return [3,'Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score','matches.html#active']
+}
+
+// Only report booking evidence. A draw may exist before either player sends an invitation.
+export function waitingProgress(records,included,waiting,now){
+  const result=new Map(waiting.map(id=>[id,{label:'No weekly booking recorded'}]))
+  for(const record of records){
+    const m=record.data(),end=weeklyEnd(record,m)
+    if(!end||!['accepted','invited'].includes(m.status)||m.players?.length!==2||
+      !m.players.every(id=>included.has(id)))continue
+    const at=m.at.toMillis()
+    for(const id of m.players){
+      const previous=result.get(id)
+      if(!previous)continue
+      let label,priority=2
+      if(m.status==='invited'){
+        if(!times(m,now).length||now>=end){label='Invitation expired';priority=0}
+        else label=m.players[1]===id?'Needs to reply to invitation':'Waiting for opponent to reply'
+      }else if(m.left.includes(0)){
+        priority=4
+        label=!validFinish(m)?'Score needs review':m.confirmed.includes(id)?'Awaiting opponent confirmation':'Needs to confirm result'
+      }else if(m.visits.length){
+        label='Scoring started';priority=3
+      }else if(now>=end){
+        label='Week closed without a score';priority=0
+      }else if(m.move?.options.some(t=>t.toMillis()>now)){
+        label=m.move.by===id?'Waiting for a new time to be accepted':'Needs to review a time change'
+      }else if(now>=at){
+        label=now>=reviewAfter(m)?'No score after 15 minutes · Check with both players':'Start time reached'
+        priority=3
+      }else{
+        label='Booked';priority=1
+      }
+      if(previous.priority>priority||previous.priority===priority&&previous.at>=at)continue
+      result.set(id,{label,ref:record.id,at,priority,week:m.weekOf})
+    }
+  }
+  return result
 }
 
 // An engagement measure by scheduled week, never a points or attendance decision.

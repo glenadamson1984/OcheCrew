@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity,firstMatchStep} from './activity.mjs'
+import {weeklyActivity,firstMatchStep,waitingProgress} from './activity.mjs'
 
 const included=new Set(['a','b','c'])
 const now=Date.parse('2027-03-28T22:59:59Z')
@@ -9,6 +9,21 @@ function leg(id,players=['a','b'],weekOf='2027-03-22',change={}){
     at:{toMillis:()=>Date.parse(weekOf+'T19:00Z')},confirmed:players,
     visits:[180,0,180,0,141],left:[0,501],...change})}
 }
+test('waiting list distinguishes each player’s next action and never assumes a no-show',()=>{
+  const empty={left:[501,501],confirmed:[],visits:[]}
+  const check=(change,at=now)=>waitingProgress([leg('a',undefined,undefined,change)],included,['a','b','c'],at)
+  const invited=check({...empty,status:'invited'},Date.parse('2027-03-22T18:00Z'))
+  assert.match(invited.get('a').label,/Waiting for opponent/)
+  assert.match(invited.get('b').label,/Needs to reply/)
+  assert.equal(invited.get('c').ref,undefined)
+  assert.match(check(empty).get('a').label,/Check with both/)
+  assert.match(check(empty,now+1000).get('a').label,/Week closed/)
+  const pending=check({confirmed:['a']})
+  assert.match(pending.get('a').label,/Awaiting opponent/)
+  assert.match(pending.get('b').label,/Needs to confirm/)
+  assert.equal(pending.get('a').ref,'wk_a')
+  assert.equal(check({...empty,weeklyId:null}).get('a').ref,undefined)
+})
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]
   assert.deepEqual(weeklyActivity(docs,included,now),{first:3,returning:2,current:3,matches:2,waiting:[]})

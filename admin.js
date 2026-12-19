@@ -6,7 +6,7 @@ import {weekBounds,bookingReview} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
-import {weeklyActivity} from './league/activity.mjs'
+import {weeklyActivity,waitingProgress} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -133,16 +133,31 @@ async function dashboard(user){
     if(!activityRecords)return
     const box=$('activity')
     box.replaceChildren()
-    const stats=weeklyActivity(activityRecords,included,Date.now())
+    const now=Date.now()
+    const stats=weeklyActivity(activityRecords,included,now)
     add(box,'p',stats.first+' of '+included.size+' players completed a weekly match · '+stats.returning+' played in at least two different weeks')
     add(box,'strong','This week · '+stats.current+' players · '+stats.matches+' confirmed matches')
     if(stats.waiting.length){
-      const waiting=new Set(stats.waiting)
+      const waiting=waitingProgress(activityRecords,included,stats.waiting,now)
       const panel=add(box,'details','')
       add(panel,'summary','Still to complete a first weekly match ('+waiting.size+')')
       for(const member of members)if(waiting.has(member.id)){
         const {alias,county}=member.data()
-        add(panel,'p',alias+' · '+counties[county])
+        const {label,ref,week}=waiting.get(member.id)
+        const line=add(panel,'p',alias+' · '+counties[county]+' · '+label)
+        if(ref){
+          const review=add(line,'button','Review week of '+week)
+          review.type='button'
+          review.style.display='block'
+          review.onclick=()=>{
+            const input=$('bookingRef')
+            if($('lookupBooking').disabled)return
+            input.closest('details').open=true
+            input.value=ref
+            input.focus()
+            $('lookupBooking').click()
+          }
+        }
       }
     }
   }
