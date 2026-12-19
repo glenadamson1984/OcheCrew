@@ -4,7 +4,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-
 import {recordLine,recentForm} from './score.mjs'
 import {progress,renderProgress} from './progress.mjs'
 import {pendingLegs,resultRecords,seriesTable,seriesRecord} from './series.mjs'
-import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
 
 const app=initializeApp({
@@ -174,12 +174,24 @@ function report(e){
   }
   notice(messages[e.code]||'Could not complete this step. Refresh and try again.')
 }
+// A profile editor belongs to the account that opened it, even across tabs.
+let profileOwner,leaving=false,exitPage='player.html'
+function accountChanged(){
+  if(leaving)return true
+  if(!profileOwner||auth.currentUser?.uid===profileOwner)return false
+  leaving=true
+  window.removeEventListener('beforeunload',warnBeforeLeaving)
+  document.body.inert=true
+  document.body.hidden=true
+  location.replace(exitPage)
+  return true
+}
 function action(id,fn){
   const el=$(id)
   const isForm=el.tagName==='FORM'
   el[isForm?'onsubmit':'onclick']=async event=>{
     event.preventDefault()
-    if(el.dataset.busy)return
+    if(accountChanged()||el.dataset.busy)return
     el.dataset.busy='yes'
     const btn=isForm?event.submitter:el
     if(btn)btn.disabled=true
@@ -188,10 +200,10 @@ function action(id,fn){
     finally{delete el.dataset.busy;if(btn)btn.disabled=false}
   }
 }
-const player=()=>doc(db,'players',auth.currentUser.uid)
-const member=()=>doc(db,'members',auth.currentUser.uid)
-const poolRef=()=>doc(db,'pool',auth.currentUser.uid)
-const approvalRef=()=>doc(db,'approvals',auth.currentUser.uid)
+const player=()=>doc(db,'players',profileOwner)
+const member=()=>doc(db,'members',profileOwner)
+const poolRef=()=>doc(db,'pool',profileOwner)
+const approvalRef=()=>doc(db,'approvals',profileOwner)
 let pooled=false
 function poolStatus(){
   if(pooled===null){
@@ -354,11 +366,13 @@ async function table(){
   $('count').textContent=list.size===1?'You’re the first player in your county.':list.size+' registered players'
 }
 async function start(){
+  if(accountChanged())return
   const user=auth.currentUser
   notice('')
   $('login').hidden=!!user
   $('settings').hidden=$('logout').hidden=!user
   if(!user)return
+  profileOwner=user.uid
   $('account').hidden=false
   $('account').textContent='Signed in as '+user.email
   $('verify').hidden=user.emailVerified
@@ -367,7 +381,7 @@ async function start(){
     return
   }
   getDoc(doc(db,'admins',user.uid)).then(role=>{
-    if(role.exists()&&!document.getElementById('adminLink')){
+    if(!accountChanged()&&role.exists()&&!document.getElementById('adminLink')){
       const link=document.createElement('a')
       link.id='adminLink'
       link.href='admin.html'
@@ -376,9 +390,11 @@ async function start(){
     }
   }).catch(()=>{})
   saved=(await getDoc(player())).data()
+  if(accountChanged())return
   if(saved){
     void notifyJoin(auth)
     pooled=await getDoc(poolRef()).then(snapshot=>snapshot.exists()).catch(()=>null)
+    if(accountChanged())return
     $('edit').disabled=pooled===null
     dashboard()
     return
@@ -447,6 +463,7 @@ action('profile',async()=>{
   else if(pooled)batch.delete(poolRef())
   $('profile').inert=true
   try{await batch.commit()}finally{$('profile').inert=false}
+  if(accountChanged())return
   if(!saved)void notifyJoin(auth,true)
   pooled=optedIn
   saved=data
@@ -460,8 +477,7 @@ action('reload',async()=>{await Promise.all([table(),showFixtures()]);notice('')
 action('logout',async()=>{
   if(dirty&&!confirm('Discard unsaved edits and sign out?'))return notice('')
   await signOut(auth)
-  window.removeEventListener('beforeunload',warnBeforeLeaving)
-  location.replace('player.html')
+  accountChanged()
 })
 action('remove',async()=>{
   if(!confirm('Permanently remove your profile, county entry and login?'))return notice('')
@@ -473,9 +489,12 @@ action('remove',async()=>{
   batch.delete(approvalRef())
   batch.delete(player())
   await batch.commit()
-  await deleteUser(user)
-  window.removeEventListener('beforeunload',warnBeforeLeaving)
-  location.replace('./')
+  if(accountChanged())return
+  exitPage='./'
+  try{await deleteUser(user)}catch(error){exitPage='player.html';throw error}
+  accountChanged()
 })
 await auth.authStateReady()
+onAuthStateChanged(auth,accountChanged)
+window.addEventListener('pageshow',accountChanged)
 await start().catch(report)
