@@ -20,6 +20,19 @@ export function upcomingCalendar(records,now=Date.now()){
 }
 
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)
+export function fixtureFromHash(hash){
+  const prefix='#fixture='
+  if(!hash.startsWith(prefix))return null
+  const id=hash.slice(prefix.length)
+  return validId(id)?id:null
+}
+
+// The link contains only ASCII and the validated public-facing fixture reference.
+// Fold long iCalendar lines without splitting the link after unfolding.
+function linkLine(field,url){
+  const line=field+url
+  return line.length<=75?line:line.slice(0,75)+'\r\n '+line.slice(75)
+}
 function calendar(entries,now){
   return [
     'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//OcheCrew//County Darts//EN',
@@ -30,13 +43,14 @@ function calendar(entries,now){
 function event({id,start,revision},now){
   if(!validId(id)||!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid fixture reference')
   const weekly=id.startsWith('wk_')
+  const url='https://ochecrew.ie/matches.html#fixture='+id
   return [
     'BEGIN:VEVENT','UID:'+id+'@ochecrew.com','DTSTAMP:'+stamp(now),
     'SEQUENCE:'+revision,'STATUS:CONFIRMED',
     'DTSTART:'+stamp(start),'DTEND:'+stamp(start+3600000),
     weekly?'SUMMARY:OcheCrew - Weekly pre-season match':'SUMMARY:OcheCrew - Friendly or welcome match','CLASS:PRIVATE',
-    'DESCRIPTION:Open My Fixtures to check the match and record scores.',
-    'URL:https://ochecrew.ie/matches.html',
+    linkLine('DESCRIPTION:Open your match in OcheCrew: ',url),
+    linkLine('URL:',url),
     'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY',
     'DESCRIPTION:OcheCrew match in 15 minutes','END:VALARM',
     'END:VEVENT'

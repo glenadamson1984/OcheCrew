@@ -1,15 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureCalendar,upcomingCalendar} from '../calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from '../calendar.mjs'
 
 test('fixture calendar preserves the Irish summer instant and reminder across midnight',()=>{
   const start=Date.parse('2027-07-01T00:00:00+01:00')
   const lines=fixtureCalendar('abc123',start,start-3600000).split('\r\n')
   for(const field of ['UID:abc123@ochecrew.com','DTSTAMP:20270630T220000Z',
     'DTSTART:20270630T230000Z','DTEND:20270701T000000Z','TRIGGER:-PT15M',
-    'CLASS:PRIVATE','URL:https://ochecrew.ie/matches.html'])assert.ok(lines.includes(field))
+    'CLASS:PRIVATE','URL:https://ochecrew.ie/matches.html#fixture=abc123'])assert.ok(lines.includes(field))
   assert.ok(lines.every(line=>line.length<=75))
   assert.throws(()=>fixtureCalendar('abc\r\nSUMMARY:extra',start))
+})
+test('calendar links open one fixture even when a calendar reader only displays the description',()=>{
+  for(const id of ['wk_island_2026-12-14_0','bo3_abcdefghijklmnopqrst_2','A'.repeat(48)]){
+    const content=fixtureCalendar(id,9000000,2)
+    assert.ok(content.split('\r\n').every(line=>line.length<=75))
+    const lines=content.replaceAll('\r\n ','').split('\r\n')
+    const url=lines.find(line=>line.startsWith('URL:')).slice(4)
+    assert.equal(fixtureFromHash(new URL(url).hash),id)
+    assert.ok(lines.some(line=>line.startsWith('DESCRIPTION:')&&line.endsWith(url)))
+  }
+  for(const hash of ['#weekly','#fixture=','#fixture=https://example.org','#fixture=a&b','#fixture='+'x'.repeat(49)])
+    assert.equal(fixtureFromHash(hash),null)
 })
 test('combined export excludes proposals, history and private data, preserving revision and order',()=>{
   const record=(id,start,extra={})=>({id,data:()=>({status:'accepted',confirmed:[],names:['PrivateAlias'],players:['secretUID'],
@@ -21,6 +33,7 @@ test('combined export excludes proposals, history and private data, preserving r
   assert.equal(count,2)
   assert.equal(content.match(/BEGIN:VCALENDAR/g).length,1)
   assert.equal(content.match(/TRIGGER:-PT15M/g).length,2)
+  for(const id of ['wk_test','friend'])assert.ok(content.includes('URL:https://ochecrew.ie/matches.html#fixture='+id+'\r\n'))
   assert.ok(content.indexOf('UID:wk_test@')<content.indexOf('UID:friend@'))
   assert.match(content,/SEQUENCE:1/)
   assert.match(content,/Weekly pre-season/)

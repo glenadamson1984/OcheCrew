@@ -3,7 +3,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,replayLeg} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
-import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
@@ -528,7 +528,7 @@ function render(){
         const link=node(card,'a','Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
         link.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(fixtureCalendar(record.id,at,now,m.prior?.length||0))
-        node(card,'small','Includes a 15-minute reminder. Remove the calendar entry yourself if the match is cancelled.')
+        node(card,'small','Includes a 15-minute reminder and a link to this match. Remove the calendar entry if the match is cancelled.')
       }
     }else{
       const scores=node(card,'div','')
@@ -743,7 +743,7 @@ async function start(){
       $('book').open=false
     })
   }
-  let requested=location.hash.match(/^#fixture=(wk_[a-zA-Z0-9_-]+)$/)?.[1]
+  let requested=fixtureFromHash(location.hash)
   onSnapshot(query(fixtures,where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
     if(sessionEnded||auth.currentUser?.uid!==uid||snapshot.metadata.hasPendingWrites)return
     records=snapshot.docs.sort((a,b)=>a.data().at.toMillis()-b.data().at.toMillis())
@@ -760,7 +760,7 @@ async function start(){
       if(focusFixture(requested))requested=null
       else if(!snapshot.metadata.fromCache){
         requested=null
-        notice('This weekly booking is unavailable. Check your current pairings above.')
+        notice('This booking is unavailable. Check that you’re signed in with the right player account.')
       }
     }
   },()=>{closeRoom();notice('Fixtures unavailable. Check your sign-in and reload.')})
