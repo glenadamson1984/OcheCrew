@@ -278,7 +278,7 @@ async function showFixtures(){
         const group=document.createElement('div')
         group.className='weekly-prompt'
         const heading=document.createElement('strong')
-        heading.textContent='Weekly pairings to arrange'
+        heading.textContent='Your weekly pairings · Pre-season'
         group.append(heading)
         for(const text of prompts){
           const line=document.createElement('p')
@@ -287,7 +287,7 @@ async function showFixtures(){
         }
         const link=document.createElement('a')
         link.href='matches.html#weekly'
-        link.textContent='Review invitations ↗'
+        link.textContent='Open weekly fixtures ↗'
         group.append(link)
         box.prepend(group)
       }).catch(()=>{

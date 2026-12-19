@@ -75,11 +75,18 @@ export function inWeek(monday,at){
 }
 export function pairingPrompts(pairs,uid,hours,matches,now){
   const today=Date.parse(dateKey.format(now))
-  return pairs.filter(pair=>pair.players.includes(uid)&&Date.parse(pair.weekOf)+7*86400000>today
-    &&!weeklyBooked(pair,uid,matches,now)).sort((a,b)=>a.weekOf.localeCompare(b.weekOf)).map(pair=>{
-    const [first]=weeklySlots(pair,hours,matches,now)
+  return pairs.filter(pair=>pair.players.includes(uid)&&Date.parse(pair.weekOf)+7*86400000>today)
+    .sort((a,b)=>a.weekOf.localeCompare(b.weekOf)).map(pair=>{
     const opponent=pair.names[1-pair.players.indexOf(uid)]
-    return 'Week of '+pair.weekOf+' · '+opponent+' · '+(first?'Suggested '+startLabel.format(first):'Choose a time together')
+    // The published group stays fixed even when a player edits their experience.
+    const label=(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+opponent+' · '
+    const booking=weeklyBooking(pair,uid,matches,now)
+    if(booking){
+      const time=booking.status==='accepted'?startLabel.format(booking.at.toMillis())+' · ':''
+      return label+time+weeklyAction(booking,uid,now)
+    }
+    const [first]=weeklySlots(pair,hours,matches,now)
+    return label+(first?'Suggested '+startLabel.format(first):'Choose a time together')
   })
 }
 export function weeklySlots(pair,hours,matches,now){
@@ -94,9 +101,12 @@ export function weeklySlots(pair,hours,matches,now){
   return [...slots].slice(0,3)
 }
 export function weeklyBooked(pair,uid,matches,now){
-  if(!pair.id||!pair.players.includes(uid))return false
+  return !!weeklyBooking(pair,uid,matches,now)
+}
+function weeklyBooking(pair,uid,matches,now){
+  if(!pair.id||!pair.players.includes(uid))return
   const other=pair.players[1-pair.players.indexOf(uid)]
-  return matches.some(m=>{
+  return matches.find(m=>{
     if(m.weeklyId!==pair.id||!m.players.includes(uid)||!m.players.includes(other))return false
     const starts=m.status==='accepted'?[m.at.toMillis()]:times(m,now)
     return starts.some(at=>{

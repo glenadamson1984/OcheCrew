@@ -16,17 +16,27 @@ test('welcome offers use both weekly calendars, Irish time and reservations from
   assert.deepEqual(welcomeSlots(all,all,[],earlier),[monday,monday+5*3600000,monday+29*3600000])
 })
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
-test('player dashboard only prompts for current or upcoming unbooked pairings',()=>{
+test('player dashboard shows current and upcoming pairings including pending invitations',()=>{
   const pair={id:'round1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
   const old={...pair,weekOf:'2027-05-31'}
   const fixtures=[{...invite,players:pair.players,weeklyId:pair.id}]
   assert.equal(pairingPrompts([pair],'a',hours,[{...fixtures[0],weeklyId:undefined}],earlier).length,1)
-  assert.deepEqual(pairingPrompts([pair],'a',hours,fixtures,earlier),[])
+  assert.match(pairingPrompts([pair],'a',hours,fixtures,earlier)[0],/View sent invitation/)
+  assert.match(pairingPrompts([pair],'b',hours,fixtures,earlier)[0],/Reply to invitation/)
   assert.deepEqual(pairingPrompts([pair],'c',hours,[],earlier),[])
   const prompts=pairingPrompts([old,pair],'a',hours,[],earlier)
   assert.equal(prompts.length,1)
   assert.match(prompts[0],/Two · Suggested/)
   assert.match(pairingPrompts([pair],'b',hours,[],later)[0],/One · Choose a time/)
+})
+test('dashboard keeps the published division and uses only the linked weekly booking',()=>{
+  const pair={id:'r1',group:'Cork · Blue',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
+  const game={players:['b','a'],weeklyId:pair.id,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}
+  const line=change=>pairingPrompts([pair],'a',hours,[{...game,weeklyId:null},{...game,...change}],earlier)[0]
+  assert.match(line({}),/^Cork · Blue · Week of 2027-06-07 · Two · .*View booking$/)
+  assert.match(line({confirmed:['a','b'],left:[0,30]}),/View confirmed result$/)
+  for(const patch of [{weeklyId:'different'},{players:['a','c']},{status:'cancelled'},{at:slot(monday+7*86400000)}])
+    assert.match(line(patch),/Choose a time together|Suggested/)
 })
 test('weekly review promotes free shared alternatives and respects changed hours and Irish dates',()=>{
   const all='1'.repeat(168),tomorrow=monday+86400000
