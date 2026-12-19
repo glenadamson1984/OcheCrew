@@ -72,6 +72,20 @@ test('the first booking opens the exact weekly fixture and prioritises pending t
   assert.equal(step(move)[4],'matches.html#fixture=wk_island_2027-03-22_1')
   assert.equal(step({...move,options:[{toMillis:()=>now-7200000}]})[1],'Weekly match booked')
 })
+test('weekly invitation guidance distinguishes sender, recipient, alternatives and the Irish cutoff',()=>{
+  const invite=patch=>leg('offer',undefined,undefined,{status:'invited',visits:[],confirmed:[],left:[501,501],...patch})
+  const step=(uid,patch={},at=now,extra=[])=>firstMatchStep([...extra,invite(patch)],uid,true,[],at)
+  const offers={alternatives:[{toMillis:()=>now+500}]}
+  assert.equal(step('a',offers)[1],'Waiting for a reply')
+  assert.equal(step('b',offers)[1],'Reply to your weekly invitation')
+  assert.equal(step('b',offers)[4],'matches.html#fixture=wk_offer')
+  assert.match(step('a',{},now-7200000)[2],/Withdraw/)
+  assert.match(step('b',{},now-7200000)[2],/Suggest/)
+  assert.match(step('b')[2],/No new start times/)
+  assert.equal(step('b',offers,now+1000)[4],'#edit')
+  assert.equal(step('a',offers,now,[leg('first',undefined,'2027-03-15')])[0],5)
+  assert.equal(step('b',{status:'cancelled'})[4],'#edit')
+})
 test('first match guide separates approval, invitations, play and mutual confirmation',()=>{
   const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned?[{players:['a','b'],weekOf:'2027-03-22'}]:[],now)
   assert.equal(step([],false)[0],1)

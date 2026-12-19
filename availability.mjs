@@ -17,6 +17,10 @@ const startLabel=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekd
 export function closedOffer(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='invited'&&now>=weekBounds(m.weekOf)[1]
 }
+export function noWeeklySlotsLeft(m,now){
+  const nextHour=Math.ceil((now+60000)/3600000)*3600000
+  return !!m.weeklyId&&nextHour>=weekBounds(m.weekOf)[1]
+}
 export function missedStart(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='accepted'&&!m.visits?.length&&
     !m.confirmed.length&&now>=weekBounds(m.weekOf)[1]

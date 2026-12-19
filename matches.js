@@ -10,7 +10,7 @@ import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,clos
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots} from './availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft} from './availability.mjs'
 
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
@@ -497,7 +497,9 @@ function render(){
               at:Timestamp.fromMillis(start),alternatives:[],status:'invited',visits:[],left:[501,501],confirmed:[]})
           })
         },true)
-      }else node(card,'p',!choices.length?'All offered times have passed. Close this invitation and propose a new time.':
+      }else if(!choices.length&&noWeeklySlotsLeft(m,now)){
+        node(card,'p','The offered times have passed and no new start times remain this week. No automatic forfeit applies.')
+      }else node(card,'p',!choices.length?(me?'All offered times have passed. Suggest another time below or decline the invitation.':'All offered times have passed. Withdraw this invitation before proposing a new time.'):
         me?'Choose a start time · Ireland':'Waiting for your opponent to choose a time · Ireland')
       for(const choice of choices){
         const label=clock.format(choice.at)

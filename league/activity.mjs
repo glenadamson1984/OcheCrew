@@ -1,5 +1,5 @@
 import {confirmedLeg,replayLeg} from '../score.mjs'
-import {weekBounds,missedStart,times,reviewAfter} from '../availability.mjs'
+import {weekBounds,missedStart,times,reviewAfter,noWeeklySlotsLeft} from '../availability.mjs'
 
 function weeklyEnd(record,m){
   if(!m?.weeklyId||record.id!=='wk_'+m.weeklyId)return null
@@ -15,7 +15,10 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   if(!approved)return [1,'Complete your welcome leg','Arrange one short leg with an admin. If you’ve already played, check both confirmations and wait for approval.','Welcome options','#welcomeStatus']
   const weekly=records.map(record=>{
     const m=record.data()
-    if(!weeklyEnd(record,m)||!m.players?.includes(uid)||m.status!=='accepted')return null
+    const end=weeklyEnd(record,m)
+    if(!end||!m.players?.includes(uid))return null
+    if(m.status==='invited'&&now<end&&!m.visits.length&&!m.confirmed.length)return m
+    if(m.status!=='accepted')return null
     return m
   }).filter(Boolean).sort((a,b)=>a.at.toMillis()-b.at.toMillis())
   const played=new Set(weekly.filter(m=>m.at.toMillis()<=now&&confirmedLeg(m)).map(m=>m.weekOf))
@@ -24,6 +27,21 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   const assigned=assignments.some(pair=>pair.players.includes(uid)&&
     (!firstWeek||pair.weekOf>firstWeek)&&weekBounds(pair.weekOf)[1]>now)
   const match=weekly.find(m=>(!firstWeek||m.weekOf>firstWeek)&&!missedStart(m,now))
+  if(match?.status==='invited'){
+    const step=firstWeek?5:2
+    const incoming=match.players[1]===uid
+    const href=fixtureLink(match)
+    if(!times(match,now).length){
+      const detail=noWeeklySlotsLeft(match,now)?
+        'No new start times remain this week. Contact the league admin if you need help. No automatic forfeit applies.':
+        incoming?'Suggest another time within the same week. Your opponent still needs to accept.':
+        'Withdraw the expired invitation before offering a new time for this weekly fixture.'
+      return [step,'The offered times have passed',detail,'Review invitation',href]
+    }
+    return incoming?
+      [step,'Reply to your weekly invitation','Accept a time or suggest up to three alternatives. Agreeing in chat alone won’t book the match.','Review times',href]:
+      [step,'Waiting for a reply','Your opponent needs to accept a time before this weekly match is booked.','View sent invitation',href]
+  }
   if(firstWeek){
     if(match)return [5,...bookingStep(match)]
     if(assigned)return [5,'Arrange your next weekly match','Your next opponent is ready. Open the weekly pairing to offer a time or respond to their invitation.','Open weekly fixtures','matches.html#weekly']
@@ -34,8 +52,11 @@ export function firstMatchStep(records,uid,approved,assignments,now){
     [2,'Ready for the weekly draw','Your welcome leg is approved. Check your available hours before the next draw. Friendlies are separate.','Check my hours','#edit']
   return [3,...bookingStep(match)]
 
+  function fixtureLink(game){
+    return 'matches.html#fixture='+encodeURIComponent('wk_'+game.weeklyId)
+  }
   function bookingStep(game){
-    const href='matches.html#fixture='+encodeURIComponent('wk_'+game.weeklyId)
+    const href=fixtureLink(game)
     if(replayLeg(game).error)return ['Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match',href]
     if(!game.visits.length&&game.move?.options.some(t=>t.toMillis()>now)){
       if(game.move.by===uid)return ['Time change requested','Your original booking stands until your opponent accepts a new time.','View my request',href]
