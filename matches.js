@@ -1,6 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
-import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
+import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from './calendar.mjs'
@@ -664,6 +664,16 @@ function render(){
   if(!$('active').childElementCount)node($('active'),'p',$('invite')?'No upcoming matches. Propose a time above or invite someone from your player area.':'No upcoming matches yet.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))
 }
+async function loadOpponents(){
+  const roster=await getDocs(query(collection(db,'members'),where('county','==',profile.county)))
+  const people=new Map(roster.docs.map(p=>[p.id,p.data()]))
+  const inPool=(await getDoc(doc(db,'pool',uid))).exists()
+  if(inPool){
+    const pool=await getDocs(collection(db,'pool'))
+    for(const entry of pool.docs)people.set(entry.id,entry.data())
+  }
+  return {people,inPool}
+}
 async function start(){
   await auth.authStateReady()
   if(!auth.currentUser?.emailVerified){
@@ -692,20 +702,24 @@ async function start(){
   })
   profile=(await getDoc(doc(db,'players',uid))).data()
   if(!profile)return notice('Join your county in the player area first.')
-  const roster=await getDocs(query(collection(db,'members'),where('county','==',profile.county)))
-  $('opponent').add(new Option('Choose a player',''))
-  const people=new Map(roster.docs.map(p=>[p.id,p.data()]))
-  const inPool=(await getDoc(doc(db,'pool',uid))).exists()
-  if(inPool){
-    const pool=await getDocs(collection(db,'pool'))
-    for(const entry of pool.docs)people.set(entry.id,entry.data())
-  }
-  for(const [id,p] of people)if(id!==uid){
+  // A failed directory lookup must not block a booked match or consume a welcome link.
+  const directory=await loadOpponents().catch(()=>null)
+  if(sessionEnded||auth.currentUser?.uid!==uid)return
+  if(!directory){
+    const card=document.createElement('article')
+    $('book').replaceWith(card)
+    node(card,'p','Couldn’t load opponents for new invitations. You can still open existing fixtures. Reload before arranging a new match or after your call ends.')
+    node(card,'button','Reload opponents').onclick=()=>{
+      if(confirm('Reloading closes any active call and clears unsent scores. Reload now?'))location.reload()
+    }
+  }else $('opponent').add(new Option('Choose a player',''))
+  for(const [id,p] of directory?.people??[])if(id!==uid){
     const option=new Option(p.alias+' · '+counties[p.county],id)
     option.dataset.alias=p.alias
     $('opponent').add(option)
   }
-  if($('opponent').length===1){
+  if($('opponent')?.length===1){
+    const {inPool}=directory
     const name=counties[profile.county]
     const url=new URL('/counties/'+name.toLowerCase().replace('/','-')+'.html',location.origin)
     const card=document.createElement('article')
@@ -732,7 +746,7 @@ async function start(){
   }
   if($('format'))$('format').onchange=()=>{$('formatHint').hidden=$('format').value==='one'}
   let welcome=null
-  if(location.hash==='#welcome'){
+  if(directory&&location.hash==='#welcome'){
     const target=sessionStorage.getItem('welcomePlayer')
     sessionStorage.removeItem('welcomePlayer')
     if(target&&$('opponent')&&Array.from($('opponent').options).some(o=>o.value===target)){
@@ -854,4 +868,8 @@ async function start(){
   window.addEventListener('online',listen)
   listen()
 }
-start().catch(()=>notice('Could not load your county. Check your connection and sign in again.'))
+start().catch(()=>{
+  if(sessionEnded)return
+  notice('Could not load your fixtures. Check your connection and try again. ')
+  node($('notice'),'button','Retry fixtures').onclick=()=>location.reload()
+})
