@@ -7,7 +7,7 @@ function add(parent,tag,text=''){
   return el
 }
 // Reuse the existing conversation counters without fetching any message bodies.
-export function unreadShortcut(main,button){
+export function unreadShortcut(main,button,reveal){
   if(!button)return
   let last=null
   const panels=()=>Array.from(main.querySelectorAll('.private-chat[data-unread]'))
@@ -24,6 +24,7 @@ export function unreadShortcut(main,button){
     const pending=panels()
     if(!pending.length)return refresh()
     last=pending[(pending.indexOf(last)+1)%pending.length]
+    reveal?.(last)
     last.open=true
     last.querySelector('summary').focus({preventScroll:true})
     last.scrollIntoView({block:'start'})

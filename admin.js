@@ -1,6 +1,7 @@
 import {welcomeOpponent,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
 import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
+import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {resultRecords} from './series.mjs'
@@ -364,6 +365,12 @@ async function dashboard(user){
     option.textContent+=' ('+count+')'
   }
   filter.onchange()
+  unreadShortcut($('review'),$('welcomeUnread'),panel=>{
+    if(panel.closest('article').hidden){
+      filter.value='pending'
+      filter.onchange()
+    }
+  })
   const today=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(new Date())+'T00:00:00Z')
   today.setUTCDate(today.getUTCDate()-(today.getUTCDay()+6)%7)
   for(let i=0;i<2;i++){
