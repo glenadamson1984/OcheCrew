@@ -1,10 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureSummary} from '../availability.mjs'
+import {fixtureSummary,reviewAfter} from '../availability.mjs'
 
 const now=Date.parse('2027-06-07T17:00:00Z')
 const at=h=>({toMillis:()=>now+h*3600000})
 const game={players:['a','b'],names:['Anne','Ben'],status:'accepted',at:at(1),left:[501,501],confirmed:[]}
+test('weekly review grace period follows the accepted booking and ignores unaccepted changes',()=>{
+  const match={...game,weeklyId:'w',visits:[],move:{options:[at(2)]}}
+  assert.equal(reviewAfter(match),now+75*60000)
+  assert.equal(reviewAfter({...match,at:at(2),prior:[at(1)]}),now+135*60000)
+  for(const patch of [{weeklyId:null},{status:'invited'},{status:'cancelled'},{visits:[0]},{confirmed:['a']}])
+    assert.equal(reviewAfter({...match,...patch}),null)
+})
 test('only the recipient sees a live rearrangement prompt before scoring',()=>{
   const request={...game,move:{by:'a',options:[at(-1),at(2)]}}
   const prompted=(uid,m)=>fixtureSummary([m],uid,now).some(line=>line.includes('rearrangement'))

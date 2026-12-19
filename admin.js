@@ -1,5 +1,5 @@
 import {welcomeOpponent} from './league/pool.mjs'
-import {weekBounds} from './availability.mjs'
+import {weekBounds,reviewAfter} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
@@ -49,6 +49,12 @@ async function dashboard(user){
       if(!match){box.textContent='No fixture found for this reference.';return}
       const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'medium',timeStyle:'short'})
       box.textContent=match.names.join(' v ')+' · '+match.status+' · Ireland time'
+      if(match.weeklyId){
+        add(box,'p','Weekly pre-season · '+match.weekOf+' · Start before '+clock.format(weekBounds(match.weekOf)[1]))
+        const reviewAt=reviewAfter(match)
+        if(reviewAt!==null&&Date.now()>=reviewAt)
+          add(box,'p','No visits recorded after 15 minutes. Check both accounts of what happened, including connection problems. This does not establish a no-show.')
+      }else add(box,'p','Friendly or welcome match')
       for(const old of match.prior||[])add(box,'p','Previously booked · '+clock.format(old.toMillis()))
       add(box,'p',(match.status==='accepted'?'Booked':'Fixture time')+' · '+clock.format(match.at.toMillis()))
       if(match.move&&match.status==='accepted'&&!match.visits.length)

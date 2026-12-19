@@ -5,7 +5,7 @@ import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs
 import {seriesTable,formats,resultRecords} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
-import {welcomeSlots,weekBounds,inWeek} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek,reviewAfter} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -301,6 +301,8 @@ function render(){
     const over=m.confirmed.length===2, cancelled=m.status==='cancelled'
     const finished=over||cancelled
     const previous=existing.get(record.id)
+    const reviewAt=reviewAfter(m)
+    if(reviewAt!==null&&reviewAt>now)next=Math.min(next,reviewAt)
     const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
     const offered=m.move&&!m.visits.length&&!finished?m.move.options.map(t=>t.toMillis()).filter(t=>t>now):[]
@@ -309,6 +311,8 @@ function render(){
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
     if(!finished&&m.status==='accepted'&&now<at+4*3600000)next=Math.min(next,at+4*3600000)
     if(!finished && previous && previous.dataset.version===version){
+      const prompt=previous.querySelector('[data-waiting]')
+      if(prompt)prompt.hidden=now<reviewAt
       if(active.children[position]!==previous)active.insertBefore(previous,active.children[position]||null)
       position++
       continue
@@ -331,6 +335,17 @@ function render(){
     })
     node(card,'h3',name(0)+' v '+name(1))
     node(card,'strong',m.weeklyId?'Weekly pre-season · '+m.weekOf+' · Start before '+clock.format(weekBounds(m.weekOf)[1]):'Friendly or welcome')
+    if(reviewAt!==null){
+      const panel=node(card,'div','')
+      panel.dataset.waiting='true'
+      panel.className='request'
+      panel.hidden=now<reviewAt
+      node(panel,'strong','Still waiting for your opponent?')
+      node(panel,'p','At least 15 minutes have passed without a recorded visit. You can wait, check another time in the same week or ask an admin to review the booking. No automatic forfeit applies.')
+      const draft=['Weekly fixture '+record.id,'Booked for '+clock.format(at)+' (Ireland)','My player name:','When I joined and how long I waited:','Any connection issues or attempts to rearrange:'].join('\n')
+      node(panel,'a','Request a review by email ↗').href='mailto:info@ochecrew.com?subject=Weekly%20fixture%20review&body='+encodeURIComponent(draft)
+      node(panel,'p','Complete the draft and press Send in your email app. This leaves the booking unchanged.')
+    }
     const report=node(card,'details','')
     node(report,'summary','Report a problem')
     node(report,'p','Leave the call if you feel unsafe. Leave disputed scores unconfirmed. Describe what happened without sharing recordings or passwords.')

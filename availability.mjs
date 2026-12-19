@@ -1,6 +1,11 @@
 export function quickStart(now){
   return Math.ceil((now+3*60000)/60000)*60000
 }
+// A reminder to ask for help, never evidence of presence or absence.
+export function reviewAfter(m){
+  if(!m.weeklyId||m.status!=='accepted'||m.visits.length||m.confirmed.length)return null
+  return m.at.toMillis()+15*60000
+}
 export function overlaps(reserved,at){
   for(const start of reserved)if(Math.abs(start-at)<3600000)return true
   return false
