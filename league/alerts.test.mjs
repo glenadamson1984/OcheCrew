@@ -48,6 +48,30 @@ test('pending alerts resume only for the same verified account and stop after su
   assert.equal(value,null)
   assert.equal(calls,3)
 })
+test('join alert refreshes a stale token once and stops if the verified account changes',async t=>{
+  const attempts=[],requests=[]
+  const user={uid:'new',emailVerified:true,getIdToken:async force=>{
+    attempts.push(force)
+    return force?'fresh':'old'
+  }}
+  const auth={currentUser:user}
+  let status=401
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    assert.equal(url,'/api/new-member')
+    requests.push(opts.headers.Authorization)
+    return {status}
+  })
+  await notifyJoin(auth,true,async()=>{status=204})
+  assert.deepEqual(requests,['Bearer old','Bearer fresh'])
+  status=403
+  await notifyJoin(auth,true,async()=>{})
+  assert.deepEqual(attempts,[false,true,false,true])
+  await notifyJoin(auth,true,async()=>{auth.currentUser=null})
+  assert.equal(requests.length,5)
+  auth.currentUser=user
+  await notifyJoin(auth,true,async()=>{user.emailVerified=false})
+  assert.equal(requests.length,6)
+})
 test('alerts require a verified member, claim a single send and use a fixed recipient',async t=>{
   const before=process.env
   process.env={...before,MEMBER_SMTP_PASSWORD:'mock',MEMBER_ALERT_TO:'owner@example.test'}

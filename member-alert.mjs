@@ -19,14 +19,22 @@ export async function notifyJoin(auth,first=false,wait=pause){
   }else if(marker?.uid!==uid||!(marker.until>Date.now()))return
   running.add(uid)
   try{
+    let refresh=false,refreshed=false
     for(const ms of [0,8000,30000]){
       if(ms)await wait(ms)
-      if(auth.currentUser!==user)return
+      if(auth.currentUser!==user||!user.emailVerified)return
       try{
-        const token=await user.getIdToken()
-        if(auth.currentUser!==user)return
+        const token=await user.getIdToken(refresh)
+        if(refresh){refreshed=true;refresh=false}
+        if(auth.currentUser!==user||!user.emailVerified)return
         const response=await fetch('/api/new-member',{method:'POST',headers:{Authorization:'Bearer '+token},keepalive:true})
         if(response.status===204){clear(uid);return}
+        // A cached sign-in token may predate email verification. Refresh once
+        // within the existing retry budget and leave the one-time claim intact.
+        if(!refreshed&&(response.status===401||response.status===403)){
+          refresh=true
+          continue
+        }
         if(response.status===503||response.status<500)return
       }catch{}
     }
