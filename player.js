@@ -245,7 +245,7 @@ function updateWelcomeEmail(){
 }
 function welcomeChoices(matches){
   const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-  for(const at of welcomeSlots(saved.hours,saved.hours,matches,Date.now())){
+  for(const at of welcomeSlots(saved.hours,saved.hours,matches,Date.now(),[auth.currentUser.uid])){
     const label=document.createElement('label'),box=document.createElement('input')
     box.type='checkbox'
     box.style.cssText='display:inline;width:auto;margin:0 10px 0 0'

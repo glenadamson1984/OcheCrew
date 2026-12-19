@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rearrange,bookingKey,counterTimes} from '../rearrange.mjs'
-import {weekBounds} from '../availability.mjs'
+import {weekBounds,reservedTimes,times} from '../availability.mjs'
+import {fixtureReservations} from './round.mjs'
 test('weekly alternatives respect both Irish clock changes and the exclusive end',()=>{
   for(const [weekOf,hours] of [['2027-03-22',167],['2027-10-25',169]]){
     const [start,end]=weekBounds(weekOf)
@@ -30,6 +31,20 @@ test('counteroffers replace only the original invitation and stay in its Irish w
 })
 const change=(match,user,action,values=[],others=[])=>rearrange(match,user,action,values,others,0,stamp)
 const proposed={...m,...change(m,'a','propose',[2*hour,3*hour])}
+test('only the proposer reserves alternatives and the original time remains booked for both',()=>{
+  assert.deepEqual(times(proposed),[hour])
+  assert.deepEqual(reservedTimes(proposed,0,'a'),[hour,2*hour,3*hour])
+  assert.deepEqual(reservedTimes(proposed,0,'b'),[hour])
+  assert.deepEqual(reservedTimes(proposed,2*hour,'a'),[hour,3*hour])
+  const reserved=fixtureReservations([proposed])
+  assert.deepEqual([...reserved.get('a')],[hour,2*hour,3*hour])
+  assert.deepEqual([...reserved.get('b')],[hour])
+  assert.throws(()=>change(m,'a','propose',[2*hour],[proposed]))
+  assert.doesNotThrow(()=>change(m,'b','propose',[2*hour],[proposed]))
+  for(const patch of [{move:null},{visits:[0]}])
+    assert.deepEqual(reservedTimes({...proposed,...patch},0,'a'),[hour])
+  assert.deepEqual(reservedTimes({...proposed,status:'cancelled'},0,'a'),[])
+})
 test('a request holds the original booking until the opponent accepts one option',()=>{
   assert.notEqual(bookingKey(m),bookingKey(proposed))
   assert.equal(proposed.at,m.at)

@@ -1,14 +1,13 @@
-import {overlaps,times} from '../availability.mjs'
+import {overlaps,reservedTimes} from '../availability.mjs'
 
 // Accept server-side fixture data only. Keep both players' commitments private.
 export function fixtureReservations(fixtures){
   const reserved=new Map()
   for(const match of fixtures){
     if(match.status==='cancelled'||match.confirmed.length===2)continue
-    const starts=times(match)
     for(const uid of match.players){
       if(!reserved.has(uid))reserved.set(uid,new Set())
-      for(const at of starts)reserved.get(uid).add(at)
+      for(const at of reservedTimes(match,-Infinity,uid))reserved.get(uid).add(at)
     }
   }
   return reserved

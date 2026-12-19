@@ -103,12 +103,12 @@ export function pairingPrompts(pairs,uid,hours,matches,now){
       return label+time+weeklyAction(booking,uid,now)
     }
     if(now>lastWeeklyOffer(pair.weekOf))return label+'No new start times remain this week'
-    const [first]=weeklySlots(pair,hours,matches,now)
+    const [first]=weeklySlots(pair,hours,matches,now,uid)
     return label+(first?'Suggested '+startLabel.format(first):'Choose a time together')
   })
 }
-export function weeklySlots(pair,hours,matches,now){
-  const reserved=matches.flatMap(m=>times(m,now))
+export function weeklySlots(pair,hours,matches,now,uid){
+  const reserved=matches.flatMap(m=>reservedTimes(m,now,uid))
   const slots=new Set()
   for(const item of [pair.at,...(pair.alternatives||[])]){
     const at=item?.toMillis?.()
@@ -148,9 +148,9 @@ export function weeklyAction(m,uid,now){
   return m.at.toMillis()>now?'View booking':'Go to scoring'
 }
 // Draft only. Both players must still agree to the invitation.
-export function welcomeSlots(hostHours,guestHours,fixtures,now){
+export function welcomeSlots(hostHours,guestHours,fixtures,now,participants=[]){
   const hour=3600000,first=Math.ceil((now+60000)/hour)*hour
-  const busy=fixtures.flatMap(m=>times(m,now))
+  const busy=fixtures.flatMap(m=>reservedTimes(m,now,participants.includes(m.move?.by)?m.move.by:null))
   const choices=[]
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
@@ -186,6 +186,14 @@ export function times(match,now=-Infinity){
   const choices=match.status==='invited'?match.alternatives||[]:[]
   // An accepted match still reserves its hour after kickoff. An expired offer cannot be accepted.
   return [match.at,...choices].map(t=>t.toMillis()).filter(at=>match.status!=='invited'||at>now)
+}
+
+// Only the proposer has committed to keeping the alternative times free.
+// Keep proposed times out of calendars and the list of agreed start times.
+export function reservedTimes(match,now,uid){
+  const starts=times(match,now)
+  if(!uid||match.status!=='accepted'||match.visits?.length||match.confirmed?.length||match.move?.by!==uid)return starts
+  return starts.concat(match.move.options.map(t=>t.toMillis()).filter(at=>at>now))
 }
 
 export function rankTimes(match,hours,booked,now){

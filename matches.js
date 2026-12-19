@@ -10,7 +10,7 @@ import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,clos
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
+import {available,times,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
 
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
@@ -29,7 +29,7 @@ function fillTimes(select,ignoreId,weekOf){
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
   preferred.label='Your saved hours'
   other.label='Other times'
-  const reserved=new Set(records.flatMap(r=>r.id===ignoreId?[]:times(r.data(),Date.now())))
+  const reserved=new Set(records.flatMap(r=>r.id===ignoreId?[]:reservedTimes(r.data(),Date.now(),uid)))
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
     if(at>=end||at>=now+31*24*hour)break
@@ -55,7 +55,7 @@ function offerTimes(pair=null){
   $('suggestion').textContent=''
   $('soon').onclick=()=>{
     const at=quickStart(Date.now())
-    if(records.some(r=>overlaps(times(r.data(),Date.now()),at)))
+    if(records.some(r=>overlaps(reservedTimes(r.data(),Date.now(),uid),at)))
       return notice('Another match or invitation overlaps the next hour. Choose a later time.')
     select.querySelector('[data-quick]')?.remove()
     const option=new Option(clock.format(at)+' · Quick start',String(at))
@@ -69,7 +69,7 @@ function offerTimes(pair=null){
   }
   $('suggest').onclick=()=>{
     const now=Date.now()
-    const reserved=new Set(records.flatMap(r=>times(r.data(),now)))
+    const reserved=new Set(records.flatMap(r=>reservedTimes(r.data(),now,uid)))
     const candidates=Array.from(select.options,o=>Number(o.value))
       .filter(at=>at>now&&!overlaps(reserved,at)&&at%3600000===0&&available(profile.hours,at))
     const extras=suggestExtras(Number(select.value),candidates)
@@ -136,11 +136,12 @@ function movePanel(card,record,m,change,now){
   if(m.move){
     const box=node(card,'div','')
     box.className='request'
-    node(box,'strong',mine?'Waiting for your opponent':'Your opponent wants to rearrange')
+    node(box,'strong',mine?'Your time change request':'Your opponent wants to rearrange')
     node(box,'p','Still booked for '+clock.format(m.at.toMillis())+' unless you both agree.')
-    const busy=others().flatMap(other=>times(other,now))
+    const busy=others().flatMap(other=>reservedTimes(other,now,uid))
     const options=m.move.options.map(t=>t.toMillis()).filter(t=>t>now)
     if(!options.length)node(box,'p','These proposed times have passed.')
+    else if(mine)node(box,'p','Your proposed times are reserved until they expire, your opponent replies or you withdraw the request.')
     for(const at of options){
       if(mine)node(box,'p',clock.format(at))
       else if(overlaps(busy,at))node(box,'p',clock.format(at)+' · Clashes with another fixture')
@@ -237,7 +238,7 @@ function choosePurpose(){
   offerTimes(pair)
   if(!pair)return
   const allowed=new Set(Array.from($('time').options,o=>Number(o.value)))
-  const [first,second,third]=weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now()).filter(t=>allowed.has(t))
+  const [first,second,third]=weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now(),uid).filter(t=>allowed.has(t))
   for(const [id,at] of [['time',first],['second',second],['third',third]])$(id).value=at?String(at):''
   $('moreTimes').open=!!second
   $('hoursHint').textContent=first?'These times matched both players when paired. Check them before sending.':'Choose an available time in this week. If none remain, play a separate friendly.'
@@ -272,7 +273,7 @@ function showWeek(){
     const linked=records.find(r=>r.data().weeklyId===pair.id)
     const existing=linked?.data()
     const action=weeklyAction(existing,uid,Date.now())
-    const slots=booked?[]:weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now())
+    const slots=booked?[]:weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now(),uid)
     const cutoff=lastWeeklyOffer(pair.weekOf)
     if(now<=cutoff)deadline=Math.min(deadline,cutoff+1)
     const version=JSON.stringify([pair,slots,action,linked?.id,existing?.at?.toMillis(),now>cutoff])
@@ -361,7 +362,7 @@ function render(){
   const now=Date.now()
   const booked=new Set(records.flatMap(r=>{
     const m=r.data()
-    return m.status==='accepted'||m.players[0]===uid ? times(m,now) : []
+    return m.status==='accepted'||m.players[0]===uid ? reservedTimes(m,now,uid) : []
   }))
   $('history').replaceChildren()
   const series=seriesTable(records)
@@ -467,7 +468,7 @@ function render(){
           node(panel,'p','You throw first next. If the call ended, rejoin at the start time.')
           button(panel,'Invite for leg '+(round.number+1)+' in 90 seconds',async()=>{
             const start=Date.now()+90000
-            if(records.some(r=>overlaps(times(r.data(),Date.now()),start)))throw Error('Another booking overlaps. Try again later.')
+            if(records.some(r=>overlaps(reservedTimes(r.data(),Date.now(),uid),start)))throw Error('Another booking overlaps. Try again later.')
             const other=Array.from($('opponent')?.options||[]).find(o=>o.value===m.players[0])
             if(!other)throw Error('Check that you still share a county or the all-island pool.')
             await setDoc(doc(fixtures,round.next),{players:[uid,other.value],names:[profile.alias,other.dataset.alias],
@@ -489,7 +490,7 @@ function render(){
         node(card,'p',me?'This invitation expired. '+name(0)+' can resend it and keep the series score.':'This invitation expired. Send another to keep the series score.')
         if(!me)button(card,'Retry leg '+round.number+' in 90 seconds',async()=>{
           const start=Date.now()+90000
-          if(records.some(r=>overlaps(times(r.data(),Date.now()),start)))throw Error('Another booking overlaps. Try again later.')
+          if(records.some(r=>overlaps(reservedTimes(r.data(),Date.now(),uid),start)))throw Error('Another booking overlaps. Try again later.')
           const other=Array.from($('opponent')?.options||[]).find(o=>o.value===m.players[1])
           if(!other)throw Error('Check that you still share a county or the all-island pool.')
           await runTransaction(db,async tx=>{
@@ -508,7 +509,7 @@ function render(){
         const label=clock.format(choice.at)
         const line=node(card,'p',label)
         if(!me)continue
-        if(choice.busy){line.append(' · Reserved by another fixture or outgoing invitation');continue}
+        if(choice.busy){line.append(' · Reserved by another match, invitation or time change');continue}
         line.append(choice.fits?' · Fits your saved hours':' · Outside your saved hours')
         button(card,'Accept '+label,()=>{
           if(choice.at<=Date.now())throw Error('This time has passed. Choose another time.')
@@ -692,7 +693,7 @@ async function start(){
         ])
         const guestHours=guest.docs[0]?.data().hours
         if(guestHours){
-          welcome.slots=welcomeSlots(profile.hours,guestHours,bookings.docs.map(d=>d.data()),Date.now())
+          welcome.slots=welcomeSlots(profile.hours,guestHours,bookings.docs.map(d=>d.data()),Date.now(),[uid,target])
           welcome.checked=true
         }
       }catch{ /* A failed check must not leave a default time selected. */ }
@@ -723,7 +724,7 @@ async function start(){
     }
     if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
-    if(records.some(r=>proposed.some(t=>overlaps(times(r.data(),Date.now()),t))))return notice('Another match or invitation overlaps one of these times.')
+    if(records.some(r=>proposed.some(t=>overlaps(reservedTimes(r.data(),Date.now(),uid),t))))return notice('Another match, invitation or time change overlaps one of these times.')
     const opponent=$('opponent').selectedOptions[0].dataset.alias
     const kind=pair?'Weekly fixture · Week of '+pair.weekOf+' · One leg':
       'Friendly or welcome · '+($('format').value==='one'?'One leg':$('format').selectedOptions[0].text)
