@@ -197,7 +197,7 @@ function counterOffer(card,record,match){
     }))
   }
 }
-let weekly=[],weekTimer
+let weekly=[],weekTimer,weeklyVerified=false
 function purposes(selected=''){
   const select=$('purpose')
   if(!select)return
@@ -685,12 +685,16 @@ async function start(){
       }catch{ /* A failed check must not leave a default time selected. */ }
     }else $('weekly').before(document.createTextNode('Welcome opponent unavailable. Both players must share a county or join the all-island pool.'))
   }
-  onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
+  onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
     if(sessionEnded||auth.currentUser?.uid!==uid)return
+    weeklyVerified=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites
     weekly=snapshot.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
     if($('purpose'))purposes(needsPurpose()?null:$('purpose').value)
     showWeek()
-  },()=>{$('weekly').textContent='Weekly pairings unavailable. You can still arrange a match below.'})
+  },()=>{
+    weeklyVerified=false
+    $('weekly').textContent='Weekly pairings unavailable. Refresh to check your fixtures. You can still arrange a friendly or welcome leg.'
+  })
   if($('invite'))$('invite').onsubmit=e=>{
     e.preventDefault()
     const other=$('opponent').value, at=Number($('time').value)
@@ -698,6 +702,7 @@ async function start(){
     const proposed=[at,...extras]
     const pair=weekly.find(p=>p.id===$('purpose').value)
     if(needsPurpose())return notice('Choose a match type again.')
+    if($('purpose').value&&(!pair||!weeklyVerified))return notice('Waiting for the latest weekly pairing. Check your connection and try again.')
     if(pair){
       if(!pair.players.includes(other)||!proposed.every(t=>inWeek(pair.weekOf,t)))return notice('Choose times within your assigned week.')
       const previous=records.find(r=>r.data().weeklyId===pair.id)?.data()
@@ -706,8 +711,15 @@ async function start(){
     if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
     if(records.some(r=>proposed.some(t=>overlaps(times(r.data(),Date.now()),t))))return notice('Another match or invitation overlaps one of these times.')
+    const opponent=$('opponent').selectedOptions[0].dataset.alias
+    const kind=pair?'Weekly fixture · Week of '+pair.weekOf+' · One leg':
+      'Friendly or welcome · '+($('format').value==='one'?'One leg':$('format').selectedOptions[0].text)
+    const warning=pair?'':(weeklyVerified?'':'Weekly pairings could not be verified. ')+'This invitation leaves any weekly fixture open.\n\n'
+    const options=proposed.map(t=>'• '+clock.format(t)).join('\n')
+    if(!confirm(warning+kind+'\n\nSend invitation to '+opponent+'?\nIrish time\n'+options+'\n\nYour opponent must accept one time to book the match.'))return
+    if(proposed.some(t=>t<=Date.now()))return notice('A proposed time has passed. Choose future start times.')
     act(async()=>{
-      const invitation={players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].dataset.alias],
+      const invitation={players:[uid,other],names:[profile.alias,opponent],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]}
       const bestOf=formats[$('format').value]
       if(pair)await setDoc(doc(fixtures,'wk_'+pair.id),{...invitation,weeklyId:pair.id,weekOf:pair.weekOf})
