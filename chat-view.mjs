@@ -61,8 +61,22 @@ export function conversation(store,{title,uid,other,key,closes}){
   send.type='button'
   const status=add(panel,'p')
   status.setAttribute('role','status')
+  const connection=add(panel,'p')
+  connection.setAttribute('role','status')
+  function updateConnection(){
+    if(stopped)return
+    const offline=!navigator.onLine
+    send.disabled=offline||input.disabled
+    connection.hidden=!offline
+    connection.textContent=!offline?'':input.disabled?
+      'Offline. Waiting for delivery confirmation. Keep this page open and avoid sending twice.':
+      'Offline. You can type here and press Send when connected. Drafts are lost if you leave this page.'
+  }
   const help=add(panel,'small','Report opens an email draft. Include the relevant text if you want it reviewed. Avoid sharing personal contact details.')
   let rows=[],seen=0,timer,revision=0,count=20,stopped=false,unsubscribe
+  window.addEventListener('offline',updateConnection)
+  window.addEventListener('online',updateConnection)
+  updateConnection()
   const cache=new Map(),purging=new Set()
   // A chat can stay open inside a collapsed admin section or a hidden player card.
   let visibleLog=typeof IntersectionObserver==='undefined'
@@ -76,6 +90,9 @@ export function conversation(store,{title,uid,other,key,closes}){
   try{seen=Number(sessionStorage.getItem(key))||0}catch{}
   function stop(reason){
     stopped=true
+    window.removeEventListener('offline',updateConnection)
+    window.removeEventListener('online',updateConnection)
+    connection.hidden=true
     clearTimeout(timer)
     revision++
     unsubscribe?.()
@@ -140,6 +157,9 @@ export function conversation(store,{title,uid,other,key,closes}){
   older.onclick=()=>{count+=20;draw()}
   panel.ontoggle=()=>{count=20;draw()}
   send.onclick=async()=>{
+    if(stopped||input.disabled)return
+    if(!navigator.onLine)return updateConnection()
+    if(closes&&Date.now()>=closes)return stop('This fixture week has ended.')
     try{messageBody(input.value)}catch(e){status.textContent=e.message;return}
     send.disabled=input.disabled=true
     status.textContent='Sending…'
@@ -148,7 +168,12 @@ export function conversation(store,{title,uid,other,key,closes}){
       if(!stopped){input.value='';status.textContent='Sent.'}
     }catch{
       if(!stopped)status.textContent='Could not send. Check your connection and whether this conversation is still open.'
-    }finally{if(!stopped)send.disabled=input.disabled=false}
+    }finally{
+      if(!stopped){
+        input.disabled=false
+        updateConnection()
+      }
+    }
   }
   unsubscribe=store.watch(data=>{rows=data;draw()},()=>stop('Conversation closed or unavailable. Refresh to check your access.'))
   return {panel,stop,draw}
