@@ -23,6 +23,7 @@ export function sampleReview(scenario){
       visits:reverse?[0,180,0,180,0,141]:[180,0,180,0,141]
     }
     if(mode==='invalid')result.visits=[180,0,180,0,140]
+    if(mode==='weekly')result.weeklyId='example-weekly'
     records.push({id:resultId,data:()=>result})
   }
   const {rows,games,outstanding,cutoff}=reviewCompetition(snapshot,links,records)

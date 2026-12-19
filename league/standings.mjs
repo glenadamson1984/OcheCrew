@@ -1,5 +1,5 @@
 import {seriesTable} from '../series.mjs'
-import {confirmedLeg,validFinish} from '../score.mjs'
+import {confirmedLeg,validFinish,replayLeg} from '../score.mjs'
 import {projection,countyCutoff} from './season.mjs'
 
 // Read-only calculation for a single round robin. The caller must supply a
@@ -41,9 +41,22 @@ export function confirmedStandings({phase,ids,fixtures,county,event},records,blo
     return true
   })
   const table=seriesTable(linked)
+  // Check the whole played sequence before counting its deciding leg.
+  // A weekly match cannot also fill a tournament slot, even with a matching link.
+  const conflicts=new Set()
+  for(const record of linked){
+    const i=linkedIndex.get(record.id)
+    if(fixtures[i].bestOf>1&&!table.has(record.id))continue
+    const m=record.data()
+    if(m.weeklyId!=null||m.weekOf!=null){
+      conflicts.add(i)
+      review[i]='Weekly fixture excluded'
+    }
+  }
   for(const record of linked){
     const series=table.get(record.id)
     const i=linkedIndex.get(record.id)
+    if(conflicts.has(i))continue
     if(fixtures[i].bestOf>1){
       if(review[i]==='Result missing')review[i]='Series incomplete'
       // Discard superseded attempts and legs outside the played sequence.
@@ -57,7 +70,7 @@ export function confirmedStandings({phase,ids,fixtures,county,event},records,blo
     }
     if(!confirmedLeg(m)){
       const reason=m.status==='cancelled'?'Cancelled':validFinish(m)?'Waiting for confirmation':
-        m.left.includes(0)?'Check visit totals':'Not finished'
+        m.left.includes(0)||(m.status==='accepted'&&replayLeg(m).error)?'Check visit totals':'Not finished'
       review[i]=series?'Leg '+series.number+' · '+reason:reason
       continue
     }

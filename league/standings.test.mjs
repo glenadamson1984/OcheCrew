@@ -6,7 +6,8 @@ import {sampleReview} from './review-demo.mjs'
 test('private result examples withhold cutoff until every fixture counts',()=>{
   assert.equal(sampleReview('late').status,'Outside fixture week')
   assert.equal(sampleReview('unknown').status,'Start unverified')
-  for(const mode of ['pending','invalid','unlinked','late','unknown']){
+  assert.equal(sampleReview('weekly').status,'Weekly fixture excluded')
+  for(const mode of ['pending','invalid','unlinked','late','unknown','weekly']){
     assert.equal(sampleReview(mode).accepted,14)
     assert.equal(sampleReview(mode).cutoff,null)
   }
@@ -37,11 +38,23 @@ test('each scheduled fixture has a review reason without exposing result IDs',()
     [leg(id),'Counted'],[leg(id+'_1'),'Result missing'],[leg(id,['a','c']),'Players do not match'],
     [leg(id,undefined,'a',{confirmed:['a']}),'Waiting for confirmation'],
     [leg(id,undefined,'a',{visits:[501]}),'Check visit totals'],
+    [leg(id,undefined,'a',{left:[322,501],visits:[179],confirmed:[]}),'Check visit totals'],
     [leg(id,undefined,'a',{status:'cancelled'}),'Cancelled'],
     [leg(id,undefined,'a',{left:[501,501],visits:[]}), 'Not finished']
   ])assert.deepEqual(confirmedStandings(season,[record]).review,[reason])
   const unlinked={...season,fixtures:[{...season.fixtures[0],resultId:null}]}
   assert.deepEqual(confirmedStandings(unlinked,[leg(id)]).review,['No result linked'])
+})
+test('a weekly leg invalidates the entire competition result in any document order',()=>{
+  const draft={...season,fixtures:[{players:['a','b'],bestOf:3,resultId:series}]}
+  const first=leg(series+'_1',undefined,'a',{weekOf:'2026-12-14'})
+  const second=leg(series+'_2',['b','a'],'a')
+  for(const records of [[first,second],[second,first]]){
+    const result=confirmedStandings(draft,records)
+    assert.deepEqual(result.review,['Weekly fixture excluded'])
+    assert.equal(result.complete,false)
+    assert.ok(result.rows.every(row=>row.points===0))
+  }
 })
 test('a confirmed series scores once for the winner and only after the clincher',()=>{
   const draft={...season,fixtures:[{players:['a','b'],bestOf:3,resultId:series}]}
