@@ -45,9 +45,9 @@ nav{margin-top:22px;justify-content:flex-start}
 #days{margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(57px,1fr))}
 #days button,#hours button{padding:10px 3px}
 .pair{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-table{width:100%;border-collapse:collapse}
-th,td{text-align:right;border-bottom:1px solid #ffffff30;padding:10px 4px;overflow-wrap:anywhere}
-th:first-child,td:first-child{text-align:left;width:55%}
+#countyRoster{list-style:none;padding:0}
+#countyRoster li{border-bottom:1px solid #ffffff30;padding:10px 4px;overflow-wrap:anywhere}
+#countyRoster [aria-current]{color:#c3fc83;font-weight:700}
 summary{cursor:pointer}
 details{margin-top:25px}
 #account,#identity,#leagueName{overflow-wrap:anywhere}
@@ -138,9 +138,9 @@ details{margin-top:25px}
 <button id="copyInvite" type="button">Copy link</button>
 <span id="copyStatus" role="status"></span>
 </details>
-<table><thead><tr><th>Player</th><th>Played</th><th>Points</th></tr></thead><tbody></tbody></table>
-<p>Alphabetical until the season begins. Check My fixtures for weekly pairings and invitations.</p>
-<nav><button id="reload">Refresh table</button><a href="camera.html" target="_blank" rel="noopener">Test my camera ↗</a></nav>
+<p>Players are listed alphabetically. Pre-season matches earn no points. In the Introduction League you can play opponents from any county.</p>
+<ul id="countyRoster" aria-label="Registered county players"></ul>
+<nav><button id="reload">Refresh player area</button><a href="camera.html" target="_blank" rel="noopener">Test my camera ↗</a></nav>
 </section>
 <form hidden id="profile">
 <h2 id="profileTitle">Finish joining your county</h2>

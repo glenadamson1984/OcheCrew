@@ -397,6 +397,8 @@ function dashboard(){
 }
 async function table(approval){
   const request=summaryRequest
+  const roster=$('countyRoster')
+  roster.replaceChildren()
   $('count').textContent='Loading county players…'
   approval.then(approved=>{
     if(request!==summaryRequest||accountChanged())return
@@ -416,16 +418,21 @@ async function table(approval){
   try{
     list=await getDocs(query(collection(db,'members'),where('county','==',county)))
   }catch{
-    $('count').textContent='Couldn’t load the county list. Use Refresh table to try again.'
+    if(request===summaryRequest&&!accountChanged())
+      $('count').textContent='Couldn’t load the county list. Use Refresh player area to try again.'
     return
   }
-  const body=document.querySelector('tbody')
-  body.replaceChildren()
+  if(request!==summaryRequest||accountChanged())return
+  if(list.metadata?.fromCache){
+    $('count').textContent='Reconnect and refresh the player area to check your county list.'
+    return
+  }
   for(const entry of list.docs.sort((a,b)=>a.data().alias.localeCompare(b.data().alias,'en'))){
-    const row=body.insertRow()
-    row.insertCell().textContent=entry.data().alias+(entry.id===auth.currentUser.uid?' (you)':'')
-    row.insertCell().textContent='0'
-    row.insertCell().textContent='0'
+    const row=document.createElement('li')
+    const mine=entry.id===auth.currentUser.uid
+    row.textContent=entry.data().alias+(mine?' (you)':'')
+    if(mine)row.setAttribute('aria-current','true')
+    roster.append(row)
   }
   if(!list.docs.some(entry=>entry.id===auth.currentUser.uid)){
     $('identity').textContent=saved.alias+' · Profile saved'
@@ -433,7 +440,8 @@ async function table(approval){
     return
   }
   $('identity').textContent=saved.alias+' · Registered in '+counties[county]
-  $('count').textContent='Your county · '+counties[county]
+  const total=list.docs.length
+  $('count').textContent=counties[county]+' · '+total+(total===1?' registered player':' registered players')
 }
 let profileRequest=0
 async function start(){
