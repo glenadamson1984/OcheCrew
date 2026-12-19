@@ -7,6 +7,7 @@ import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
 import {weeklyActivity} from './league/activity.mjs'
+import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
@@ -248,6 +249,7 @@ async function dashboard(user){
     today.setUTCDate(today.getUTCDate()+7)
   }
   $('week').selectedIndex=1
+  mentorDemo($('mentorCount'),$('mentorPlan'))
   showReviewDemo($('reviewScenario'),$('reviewOutcome'),$('reviewRows'),$('reviewSchedule'))
   $('example').ontoggle=()=>{
     if(!$('example').open||$('demoCycle').childElementCount)return

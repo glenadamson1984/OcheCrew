@@ -37,6 +37,17 @@ h3{margin:0}
 <button type="button" id="testWelcome" hidden>Send me a welcome test</button>
 <h2>Welcome matches</h2>
 <p>Play one friendly leg with each newcomer in <a href="matches.html">My fixtures</a>. Check the full board is visible, the connection is usable and the player can enter scores. Both players must confirm the result. Winning is irrelevant.</p>
+<details id="mentorExample">
+<summary>Try sharing welcome matches with mentors</summary>
+<p>Private example with six fictional newcomers. Each host can take two welcome legs this week. Times follow the clock in Ireland. This preview grants no access and sends no invitations.</p>
+<label>Available hosts<select id="mentorCount">
+<option value="0">Admin alone</option>
+<option value="1">Admin and one mentor</option>
+<option value="2">Admin and two mentors</option>
+</select></label>
+<article id="mentorPlan" role="status"></article>
+<p>For anyone left waiting, ask for another available time or offer an extra welcome session.</p>
+</details>
 <details><summary id="reviewCount">Review players</summary>
 <label>Show players<select id="reviewFilter"><option value="pending">Awaiting approval</option><option value="ready">Ready for review</option><option value="all">All players</option></select></label>
 <p id="reviewEmpty" hidden>No players in this view.</p><div id="review"></div></details>
