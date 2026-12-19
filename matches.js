@@ -45,6 +45,7 @@ function offerTimes(pair=null){
   const preferredCount=fillTimes(select,null,pair?.weekOf)
   $('soon').hidden=!!pair
   $('format').disabled=!!pair
+  $('format').options[0].text=pair?'One leg · Weekly fixture':'One leg · Friendly or welcome'
   $('purposeHint').textContent=pair?'Weekly pre-season · One leg. Start before '+clock.format(pair.closes.toMillis())+' (Ireland). No league points.':'A friendly leaves any weekly pairing open.'
   if(pair){$('format').value='one';$('formatHint').hidden=true}
   for(const id of ['second','third']){
@@ -200,16 +201,34 @@ let weekly=[],weekTimer
 function purposes(selected=''){
   const select=$('purpose')
   if(!select)return
+  const previous=new Set(Array.from(select.options,o=>o.value))
   select.replaceChildren(new Option('Friendly or welcome',''))
+  let newPair=false
   for(const pair of weekly){
-    if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now())
+    if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now()){
       select.add(new Option('Weekly · '+pair.weekOf,pair.id))
+      if(!previous.has(pair.id))newPair=true
+    }
   }
-  if(selected===null)select.selectedIndex=-1
-  else select.value=selected
-  if(select.selectedIndex<0)$('purposeHint').textContent='This weekly pairing is no longer available. Choose a match type again.'
+  select.value=selected??''
+  if(select.selectedIndex<0||selected===null||(!selected&&newPair)){
+    const prompt=new Option('Choose a match type','')
+    prompt.disabled=true
+    select.prepend(prompt)
+    select.selectedIndex=0
+    $('purposeHint').textContent=newPair||select.options.length>2?
+      'You have a weekly pairing with this player. Select its week to play the fixture, or choose a separate friendly.':
+      'This weekly pairing is no longer available. Choose a match type again.'
+  }
+  $('invite').classList.toggle('choosing',needsPurpose())
+}
+function needsPurpose(){
+  const option=$('purpose').selectedOptions[0]
+  return !option||option.disabled
 }
 function choosePurpose(){
+  if(needsPurpose())return
+  $('invite').classList.remove('choosing')
   const pair=weekly.find(p=>p.id===$('purpose').value)
   offerTimes(pair)
   if(!pair)return
@@ -228,7 +247,7 @@ function showWeek(){
   const now=Date.now()
   const purpose=$('purpose')
   if(purpose&&Array.from(purpose.options).some(o=>o.value&&weekly.some(p=>p.id===o.value&&p.closes?.toMillis()<=now)))
-    purposes(purpose.selectedIndex<0?null:purpose.value)
+    purposes(needsPurpose()?null:purpose.value)
   let deadline=Infinity
   for(const pair of weekly){
     const end=weekBounds(pair.weekOf)[1]
@@ -669,7 +688,7 @@ async function start(){
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
     if(sessionEnded||auth.currentUser?.uid!==uid)return
     weekly=snapshot.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
-    if($('purpose'))purposes($('purpose').selectedIndex<0?null:$('purpose').value)
+    if($('purpose'))purposes(needsPurpose()?null:$('purpose').value)
     showWeek()
   },()=>{$('weekly').textContent='Weekly pairings unavailable. You can still arrange a match below.'})
   if($('invite'))$('invite').onsubmit=e=>{
@@ -678,7 +697,7 @@ async function start(){
     const extras=[$('second').value,$('third').value].filter(Boolean).map(Number)
     const proposed=[at,...extras]
     const pair=weekly.find(p=>p.id===$('purpose').value)
-    if($('purpose').selectedIndex<0)return notice('Choose a match type again.')
+    if(needsPurpose())return notice('Choose a match type again.')
     if(pair){
       if(!pair.players.includes(other)||!proposed.every(t=>inWeek(pair.weekOf,t)))return notice('Choose times within your assigned week.')
       const previous=records.find(r=>r.data().weeklyId===pair.id)?.data()
