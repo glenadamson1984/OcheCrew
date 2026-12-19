@@ -1,5 +1,5 @@
 import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
-import {firstMatchStep} from './league/activity.mjs'
+import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
@@ -283,6 +283,24 @@ async function showFixtures(approval){
           .sort((a,b)=>b.weekOf.localeCompare(a.weekOf))[0]
         if(current)$('leagueName').textContent=current.group
         const now=Date.now()
+        const stats=personalWeekly(list.docs,assignments,uid,now)
+        if(stats.played){
+          const history=document.createElement('details')
+          const summary=document.createElement('summary')
+          summary.textContent='My weekly record · '+stats.played+' played · '+stats.won+' won · '+stats.lost+' lost'
+          const intro=document.createElement('p')
+          intro.textContent='Your last five confirmed weekly results across all counties. Welcome legs and friendlies are excluded. Pre-season results earn no league points.'
+          history.append(summary,intro)
+          for(const game of stats.recent){
+            const link=document.createElement('a')
+            link.href=game.href
+            link.textContent='Week of '+game.week+' · '+(game.won?'Won':'Lost')+' against '+game.opponent+' ↗'
+            const row=document.createElement('p')
+            row.append(link)
+            history.append(row)
+          }
+          box.append(history)
+        }
         const prompts=pairingPrompts(assignments,uid,saved.hours,matches,now)
         const step=approved===null?null:firstMatchStep(list.docs,uid,approved,assignments,now)
         if(!prompts.length&&!step)return

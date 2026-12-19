@@ -122,6 +122,23 @@ export function* completedWeekly(records,included,now){
   }
 }
 
+// Pairing order can change when the invited player proposes another time.
+export function personalWeekly(records,assignments,uid,now){
+  const pairs=new Map(assignments.filter(p=>p.players.length===2&&p.players.includes(uid)).map(p=>[p.id,p]))
+  const players=new Set(Array.from(pairs.values()).flatMap(p=>p.players))
+  const games=[]
+  for(const {m} of completedWeekly(records,players,now)){
+    const pair=pairs.get(m.weeklyId)
+    if(!pair||pair.weekOf!==m.weekOf||!m.players.every(id=>pair.players.includes(id)))continue
+    const side=m.players.indexOf(uid)
+    games.push({week:m.weekOf,at:m.at.toMillis(),won:m.left[side]===0,
+      opponent:m.names[1-side],href:'matches.html#fixture='+encodeURIComponent('wk_'+m.weeklyId)})
+  }
+  games.sort((a,b)=>b.at-a.at)
+  const won=games.filter(game=>game.won).length
+  return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5)}
+}
+
 // Filter the table after counting both sides of cross-county matches.
 export function weeklyRecords(records,included,now){
   const rows=new Map([...included].map(id=>[id,{played:0,won:0,lost:0}]))

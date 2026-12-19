@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords} from './activity.mjs'
+import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly} from './activity.mjs'
 import {weeklyPlacement} from './season.mjs'
 
 const included=new Set(['a','b','c'])
@@ -54,6 +54,18 @@ test('placement ignores welcome legs, friendlies, duplicates and ineligible week
   assert.deepEqual(stats.get('a'),{legs:1,visits:3,points:501})
   assert.deepEqual(stats.get('b'),{legs:1,visits:2,points:0})
   assert.equal(stats.size,2)
+})
+test('private weekly history requires the exact assigned opponents and week, regardless of throw order',()=>{
+  const pairs=[{id:'one',players:['a','b'],weekOf:'2027-03-22'},{id:'two',players:['a','c'],weekOf:'2027-03-15'}]
+  const latest=leg('one',['b','a'],undefined,{names:['Ben','Amy']})
+  const earlier=leg('two',['a','c'],'2027-03-15',{names:['Amy','Ciara']})
+  const docs=[earlier,latest,latest,leg('unassigned'),{...latest,id:'friendly'}]
+  const stats=personalWeekly(docs,pairs,'a',now)
+  assert.deepEqual([stats.played,stats.won,stats.lost],[2,1,1])
+  assert.deepEqual(stats.recent.map(g=>g.opponent),['Ben','Ciara'])
+  assert.equal(stats.recent[0].href,'matches.html#fixture=wk_one')
+  assert.equal(personalWeekly([leg('one',['a','c']),leg('two',['a','c'])],pairs,'a',now).played,0)
+  assert.equal(personalWeekly(docs,pairs,'d',now).played,0)
 })
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]
