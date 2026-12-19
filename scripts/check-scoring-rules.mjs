@@ -1,0 +1,76 @@
+// Run from the repo root with node scripts/check-scoring-rules.mjs <firestore-emulator.jar>
+// Uses a disposable demo database on loopback only. No Firebase account needed.
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {setTimeout as wait} from 'node:timers/promises'
+import assert from 'node:assert/strict'
+import {checkout,visit} from '../score.mjs'
+
+const project='demo-ochecrew'
+const port='18739'
+const base='http://127.0.0.1:'+port+'/v1/projects/'+project+'/databases/(default)/documents/'
+if(!process.argv[2])throw Error('Provide a local Firestore emulator JAR')
+const child=spawn(process.env.JAVA||'java',['-jar',process.argv[2],'--host','127.0.0.1','--port',port,
+  '--project_id',project,'--rules','firestore.rules'],{windowsHide:true})
+let log=''
+for(const stream of [child.stdout,child.stderr])stream.on('data',chunk=>{log=(log+chunk).slice(-4000)})
+const closed=once(child,'close')
+const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url')
+function token(uid){
+  const now=Math.floor(Date.now()/1000)
+  return encode({alg:'none',typ:'JWT'})+'.'+encode({sub:uid,user_id:uid,email_verified:true,
+    aud:project,iss:'https://securetoken.google.com/'+project,iat:now,exp:now+3600})+'.'
+}
+function value(x){
+  if(x instanceof Date)return {timestampValue:x.toISOString()}
+  if(Array.isArray(x))return {arrayValue:{values:x.map(value)}}
+  return typeof x==='number'?{integerValue:String(x)}:{stringValue:x}
+}
+async function write(path,data,uid,expected=200){
+  const fields=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,value(v)]))
+  const res=await fetch(base+path,{method:'PATCH',headers:{'Content-Type':'application/json',
+    Authorization:'Bearer '+(uid?token(uid):'owner')},body:JSON.stringify({fields})})
+  const body=await res.text()
+  assert.equal(res.status,expected,path+' '+(uid||'seed')+' '+JSON.stringify(data)+' '+body.slice(0,500))
+}
+try{
+  for(let i=0;i<150&&!log.includes('Dev App Server is now running')&&child.exitCode===null;i++)await wait(100)
+  assert.match(log,/Dev App Server is now running/)
+  const now=Date.now(),players=['a','b']
+  const game={status:'accepted',at:new Date(now-120000),players,visits:[],left:[501,501],confirmed:[]}
+  for(const [id,offset] of [['open',600000],['closed',-60000]]){
+    await write('weekly/'+id,{players,closes:new Date(now+offset)})
+    const fixture={...game,weeklyId:id,weekOf:'2026-12-14'}
+    const path='fixtures/wk_'+id
+    await write(path,fixture)
+    const first={...fixture,visits:[60],left:[441,501]}
+    await write(path,first,'b',403)
+    await write(path,first,'a',offset>0?200:403)
+    if(offset<0)await write(path,first)
+    await write(path,fixture,'a',offset>0?200:403)
+    if(offset>0)await write(path,first,'a')
+    const second={...first,visits:[60,45],left:[441,456]}
+    await write(path,second,'b')
+    await write(path,first,'b')
+    const finish={...fixture,visits:[180,0,180,0,141],left:[0,501]}
+    await write(path,finish)
+    await write(path,{...finish,confirmed:['a']},'a')
+    await write(path,{...finish,confirmed:['a','b']},'b')
+  }
+  // Compare every total and possible double finish against the player scorer.
+  for(let n=0;n<=180;n++){
+    const path='fixtures/friendly'
+    await write(path,game)
+    let possible=true
+    try{visit(game,n)}catch{possible=false}
+    await write(path,{...game,visits:[n],left:[501-n,501]},'a',possible?200:403)
+    if(n<2)continue
+    const setup={...game,visits:[100,0,100,0,100,0,100-Math.floor(n/2),0,101-Math.ceil(n/2),0],left:[n,501]}
+    await write(path,setup)
+    await write(path,{...setup,visits:[...setup.visits,n],left:[0,501]},'a',checkout(n)?200:403)
+  }
+  console.log('Passed weekly start, undo, continuation, confirmation and 360 score decisions')
+}finally{
+  child.kill()
+  await closed
+}

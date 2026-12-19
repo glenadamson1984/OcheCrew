@@ -191,6 +191,17 @@ service cloud.firestore {
               && b.at in old.options && validTime(b.at)
               && b.prior == a.get('prior', []).concat([a.at])))));
       }
+      // A leg already in progress may finish after the Irish week closes.
+      function openingAllowed(a) {
+        return !id.matches('wk_.*')
+          || request.time < get(/databases/$(db)/documents/weekly/$(a.weeklyId)).data.closes;
+      }
+      function possibleVisit(points,remaining) {
+        return points is int && points >= 0 && points <= 180
+          && !(points in [163,166,169,172,173,175,176,178,179])
+          && (remaining != 0 || (points >= 2 && points <= 170
+            && !(points in [159,162,163,165,166,168,169])));
+      }
       function validChange(a,b) {
         let uid = request.auth.uid;
         let diff = b.diff(a).affectedKeys();
@@ -202,11 +213,13 @@ service cloud.firestore {
           || (diff.hasOnly(['status']) && n == 0 && a.status in ['invited','accepted'] && b.status == 'cancelled')
           || (a.status == 'accepted' && request.time >= a.at && a.confirmed.size() < 2 && (
             (diff.hasOnly(['visits','left']) && !(0 in a.left) && a.confirmed == [] && uid == a.players[n % 2]
-              && b.visits.size() == n+1 && b.visits[n] is int && b.visits[n] >= 0 && b.visits[n] <= 180
+              && (n > 0 || openingAllowed(a))
+              && b.visits.size() == n+1 && possibleVisit(b.visits[n],b.left[i])
               && b.left is list && b.left.size() == 2 && b.left[1-i] == a.left[1-i]
               && b.left[i] == a.left[i] - b.visits[n] && b.left[i] >= 0 && b.left[i] != 1
               && b.visits == a.visits.concat([b.visits[n]]))
             || (diff.hasOnly(['visits','confirmed','left']) && n > 0 && uid == a.players[(n-1) % 2]
+              && (n > 1 || openingAllowed(a))
               && b.confirmed == [] && b.left is list && b.left.size() == 2 && b.left[i] == a.left[i]
               && b.left[1-i] == a.left[1-i] + a.visits[n-1] && a.visits == b.visits.concat([a.visits[n-1]]))
             || (diff.hasOnly(['confirmed']) && 0 in a.left && !(uid in a.confirmed)
