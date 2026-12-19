@@ -5,6 +5,7 @@ import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import {checkout,visit} from '../score.mjs'
+import {weekBounds} from '../availability.mjs'
 
 const project='demo-ochecrew'
 const port='18739'
@@ -24,6 +25,7 @@ function token(uid){
 function value(x){
   if(x instanceof Date)return {timestampValue:x.toISOString()}
   if(Array.isArray(x))return {arrayValue:{values:x.map(value)}}
+  if(x&&typeof x==='object')return {mapValue:{fields:Object.fromEntries(Object.entries(x).map(([k,v])=>[k,value(v)]))}}
   return typeof x==='number'?{integerValue:String(x)}:{stringValue:x}
 }
 async function write(path,data,uid,expected=200){
@@ -73,6 +75,30 @@ try{
   await write('approvals/other',review,'host',403)
   await write('approvals/guest',review,'host')
   console.log('Passed cross-county welcome invitation, scoring, joint confirmation and admin approval')
+  // Use a future Irish week so the invitation stays valid on every test day.
+  const monday=new Date(now)
+  monday.setUTCDate(monday.getUTCDate()+15-(monday.getUTCDay()||7))
+  const weekOf=monday.toISOString().slice(0,10)
+  const [opens,closes]=weekBounds(weekOf).map(ms=>new Date(ms))
+  const weeklyId='island_'+weekOf+'_0',booking='fixtures/wk_'+weeklyId
+  await write('weekly/'+weeklyId,{weekOf,players:invite.players,opens,closes})
+  const weeklyInvite={...invite,at:opens,weekOf,weeklyId}
+  await write(booking,{...invite,at:opens},'host',403)
+  await write('fixtures/unlinked',weeklyInvite,'host',403)
+  await write(booking,{...weeklyInvite,at:new Date(+opens-1)},'host',403)
+  await write(booking,{...weeklyInvite,alternatives:[closes]},'host',403)
+  await write(booking,weeklyInvite,'host')
+  const booked={...weeklyInvite,status:'accepted'}
+  await write(booking,booked,'guest')
+  const revised=new Date(+closes-3600000)
+  await write(booking,{...booked,move:{by:'guest',options:[revised,closes]}},'guest',403)
+  await write(booking,{...booked,move:{by:'guest',options:[revised]}},'guest')
+  const changed={...booked,at:revised,prior:[opens]}
+  await write(booking,changed,'guest',403)
+  await write(booking,{...booked,at:revised},'host',403)
+  await write(booking,changed,'host')
+  await write('fixtures/separate',{...invite,at:closes},'host')
+  console.log('Passed weekly identity, Irish boundaries, rearrangement history and separate friendly')
   for(const [id,offset] of [['open',600000],['closed',-60000]]){
     await write('weekly/'+id,{players,closes:new Date(now+offset)})
     const fixture={...game,weeklyId:id,weekOf:'2026-12-14'}
