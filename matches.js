@@ -4,7 +4,7 @@ import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot
 import {visit,undo,checkout,recordLine,visitStats,replayLeg} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
-import {bookingKey,rearrange} from './rearrange.mjs'
+import {bookingKey,rearrange,counterTimes} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -152,48 +152,52 @@ function movePanel(card,record,m,change,now){
   node(panel,'summary',m.move?(mine?'Edit proposed times':'Suggest other times'):'Rearrange match')
   node(panel,'p','Choose up to three times in Ireland. This replaces any earlier request. Your booking stays in place until the other player accepts.')
   const form=node(panel,'form','')
-  const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
-  fields[0].required=true
-  panel.ontoggle=()=>{
-    if(!panel.open)return
-    fillTimes(fields[0],record.id,m.weekOf)
-    for(const o of Array.from(fields[0].options))if(Number(o.value)===m.at.toMillis())o.remove()
-    for(const field of fields.slice(1))field.replaceChildren(new Option('Optional',''),...Array.from(fields[0].children,g=>g.cloneNode(true)))
-    fields[0].prepend(new Option('Choose a time',''))
-    fields.forEach((field,i)=>field.value=m.move&&mine&&m.move.options[i]?String(m.move.options[i].toMillis()):'')
-  }
+  const choices=timeChoices(panel,form,record,m,mine?m.move.options:[])
   node(form,'button','Send request').className='primary'
   form.onsubmit=e=>{
     e.preventDefault()
-    act(()=>save('propose',fields.map(f=>f.value).filter(Boolean).map(Number)))
+    act(()=>save('propose',choices()))
   }
+}
+function timeChoices(panel,form,record,m,selected=[]){
+  const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
+  fields[0].required=true
+  const empty=node(form,'p',m.weeklyId?'No other free start times remain in this week. Contact the league admin for help.':'No other times are available in the next fortnight.')
+  panel.ontoggle=()=>{
+    if(!panel.open)return
+    fillTimes(fields[0],record.id,m.weekOf)
+    const excluded=times(m)
+    for(const o of Array.from(fields[0].options))if(excluded.includes(Number(o.value)))o.remove()
+    empty.hidden=fields[0].options.length>0
+    form.querySelector('button').disabled=!empty.hidden
+    for(const field of fields.slice(1))field.replaceChildren(new Option('Optional',''),...Array.from(fields[0].children,g=>g.cloneNode(true)))
+    fields[0].prepend(new Option('Choose a time',''))
+    fields.forEach((field,i)=>field.value=selected[i]?String(selected[i].toMillis()):'')
+  }
+  return ()=>fields.map(f=>f.value).filter(Boolean).map(Number)
 }
 function counterOffer(card,record,match){
   const panel=node(card,'details','')
   node(panel,'summary','Suggest a different time')
   const form=node(panel,'form','')
-  const select=node(node(form,'label','New time in Ireland'),'select','')
-  select.required=true
-  panel.ontoggle=()=>{if(panel.open)fillTimes(select,null,match.weekOf)}
-  node(form,'p','Sending replaces this invitation. Your opponent must accept the new time and you will throw first.')
-  node(form,'button','Send new time').className='primary'
+  node(form,'p','Offer up to three new times in Ireland. This replaces the invitation. Your opponent must accept one time and you will throw first.')
+  const choices=timeChoices(panel,form,record,match)
+  node(form,'button','Send new times').className='primary'
   form.onsubmit=e=>{
     e.preventDefault()
-    const at=Number(select.value)
-    if(at<=Date.now()||records.some(r=>overlaps(times(r.data(),Date.now()),at))){
-      fillTimes(select,null,match.weekOf)
-      return notice('That time is unavailable. Choose a new time.')
-    }
+    const values=choices()
     const opponent=Array.from($('opponent')?.options||[]).find(o=>o.value===match.players[0])
     if(!opponent)return notice('Opponent unavailable. Refresh to check your county roster.')
     const replacement=match.weeklyId?record.ref:doc(fixtures)
     act(()=>runTransaction(db,async tx=>{
       const current=(await tx.get(record.ref)).data()
       if(current?.status!=='invited'||bookingKey(current)!==bookingKey(match))throw Error('This invitation has changed. Check your fixtures.')
+      const others=records.filter(r=>r.id!==record.id).map(r=>r.data())
+      const offer=counterTimes(current,uid,values,others,Date.now(),t=>Timestamp.fromMillis(t))
       if(!match.weeklyId)tx.update(record.ref,{status:'cancelled'})
       tx.set(replacement,{players:[uid,opponent.value],names:[profile.alias,opponent.dataset.alias],
         ...(match.weeklyId?{weeklyId:match.weeklyId,weekOf:match.weekOf}:{}),
-        at:Timestamp.fromMillis(at),status:'invited',visits:[],left:[501,501],confirmed:[],alternatives:[]})
+        ...offer,status:'invited',visits:[],left:[501,501],confirmed:[]})
     }))
   }
 }

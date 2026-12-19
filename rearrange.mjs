@@ -5,20 +5,31 @@ export function rearrange(m,uid,action,values,records,now,stamp){
   if(m.status!=='accepted'||!m.players.includes(uid)||m.visits.length||m.confirmed.length)
     throw Error('Only an unplayed booking can be rearranged.')
   if(action==='dismiss'&&m.move)return {move:null}
-  if(!['propose','accept'].includes(action)||!values.length||values.length>3||
-    new Set(values).size!==values.length)throw Error('Choose up to three different times.')
-  const reserved=records.flatMap(r=>times(r,now))
-  for(const at of values){
-    if(m.weeklyId&&!inWeek(m.weekOf,at))throw Error('Choose a time within the assigned week.')
-    if(!Number.isSafeInteger(at)||at<=now||at>=now+31*86400000||
-      at===m.at.toMillis()||overlaps(reserved,at))
-      throw Error('Choose a different future time that is free in your fixtures.')
-  }
+  if(!['propose','accept'].includes(action))throw Error('Unknown booking change.')
+  validateTimes(m,values,records,now,[m.at.toMillis()])
   if(action==='propose')return {move:{by:uid,options:values.map(t=>stamp(t))}}
   if(values.length!==1||!m.move||m.move.by===uid||
     !m.move.options.some(t=>t.toMillis()===values[0]))
     throw Error('Only the other player can accept an offered time.')
   return {at:stamp(values[0]),move:null,prior:[...(m.prior||[]),m.at]}
+}
+
+export function counterTimes(m,uid,values,records,now,stamp){
+  if(m.status!=='invited'||m.players[1]!==uid)throw Error('Only the invited player can suggest other times.')
+  validateTimes(m,values,records,now,times(m))
+  return {at:stamp(values[0]),alternatives:values.slice(1).map(t=>stamp(t))}
+}
+
+function validateTimes(m,values,records,now,excluded){
+  if(!values.length||values.length>3||
+    new Set(values).size!==values.length)throw Error('Choose up to three different times.')
+  const reserved=records.flatMap(r=>times(r,now))
+  for(const at of values){
+    if(m.weeklyId&&!inWeek(m.weekOf,at))throw Error('Choose a time within the assigned week.')
+    if(!Number.isSafeInteger(at)||at<=now||at>=now+31*86400000||
+      excluded.includes(at)||overlaps(reserved,at))
+      throw Error('Choose a different future time that is free in your fixtures.')
+  }
 }
 
 export function bookingKey(m){

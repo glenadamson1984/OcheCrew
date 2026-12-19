@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {rearrange,bookingKey} from '../rearrange.mjs'
+import {rearrange,bookingKey,counterTimes} from '../rearrange.mjs'
 import {weekBounds} from '../availability.mjs'
 test('weekly alternatives respect both Irish clock changes and the exclusive end',()=>{
   for(const [weekOf,hours] of [['2027-03-22',167],['2027-10-25',169]]){
@@ -16,6 +16,18 @@ test('weekly alternatives respect both Irish clock changes and the exclusive end
 })
 const stamp=t=>({toMillis:()=>t}),hour=3600000
 const m={status:'accepted',players:['a','b'],at:stamp(hour),visits:[],confirmed:[]}
+test('counteroffers replace only the original invitation and stay in its Irish week',()=>{
+  const weekOf='2027-03-22',[start,end]=weekBounds(weekOf)
+  const invite={...m,status:'invited',weeklyId:'p',weekOf,at:stamp(start+hour/2),alternatives:[stamp(start+2*hour)]}
+  const send=(values,others=[],uid='b')=>counterTimes(invite,uid,values,others,start-1000,stamp)
+  const result=send([start,start+hour,end-hour])
+  assert.equal(result.at.toMillis(),start)
+  assert.deepEqual(result.alternatives.map(t=>t.toMillis()),[start+hour,end-hour])
+  for(const values of [[],[start,start],[end],[start-1],[start+2*hour],[start+hour/2],[start,start+hour,start+3*hour,end-hour]])
+    assert.throws(()=>send(values))
+  assert.throws(()=>send([start],[],'a'))
+  assert.throws(()=>send([start],[{...m,at:stamp(start+hour/2)}]))
+})
 const change=(match,user,action,values=[],others=[])=>rearrange(match,user,action,values,others,0,stamp)
 const proposed={...m,...change(m,'a','propose',[2*hour,3*hour])}
 test('a request holds the original booking until the opponent accepts one option',()=>{
