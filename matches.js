@@ -242,6 +242,15 @@ function choosePurpose(){
   $('moreTimes').open=!!second
   $('hoursHint').textContent=first?'These times matched both players when paired. Check them before sending.':'Choose an available time in this week. If none remain, play a separate friendly.'
 }
+function focusFixture(id){
+  const target=Array.from(document.querySelectorAll('article[data-fixture]')).find(el=>el.dataset.fixture===id)
+  if(!target)return false
+  if(target.parentElement===$('history'))$('history').closest('details').open=true
+  target.tabIndex=-1
+  target.focus({preventScroll:true})
+  target.scrollIntoView({block:'start'})
+  return true
+}
 function showWeek(){
   const box=$('weekly')
   const old=new Map(Array.from(box.children,el=>[el.dataset.pair,el]))
@@ -285,12 +294,7 @@ function showWeek(){
       const jump=node(card,'button',action)
       jump.type='button'
       jump.onclick=()=>{
-        const target=Array.from(document.querySelectorAll('article[data-fixture]')).find(el=>el.dataset.fixture===linked.id)
-        if(!target)return notice('Refresh My Fixtures to see the latest booking.')
-        if(target.parentElement===$('history'))$('history').closest('details').open=true
-        target.tabIndex=-1
-        target.focus({preventScroll:true})
-        target.scrollIntoView({block:'start'})
+        if(!focusFixture(linked.id))notice('Refresh My Fixtures to see the latest booking.')
       }
       continue
     }
@@ -732,6 +736,7 @@ async function start(){
       $('book').open=false
     })
   }
+  let requested=location.hash.match(/^#fixture=(wk_[a-zA-Z0-9_-]+)$/)?.[1]
   onSnapshot(query(fixtures,where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
     if(sessionEnded||auth.currentUser?.uid!==uid||snapshot.metadata.hasPendingWrites)return
     records=snapshot.docs.sort((a,b)=>a.data().at.toMillis()-b.data().at.toMillis())
@@ -744,6 +749,13 @@ async function start(){
       if(section.childElementCount||location.hash==='#weekly')section.scrollIntoView()
     }
     if(!busy)notice('')
+    if(requested){
+      if(focusFixture(requested))requested=null
+      else if(!snapshot.metadata.fromCache){
+        requested=null
+        notice('This weekly booking is unavailable. Check your current pairings above.')
+      }
+    }
   },()=>{closeRoom();notice('Fixtures unavailable. Check your sign-in and reload.')})
 }
 start().catch(()=>notice('Could not load your county. Check your connection and sign in again.'))

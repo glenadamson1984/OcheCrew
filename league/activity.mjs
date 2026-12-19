@@ -35,10 +35,16 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   return [3,...bookingStep(match)]
 
   function bookingStep(game){
-    if(replayLeg(game).error)return ['Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match','matches.html']
-    if(!game.left.includes(0))return ['Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking','matches.html#active']
-    if(game.confirmed.includes(uid))return ['Waiting for your opponent','You’ve confirmed the result. The match counts when your opponent confirms too.','View result','matches.html#active']
-    return ['Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score','matches.html#active']
+    const href='matches.html#fixture='+encodeURIComponent('wk_'+game.weeklyId)
+    if(replayLeg(game).error)return ['Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match',href]
+    if(!game.visits.length&&game.move?.options.some(t=>t.toMillis()>now)){
+      if(game.move.by===uid)return ['Time change requested','Your original booking stands until your opponent accepts a new time.','View my request',href]
+      return ['Review a time change','Your opponent suggested a different time. Accept a new time or keep your original booking.','Review times',href]
+    }
+    if(game.at.toMillis()>now)return ['Weekly match booked','Scoring opens at the agreed time. Save the booking to your calendar or request a change if you can’t make it.','Open my booking',href]
+    if(!game.left.includes(0))return ['Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking',href]
+    if(game.confirmed.includes(uid))return ['Waiting for your opponent','You’ve confirmed the result. The match counts when your opponent confirms too.','View result',href]
+    return ['Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score',href]
   }
 }
 

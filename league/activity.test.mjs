@@ -61,6 +61,17 @@ test('weekly participation counts distinct players, repeat weeks and Irish summe
   assert.deepEqual(weeklyActivity(docs,included,now+1000),{first:3,returning:2,current:0,matches:0,waiting:[]})
   assert.deepEqual(weeklyActivity(docs,new Set(['b','c']),now),{first:0,returning:0,current:0,matches:0,waiting:['b','c']})
 })
+test('the first booking opens the exact weekly fixture and prioritises pending time changes',()=>{
+  const at={toMillis:()=>now-1200000}
+  const step=(move,uid='a')=>firstMatchStep([leg('island_2027-03-22_1',undefined,undefined,
+    {visits:[],left:[501,501],confirmed:[],at,move})],uid,true,[],now-3600000)
+  const move={by:'b',options:[{toMillis:()=>now-60000}]}
+  assert.equal(step()[1],'Weekly match booked')
+  assert.equal(step(move)[1],'Review a time change')
+  assert.equal(step(move,'b')[1],'Time change requested')
+  assert.equal(step(move)[4],'matches.html#fixture=wk_island_2027-03-22_1')
+  assert.equal(step({...move,options:[{toMillis:()=>now-7200000}]})[1],'Weekly match booked')
+})
 test('first match guide separates approval, invitations, play and mutual confirmation',()=>{
   const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned?[{players:['a','b'],weekOf:'2027-03-22'}]:[],now)
   assert.equal(step([],false)[0],1)
@@ -85,7 +96,7 @@ test('second-week guidance advances from a fresh pairing to a booking and disapp
   assert.equal(step([],[{...pair,weekOf:'2027-03-15'},{...pair,players:['c','b']}])[0],4)
   assert.equal(step([{...leg('friend'),id:'friendly'}])[4],'matches.html#weekly')
   const next=change=>leg('two',pair.players,pair.weekOf,change)
-  assert.equal(step([next({visits:[],left:[501,501],confirmed:[]})])[4],'matches.html#active')
+  assert.equal(step([next({visits:[],left:[501,501],confirmed:[]})])[4],'matches.html#fixture=wk_two')
   assert.match(step([next({confirmed:['c']})])[1],/Confirm your result/)
   assert.match(step([next({confirmed:['a']})])[1],/Waiting/)
   assert.equal(step([next({})]),null)
