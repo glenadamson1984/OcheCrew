@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureSummary,reviewAfter,weeklyAction} from '../availability.mjs'
+import {fixtureSummary,reviewAfter,weeklyAction,closedOffer} from '../availability.mjs'
 
 const now=Date.parse('2027-06-07T17:00:00Z')
 const at=h=>({toMillis:()=>now+h*3600000})
@@ -44,6 +44,14 @@ test('player summary picks nearest accepted Irish start and valid incoming offer
   assert.match(summary[1],/Anne.*19:00/)
   assert.equal(fixtureSummary(matches,'a',now).length,1)
   assert.deepEqual(fixtureSummary(matches,'c',now),[])
+})
+test('unaccepted weekly offers stay open for counteroffers until the Irish week ends',()=>{
+  const m={...game,status:'invited',weeklyId:'week',weekOf:'2027-10-25'}
+  const end=Date.parse('2027-11-01T00:00Z')
+  assert.equal(closedOffer(m,end-1),false)
+  assert.equal(closedOffer(m,end),true)
+  for(const patch of [{weeklyId:null},{status:'accepted'},{status:'cancelled'}])
+    assert.equal(closedOffer({...m,...patch},end),false)
 })
 test('Irish summer midnight archives only weekly bookings with no recorded visit',()=>{
   const match={...game,weeklyId:'w',weekOf:'2027-06-07',visits:[]}

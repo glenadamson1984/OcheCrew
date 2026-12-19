@@ -12,6 +12,9 @@ export function overlaps(reserved,at){
 }
 
 const startLabel=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+export function closedOffer(m,now){
+  return !!m.weeklyId&&!!m.weekOf&&m.status==='invited'&&now>=weekBounds(m.weekOf)[1]
+}
 export function missedStart(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='accepted'&&!m.visits?.length&&
     !m.confirmed.length&&now>=weekBounds(m.weekOf)[1]

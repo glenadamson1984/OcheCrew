@@ -6,7 +6,7 @@ import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
-import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -196,7 +196,7 @@ function counterOffer(card,record,match){
     }))
   }
 }
-let weekly=[]
+let weekly=[],weekTimer
 function purposes(selected=''){
   const select=$('purpose')
   if(!select)return
@@ -205,7 +205,9 @@ function purposes(selected=''){
     if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now())
       select.add(new Option('Weekly · '+pair.weekOf,pair.id))
   }
-  select.value=selected
+  if(selected===null)select.selectedIndex=-1
+  else select.value=selected
+  if(select.selectedIndex<0)$('purposeHint').textContent='This weekly pairing is no longer available. Choose a match type again.'
 }
 function choosePurpose(){
   const pair=weekly.find(p=>p.id===$('purpose').value)
@@ -222,9 +224,16 @@ function showWeek(){
   const old=new Map(Array.from(box.children,el=>[el.dataset.pair,el]))
   for(const el of [...box.childNodes])if(el.nodeType===3)el.remove()
   let index=0
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(new Date())
+  clearTimeout(weekTimer)
+  const now=Date.now()
+  const purpose=$('purpose')
+  if(purpose&&Array.from(purpose.options).some(o=>o.value&&weekly.some(p=>p.id===o.value&&p.closes?.toMillis()<=now)))
+    purposes(purpose.selectedIndex<0?null:purpose.value)
+  let deadline=Infinity
   for(const pair of weekly){
-    if(Date.parse(today)-Date.parse(pair.weekOf)>=7*86400000)continue
+    const end=weekBounds(pair.weekOf)[1]
+    if(now>=end)continue
+    deadline=Math.min(deadline,end)
     const side=1-pair.players.indexOf(uid),other=pair.players[side]
     if(!Array.from($('opponent')?.options||[]).some(o=>o.value===other))continue
     const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
@@ -277,6 +286,7 @@ function showWeek(){
     }
   }
   for(const card of old.values())card.remove()
+  if(Number.isFinite(deadline))weekTimer=setTimeout(render,Math.min(2147483647,deadline-now+50))
 }
 function draftWelcome({target,slots,checked}){
   const current=records.find(r=>{
@@ -337,10 +347,11 @@ function render(){
     const m=record.data(), me=m.players.indexOf(uid), at=m.at.toMillis()
     const over=m.confirmed.length===2, cancelled=m.status==='cancelled'
     const expired=missedStart(m,now)
-    const finished=over||cancelled||expired
+    const unanswered=closedOffer(m,now)
+    const finished=over||cancelled||expired||unanswered
     const previous=existing.get(record.id)
     const reviewAt=reviewAfter(m)
-    if(reviewAt!==null&&!expired)next=Math.min(next,weekBounds(m.weekOf)[1])
+    if(!finished&&m.weeklyId&&(reviewAt!==null||m.status==='invited'))next=Math.min(next,weekBounds(m.weekOf)[1])
     if(reviewAt!==null&&reviewAt>now)next=Math.min(next,reviewAt)
     const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
@@ -398,7 +409,14 @@ function render(){
     node(report,'p','Leave the call if you feel unsafe. Leave disputed scores unconfirmed. Describe what happened without sharing recordings or passwords.')
     node(report,'a','Open email report to info@ochecrew.com ↗').href='mailto:info@ochecrew.com?subject=OcheCrew%20match%20report&body='+encodeURIComponent('Fixture '+record.id+' · '+clock.format(at)+'\nWhat happened?\n')
     node(report,'p','Reference '+record.id+' · Review the email and press Send to submit.')
-    if(expired)continue
+    if(expired||unanswered){
+      if(unanswered){
+        node(card,'strong','Invitation closed · No time agreed')
+        node(card,'p','The week ended without an accepted booking. No forfeit applies. You can still invite this player to a friendly.')
+        for(const time of times(m))node(card,'p','Offered · '+clock.format(time)+' · Ireland')
+      }else node(card,'p','Booked · '+clock.format(at)+' · Ireland')
+      continue
+    }
     const round=series.get(record.id)
     if(round){
       const line='Best of '+round.bestOf+' · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
@@ -530,7 +548,7 @@ function render(){
   $('record').textContent=recordLine(resultRecords(records,series).map(record=>record.data()),uid)
   const summary=seriesRecord(records,uid,series)
   if(summary)$('record').prepend(summary,document.createElement('br'))
-  $('historyTitle').textContent='Results, missed starts and cancellations ('+$('history').childElementCount+')'
+  $('historyTitle').textContent='Match and invitation history ('+$('history').childElementCount+')'
   if(!$('active').childElementCount)node($('active'),'p',$('invite')?'No upcoming matches. Propose a time above or invite someone from your player area.':'No upcoming matches yet.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))
 }
@@ -600,7 +618,7 @@ async function start(){
   }
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
     weekly=snapshot.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
-    if($('purpose'))purposes($('purpose').value)
+    if($('purpose'))purposes($('purpose').selectedIndex<0?null:$('purpose').value)
     showWeek()
   },()=>{$('weekly').textContent='Weekly pairings unavailable. You can still arrange a match below.'})
   if($('invite'))$('invite').onsubmit=e=>{
