@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots} from '../availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
@@ -16,6 +16,17 @@ test('welcome offers use both weekly calendars, Irish time and reservations from
   assert.deepEqual(welcomeSlots(all,all,[],earlier),[monday,monday+5*3600000,monday+29*3600000])
 })
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
+test('last new weekly slot follows Irish clock changes without closing existing offers early',()=>{
+  for(const [weekOf,last] of [['2027-03-22','2027-03-28T21:59Z'],['2027-10-25','2027-10-31T22:59Z']]){
+    const cutoff=Date.parse(last)
+    assert.equal(lastWeeklyOffer(weekOf),cutoff)
+    const pair={id:'round',weekOf,players:['a','b'],names:['Amy','Ben'],at:slot(cutoff+60000)}
+    const prompt=(now,fixtures=[])=>pairingPrompts([pair],'b',hours,fixtures,now)[0]
+    assert.match(prompt(cutoff),/Choose a time/)
+    assert.match(prompt(cutoff+1),/No new start times/)
+    assert.match(prompt(cutoff+1,[{...pair,status:'invited',weeklyId:'round'}]),/Reply to invitation/)
+  }
+})
 test('player dashboard shows current and upcoming pairings including pending invitations',()=>{
   const pair={id:'round1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
   const old={...pair,weekOf:'2027-05-31'}

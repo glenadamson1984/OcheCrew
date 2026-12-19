@@ -17,9 +17,13 @@ const startLabel=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekd
 export function closedOffer(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='invited'&&now>=weekBounds(m.weekOf)[1]
 }
+// New offers use whole hours with a minute of lead time. Existing offers can
+// still be accepted until their start, even after the last new slot disappears.
+export function lastWeeklyOffer(weekOf){
+  return weekBounds(weekOf)[1]-3600000-60000
+}
 export function noWeeklySlotsLeft(m,now){
-  const nextHour=Math.ceil((now+60000)/3600000)*3600000
-  return !!m.weeklyId&&nextHour>=weekBounds(m.weekOf)[1]
+  return !!m.weeklyId&&now>lastWeeklyOffer(m.weekOf)
 }
 export function missedStart(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='accepted'&&!m.visits?.length&&
@@ -98,6 +102,7 @@ export function pairingPrompts(pairs,uid,hours,matches,now){
       const time=booking.status==='accepted'?startLabel.format(booking.at.toMillis())+' · ':''
       return label+time+weeklyAction(booking,uid,now)
     }
+    if(now>lastWeeklyOffer(pair.weekOf))return label+'No new start times remain this week'
     const [first]=weeklySlots(pair,hours,matches,now)
     return label+(first?'Suggested '+startLabel.format(first):'Choose a time together')
   })

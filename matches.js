@@ -10,7 +10,7 @@ import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,clos
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft} from './availability.mjs'
+import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
 
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
@@ -209,7 +209,7 @@ function purposes(selected=''){
   select.replaceChildren(new Option('Friendly or welcome',''))
   let newPair=false
   for(const pair of weekly){
-    if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now()){
+    if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now()&&Date.now()<=lastWeeklyOffer(pair.weekOf)){
       select.add(new Option('Weekly · '+pair.weekOf,pair.id))
       if(!previous.has(pair.id))newPair=true
     }
@@ -259,7 +259,7 @@ function showWeek(){
   clearTimeout(weekTimer)
   const now=Date.now()
   const purpose=$('purpose')
-  if(purpose&&Array.from(purpose.options).some(o=>o.value&&weekly.some(p=>p.id===o.value&&p.closes?.toMillis()<=now)))
+  if(purpose&&Array.from(purpose.options).some(o=>o.value&&weekly.some(p=>p.id===o.value&&now>lastWeeklyOffer(p.weekOf))))
     purposes(needsPurpose()?null:purpose.value)
   let deadline=Infinity
   for(const pair of weekly){
@@ -273,7 +273,9 @@ function showWeek(){
     const existing=linked?.data()
     const action=weeklyAction(existing,uid,Date.now())
     const slots=booked?[]:weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now())
-    const version=JSON.stringify([pair,slots,action,linked?.id,existing?.at?.toMillis()])
+    const cutoff=lastWeeklyOffer(pair.weekOf)
+    if(now<=cutoff)deadline=Math.min(deadline,cutoff+1)
+    const version=JSON.stringify([pair,slots,action,linked?.id,existing?.at?.toMillis(),now>cutoff])
     const previous=old.get(pair.id)
     old.delete(pair.id)
     if(previous?.dataset.version===version){
@@ -299,6 +301,7 @@ function showWeek(){
       continue
     }
     if(!pair.opens||!pair.closes){node(card,'p','This older pairing has no verified dates. Contact the league admin.');continue}
+    if(now>cutoff){node(card,'p','No new start times remain this week. No automatic forfeit applies. Contact the league admin if you need help.');continue}
     node(card,'p',slots.length?'Suggested when paired · '+slots.map(at=>clock.format(at)).join(' or ')+' · Ireland. Both players still need to agree.':'Arrange a time together using a match invitation.')
     const open=node(card,'button','Review invitation')
     open.onclick=()=>{
@@ -727,6 +730,7 @@ async function start(){
     const warning=pair?'':(weeklyVerified?'':'Weekly pairings could not be verified. ')+'This invitation leaves any weekly fixture open.\n\n'
     const options=proposed.map(t=>'• '+clock.format(t)).join('\n')
     if(!confirm(warning+kind+'\n\nSend invitation to '+opponent+'?\nIrish time\n'+options+'\n\nYour opponent must accept one time to book the match.'))return
+    if(pair&&Date.now()>lastWeeklyOffer(pair.weekOf))return notice('No new start times remain for this weekly fixture.')
     if(proposed.some(t=>t<=Date.now()))return notice('A proposed time has passed. Choose future start times.')
     act(async()=>{
       const invitation={players:[uid,other],names:[profile.alias,opponent],

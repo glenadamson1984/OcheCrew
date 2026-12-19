@@ -1,5 +1,5 @@
 import {confirmedLeg,replayLeg} from '../score.mjs'
-import {weekBounds,missedStart,times,reviewAfter,noWeeklySlotsLeft} from '../availability.mjs'
+import {weekBounds,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
 
 function weeklyEnd(record,m){
   if(!m?.weeklyId||record.id!=='wk_'+m.weeklyId)return null
@@ -24,9 +24,12 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   const played=new Set(weekly.filter(m=>m.at.toMillis()<=now&&confirmedLeg(m)).map(m=>m.weekOf))
   if(played.size>1)return null
   const firstWeek=played.values().next().value
-  const assigned=assignments.some(pair=>pair.players.includes(uid)&&
+  const upcoming=assignments.filter(pair=>pair.players.includes(uid)&&
     (!firstWeek||pair.weekOf>firstWeek)&&weekBounds(pair.weekOf)[1]>now)
+  const assigned=upcoming.length>0
   const match=weekly.find(m=>(!firstWeek||m.weekOf>firstWeek)&&!missedStart(m,now))
+  if(!match&&assigned&&upcoming.every(pair=>now>lastWeeklyOffer(pair.weekOf)))
+    return [firstWeek?5:2,'No new start times remain','The last booking slot has passed. Open your weekly pairing for details. No automatic forfeit applies.','Open weekly fixtures','matches.html#weekly']
   if(match?.status==='invited'){
     const step=firstWeek?5:2
     const incoming=match.players[1]===uid

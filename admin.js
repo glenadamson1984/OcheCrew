@@ -2,7 +2,7 @@ import {welcomeOpponent,divisionMoves,nextDivisions,divisionThreshold,introducti
 import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {cleanExpired} from './chat-store.mjs'
-import {weekBounds,bookingReview} from './availability.mjs'
+import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
@@ -340,8 +340,12 @@ async function dashboard(user){
   $('status').textContent='All-island pre-season · 32 counties'
   main.hidden=false
 }
+function checkDrawTime(weekOf){
+  if(Date.now()>lastWeeklyOffer(weekOf))throw Error('No start times remain for this week. Choose a later week and preview again.')
+}
 async function plan(){
   const weekOf=$('week').value,mode=$('mode').value,round=mode==='intro'?1:Number($('round').value)
+  checkDrawTime(weekOf)
   if(!Number.isInteger(round)||round<1||round>999)throw Error('Choose a valid round number.')
   const start=weekOffset(weekOf,1-round)
   const key='island_'+weekOf
@@ -519,6 +523,7 @@ form.onsubmit=async e=>{
         if(fresh.mode!==preview.mode||fresh.rotation!==preview.rotation||JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Roster or availability changed. Preview the round again.')
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
+          checkDrawTime(weekOf)
           tx.set(ref,{weekOf,round,mode:preview.mode,count:pairs.length,start:preview.start,...(round===1?{seeds:preview.seeds}:{}),
             ...(preview.mode==='intro'?{rotation:preview.rotation,games:pairs.map(({players})=>({players})),byes:preview.byeIds}:{})})
           const [opens,closes]=weekBounds(weekOf).map(t=>Timestamp.fromMillis(t))
