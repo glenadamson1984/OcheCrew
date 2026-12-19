@@ -1,4 +1,4 @@
-import {lifetime,messageBody,reportLink,timeline} from './chat-model.mjs'
+import {lifetime,messageBody,reportLink,timeline,earlierUnread} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -35,12 +35,22 @@ export function conversation(store,{title,uid,other,key,closes}){
   const help=add(panel,'small','Report opens an email draft. Include the relevant text if you want it reviewed. Avoid sharing personal contact details.')
   let rows=[],seen=0,timer,revision=0,count=20,stopped=false,unsubscribe
   const cache=new Map(),purging=new Set()
+  // A chat can stay open inside a collapsed admin section or a hidden player card.
+  let visibleLog=typeof IntersectionObserver==='undefined'
+  const observer=visibleLog?null:new IntersectionObserver(entries=>{
+    const visible=entries.at(-1).isIntersecting
+    if(visible===visibleLog)return
+    visibleLog=visible
+    draw()
+  })
+  observer?.observe(list)
   try{seen=Number(sessionStorage.getItem(key))||0}catch{}
   function stop(reason){
     stopped=true
     clearTimeout(timer)
     revision++
     unsubscribe?.()
+    observer?.disconnect()
     cache.clear()
     input.value=''
     list.replaceChildren()
@@ -67,11 +77,14 @@ export function conversation(store,{title,uid,other,key,closes}){
     unreadCount(unread)
     if(!panel.open){list.replaceChildren();cache.clear();return}
     older.hidden=active.length<=count
+    const earlier=earlierUnread(active,count,uid,seen)
+    older.textContent=earlier?'Show earlier messages · '+earlier+' unread':'Show earlier messages'
     const visible=active.slice(-count)
     for(const el of [...list.children])if(!visible.some(row=>row.id===el.dataset.id))el.remove()
+    if(!visibleLog||document.hidden)return
     if(!visible.length){add(list,'p','No messages yet.');return}
     const results=await Promise.allSettled(visible.map(row=>cache.get(row.id)??store.read(row.id)))
-    if(rev!==revision||stopped||!panel.open)return
+    if(rev!==revision||stopped||!panel.open||document.hidden||!visibleLog)return
     const fragment=document.createDocumentFragment()
     let complete=true
     visible.forEach((row,i)=>{
@@ -89,7 +102,7 @@ export function conversation(store,{title,uid,other,key,closes}){
     })
     list.replaceChildren(fragment)
     if(count===20)list.scrollTop=list.scrollHeight
-    if(complete&&!document.hidden){
+    if(complete&&!earlier&&list.getClientRects().length){
       seen=visible.at(-1).sent
       try{sessionStorage.setItem(key,String(seen))}catch{}
       unreadCount(0)

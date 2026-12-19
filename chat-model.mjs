@@ -19,3 +19,7 @@ export function reportLink(id){
   return 'mailto:info@ochecrew.com?subject=Message%20report&body='+encodeURIComponent(
     'Message reference '+id+'\nPlease describe what happened. Include only the relevant text you want the admin to see.\n')
 }
+export function earlierUnread(active,count,uid,seen){
+  return active.slice(0,Math.max(0,active.length-count))
+    .filter(row=>row.sender!==uid&&row.sent>seen).length
+}

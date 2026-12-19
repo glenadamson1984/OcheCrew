@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {timeline,lifetime,messageBody,reportLink} from '../chat-model.mjs'
+import {timeline,lifetime,messageBody,reportLink,earlierUnread} from '../chat-model.mjs'
+test('opening the latest chat page cannot clear unread messages on earlier pages',()=>{
+  const rows=Array.from({length:24},(_,i)=>({sender:i===2?'me':'other',sent:i+1}))
+  assert.equal(earlierUnread(rows,20,'me',0),3)
+  assert.equal(earlierUnread(rows,20,'me',2),1)
+  assert.equal(earlierUnread(rows,20,'me',4),0)
+  assert.equal(earlierUnread(rows,40,'me',0),0)
+})
 test('each message expires individually at 14 days, regardless of later replies',()=>{
   const now=2000000000,cut=now-14*86400000
   assert.equal(lifetime,14*86400000)
