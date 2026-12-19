@@ -12,7 +12,7 @@ export function inFixtureWeek(monday,instant){
 // Private review only. A future trusted publisher must reserve each result ID
 // atomically across seasons before invitations go out. This browser calculation
 // cannot grant authority, change a schedule or label existing friendlies.
-export function competitionPlan({phase,seasonId,ids,county,bestOf,firstMonday}){
+export function competitionPlan({phase,seasonId,ids,county,bestOf,firstMonday,event}){
   if(phase!=='competitive'||typeof seasonId!=='string'||!seasonId.trim())
     throw Error('Choose an explicit competitive season.')
   if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length||
@@ -30,7 +30,7 @@ export function competitionPlan({phase,seasonId,ids,county,bestOf,firstMonday}){
       fixtures.push({slot:round+'-'+(i+1),round,players:game.players,bestOf,...dates})
     }
   }
-  return {phase,seasonId,county,ids:[...ids],fixtures,byes,rounds}
+  return {phase,seasonId,county,event,ids:[...ids],fixtures,byes,rounds}
 }
 
 // Links come from a private schedule snapshot, never from a result or player

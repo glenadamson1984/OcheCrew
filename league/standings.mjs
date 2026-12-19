@@ -5,7 +5,7 @@ import {projection,countyCutoff} from './season.mjs'
 // Read-only calculation for a single round robin. The caller must supply a
 // trusted competitive schedule, including the exact result IDs authorised
 // for that season. Never link invitations by matching names or dates.
-export function confirmedStandings({phase,ids,fixtures,county},records,blocked=new Map()){
+export function confirmedStandings({phase,ids,fixtures,county,event},records,blocked=new Map()){
   if(phase!=='competitive')throw Error('Only competitive seasons have standings.')
   const roster=new Set(ids)
   if(roster.size!==ids.length||ids.some(id=>typeof id!=='string'||!id))
@@ -70,5 +70,5 @@ export function confirmedStandings({phase,ids,fixtures,county},records,blocked=n
   const outstanding=fixtures.length-picks.size
   const complete=ids.length>=2&&!outstanding&&pairs.size===ids.length*(ids.length-1)/2
   const local=Number.isInteger(county)&&county>=0&&county<32
-  return {rows,outstanding,complete,review,cutoff:local&&complete?countyCutoff(rows):null}
+  return {rows,outstanding,complete,review,cutoff:event==='county-qualifier'&&local&&complete?countyCutoff(rows):null}
 }

@@ -104,11 +104,11 @@ export function placementStats(matches){
 
 // Projections are local to the preview and cannot award points to real accounts.
 export function countyCutoff(rows){
-  if(rows.length<5||rows.some(row=>!row.played))return null
-  const boundary=rows[4].points
+  if(rows.length<2||rows.some(row=>row.played!==rows.length-1))return null
+  const boundary=rows[1].points
   const above=rows.filter(r=>r.points>boundary)
   const level=rows.filter(r=>r.points===boundary)
-  if(above.length+level.length===5)return {top:[...above,...level],tied:[]}
+  if(above.length+level.length===2)return {top:[...above,...level],tied:[]}
   return {top:above,tied:level}
 }
 

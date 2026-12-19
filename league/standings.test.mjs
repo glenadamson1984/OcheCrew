@@ -10,8 +10,8 @@ test('private result examples withhold cutoff until every fixture counts',()=>{
     assert.equal(sampleReview(mode).accepted,14)
     assert.equal(sampleReview(mode).cutoff,null)
   }
-  assert.deepEqual(sampleReview('confirmed').cutoff.top.map(r=>r.id),['A','B','C','D','E'])
-  assert.deepEqual(sampleReview('tie').cutoff.tied.map(r=>r.id),['D','E','F'])
+  assert.deepEqual(sampleReview('confirmed').cutoff.top.map(r=>r.id),['A','B'])
+  assert.deepEqual(sampleReview('tie').cutoff.tied.map(r=>r.id),['B','C','D'])
 })
 
 const id='abcdefghijklmnopqrst'
@@ -89,14 +89,16 @@ test('county cutoff needs every unique pairing and handles a shared final place'
   for(const [i,a] of ids.entries())for(const b of ids.slice(i+1)){
     const resultId=String(fixtures.length).padStart(20,'0')
     fixtures.push({players:[a,b],resultId,bestOf:1})
-    records.push(leg(resultId,[a,b],a==='d'&&b==='f'?b:a))
+    records.push(leg(resultId,[a,b],a==='b'&&b==='d'?b:a))
   }
-  const draft={...season,ids,fixtures,county:0}
+  const draft={...season,ids,fixtures,county:0,event:'county-qualifier'}
+  assert.equal(confirmedStandings({...draft,event:undefined},records).cutoff,null)
+  assert.equal(confirmedStandings({...draft,event:'weekly'},records).cutoff,null)
   assert.equal(confirmedStandings(draft,records.slice(1)).cutoff,null)
   assert.equal(confirmedStandings({...draft,fixtures:fixtures.slice(1)},records).cutoff,null)
   assert.equal(confirmedStandings({...draft,county:null},records).cutoff,null)
   const result=confirmedStandings(draft,records)
   assert.equal(result.complete,true)
-  assert.deepEqual(result.cutoff.tied.map(r=>r.id),['d','e','f'])
+  assert.deepEqual(result.cutoff.tied.map(r=>r.id),['b','c','d'])
   assert.equal(result.rows.reduce((n,r)=>n+r.points,0),30)
 })

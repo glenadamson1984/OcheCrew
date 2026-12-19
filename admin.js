@@ -6,7 +6,7 @@ import {weekBounds,bookingReview} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
-import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening,introductionDraw} from './league/season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,documentId,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -315,8 +315,6 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
     }
     const progress=add(sandbox,'p','')
     progress.setAttribute('role','status')
-    const cutoff=counties.includes(group.name)?add(sandbox,'p',''):null
-    if(cutoff)cutoff.setAttribute('role','status')
     function standings(){
       body.replaceChildren()
       const rows=projection(ids,fixtures,picks)
@@ -336,20 +334,6 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
         for(const value of [(picks.size?entry.rank+'. ':'')+name(entry.id),entry.played,entry.won,entry.lost,entry.points])add(tr,'td',value)
       }
       progress.textContent=picks.size+' of '+fixtures.length+' results selected'
-      if(cutoff){
-        const result=countyCutoff(rows)
-        const names=list=>list.map(row=>name(row.id)).join(', ')
-        let message='Pick at least one result per player to see the projected top five.'
-        if(ids.length<5)message='Fewer than five active players.'
-        if(result){
-          message='Projected top five · '+(names(result.top)||'No clear places')
-          if(result.tied.length){
-            const left=5-result.top.length
-            message+=' · Tied for '+left+(left===1?' place':' places')+' · '+names(result.tied)
-          }
-        }
-        cutoff.textContent=message+' No championship places are awarded in this preview.'
-      }
     }
     const choose=add(add(sandbox,'label','Preview round'),'select','')
     weeks.forEach((week,i)=>choose.add(new Option('Round '+(i+1)+' · '+weekOffset(start,i),i)))

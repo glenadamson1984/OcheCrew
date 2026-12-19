@@ -16,15 +16,15 @@ test('later rounds cannot publish from a replacement pool when opening seeds are
     assert.throws(()=>reviewOpening(start,2,{...saved,...change}))
 })
 
-test('county preview never breaks a fifth-place tie by name or seed order',()=>{
-  const rows=[8,8,6,4,2,2,0].map((points,id)=>({points,id,played:5}))
-  assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,4),tied:rows.slice(4,6)})
-  rows[4].points=4
-  assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,5),tied:[]})
+test('county preview never breaks a second-place tie by name or seed order',()=>{
+  const rows=[10,8,8,6,4,4,2].map((points,id)=>({points,id,played:6}))
+  assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,1),tied:rows.slice(1,3)})
+  rows[1].points=10
+  assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,2),tied:[]})
   assert.equal(countyCutoff(rows.slice(0,4)),null)
   rows[6].played=0
   assert.equal(countyCutoff(rows),null)
-  const level=rows.map(r=>({...r,played:2,points:2}))
+  const level=rows.map(r=>({...r,played:6,points:6}))
   assert.deepEqual(countyCutoff(level),{top:[],tied:level})
 })
 

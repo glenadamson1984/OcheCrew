@@ -3,14 +3,14 @@ import {weekOffset} from './season.mjs'
 
 // Isolated example. No database reads, player data, or publishing controls.
 export function sampleReview(scenario){
-  const snapshot={phase:'competitive',seasonId:'fictional',ids:['A','B','C','D','E','F'],county:0,bestOf:1,firstMonday:'2027-03-15'}
+  const snapshot={phase:'competitive',seasonId:'fictional',event:'county-qualifier',ids:['A','B','C','D','E','F'],county:0,bestOf:1,firstMonday:'2027-03-15'}
   const {fixtures}=competitionPlan(snapshot)
   const links=[],records=[]
   let focus
   for(const [index,game] of fixtures.entries()){
     const {players}=game
     const [a,b]=[...players].sort()
-    const selected=a==='D'&&b==='F'
+    const selected=a==='B'&&b==='D'
     const mode=selected?scenario:'confirmed'
     const resultId=String(index).padStart(20,'0')
     if(selected)focus=index
@@ -37,11 +37,11 @@ export function showReviewDemo(select,summary,list,schedule){
     const calendar=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',month:'short',day:'numeric'})
     const date=value=>calendar.format(Date.parse(value+'T12:00Z'))
     const names=entries=>entries.map(r=>r.id).join(', ')
-    const outcome=!cutoff?'Top five pending until all fixtures count.':
-      cutoff.tied.length?'Tie for the last '+(5-cutoff.top.length)+' places between '+names(cutoff.tied)+'.':
-      'Top five in this example · '+names(cutoff.top)+'.'
+    const outcome=!cutoff?'Both qualifying places are pending until all fixtures count.':
+      cutoff.tied.length?'Tie at the qualifying line · '+names(cutoff.tied)+'. Review required before awarding places.':
+      'Two finalists in this example · '+names(cutoff.top)+'.'
     const period='Week of '+date(monday)+' · Deadline before '+date(weekOffset(monday,1))+' at 00:00 (Ireland). '
-    summary.textContent='D v F · '+status+' · '+accepted+' of 15 results counted. '+period+
+    summary.textContent='B v D · '+status+' · '+accepted+' of 15 results counted. '+period+
       (start?'Started '+clock.format(start)+'. ':'')+outcome
     list.replaceChildren(...rows.map(row=>{
       const item=document.createElement('li')
