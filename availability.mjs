@@ -19,6 +19,30 @@ export function missedStart(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='accepted'&&!m.visits?.length&&
     !m.confirmed.length&&now>=weekBounds(m.weekOf)[1]
 }
+// Booking evidence for the private report lookup. Never infer attendance from scores.
+export function bookingReview(m,now,format){
+  const lines=[]
+  const player=i=>m.names[i]+' (P'+(i+1)+')'
+  const offered=t=>format(t.toMillis())+(t.toMillis()<=now?' · passed':'')
+  if(m.status==='invited'){
+    lines.push(closedOffer(m,now)?'Week closed · No time agreed. No forfeit applies.':
+      times(m,now).length?'Waiting for '+player(1)+' to choose a time.':'All offers have passed. No time agreed.')
+    for(const t of [m.at,...(m.alternatives||[])])lines.push('Offered by '+player(0)+' · '+offered(t))
+    return lines
+  }
+  for(const t of m.prior||[])lines.push('Previously booked · '+format(t.toMillis()))
+  if(m.status!=='accepted')return [...lines,'Fixture time · '+format(m.at.toMillis())]
+  lines.push('Booked · '+format(m.at.toMillis()))
+  if(m.move&&!m.visits.length){
+    const by=m.players.indexOf(m.move.by)
+    lines.push('Unconfirmed alternatives'+(by<0?'':' from '+player(by))+'. The agreed booking has not changed.')
+    for(const t of m.move.options)lines.push(offered(t))
+  }
+  const reviewAt=reviewAfter(m)
+  if(missedStart(m,now))lines.push('Week closed · No visits recorded. Check with both players before deciding what happened. No automatic forfeit applies.')
+  else if(reviewAt!==null&&now>=reviewAt)lines.push('No visits recorded after 15 minutes. Check both accounts of what happened, including connection problems. This does not establish a no-show.')
+  return lines
+}
 export function fixtureSummary(matches,uid,now){
   const pending=matches.filter(m=>m.players.includes(uid)&&m.confirmed.length<2)
   const received=pending.filter(m=>m.status==='invited'&&m.players[1]===uid&&times(m).some(t=>t>now))

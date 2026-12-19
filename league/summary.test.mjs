@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureSummary,reviewAfter,weeklyAction,closedOffer} from '../availability.mjs'
+import {fixtureSummary,reviewAfter,weeklyAction,closedOffer,bookingReview} from '../availability.mjs'
 
 const now=Date.parse('2027-06-07T17:00:00Z')
 const at=h=>({toMillis:()=>now+h*3600000})
@@ -44,6 +44,22 @@ test('player summary picks nearest accepted Irish start and valid incoming offer
   assert.match(summary[1],/Anne.*19:00/)
   assert.equal(fixtureSummary(matches,'a',now).length,1)
   assert.deepEqual(fixtureSummary(matches,'c',now),[])
+})
+test('admin review distinguishes offers, agreed times and unresolved weekly starts',()=>{
+  const m={...game,weeklyId:'week',weekOf:'2027-06-07',visits:[],at:at(-1)}
+  const end=Date.parse('2027-06-13T23:00Z')
+  const review=(patch,time=now)=>bookingReview({...m,...patch},time,t=>String((t-now)/3600000))
+  const invite={status:'invited',alternatives:[at(1),at(2)]}
+  assert.deepEqual(review(invite),['Waiting for Ben (P2) to choose a time.',
+    'Offered by Anne (P1) · -1 · passed','Offered by Anne (P1) · 1','Offered by Anne (P1) · 2'])
+  assert.match(review(invite,end)[0],/No time agreed/)
+  const lines=review({prior:[at(-4)],move:{by:'b',options:[at(2)]}})
+  assert.deepEqual(lines.slice(0,2),['Previously booked · -4','Booked · -1'])
+  assert.match(lines[2],/Ben .*has not changed/)
+  assert.match(lines.at(-1),/does not establish a no-show/)
+  assert.match(review({},end).at(-1),/No automatic forfeit/)
+  assert.deepEqual(review({visits:[0]},end),['Booked · -1'])
+  assert.deepEqual(review({status:'cancelled'},end),['Fixture time · -1'])
 })
 test('unaccepted weekly offers stay open for counteroffers until the Irish week ends',()=>{
   const m={...game,status:'invited',weeklyId:'week',weekOf:'2027-10-25'}

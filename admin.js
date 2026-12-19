@@ -2,7 +2,7 @@ import {welcomeOpponent} from './league/pool.mjs'
 import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {cleanExpired} from './chat-store.mjs'
-import {weekBounds,reviewAfter} from './availability.mjs'
+import {weekBounds,bookingReview} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
@@ -55,14 +55,8 @@ async function dashboard(user){
       box.textContent=match.names.join(' v ')+' · '+match.status+' · Ireland time'
       if(match.weeklyId){
         add(box,'p','Weekly pre-season · '+match.weekOf+' · Start before '+clock.format(weekBounds(match.weekOf)[1]))
-        const reviewAt=reviewAfter(match)
-        if(reviewAt!==null&&Date.now()>=reviewAt)
-          add(box,'p','No visits recorded after 15 minutes. Check both accounts of what happened, including connection problems. This does not establish a no-show.')
       }else add(box,'p','Friendly or welcome match')
-      for(const old of match.prior||[])add(box,'p','Previously booked · '+clock.format(old.toMillis()))
-      add(box,'p',(match.status==='accepted'?'Booked':'Fixture time')+' · '+clock.format(match.at.toMillis()))
-      if(match.move&&match.status==='accepted'&&!match.visits.length)
-        add(box,'p','Unconfirmed alternatives · '+match.move.options.map(t=>clock.format(t.toMillis())).join(' / '))
+      for(const line of bookingReview(match,Date.now(),clock.format))add(box,'p',line)
       add(box,'p',match.visits.length+' visits recorded · '+match.confirmed.length+' of 2 confirmations')
       if(match.status==='accepted'&&(match.visits.length||match.confirmed.length)){
         const rows=[],review=replayLeg(match,rows)
