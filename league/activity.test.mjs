@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity} from './activity.mjs'
+import {weeklyActivity,firstMatchStep} from './activity.mjs'
 
 const included=new Set(['a','b','c'])
 const now=Date.parse('2027-03-28T22:59:59Z')
@@ -14,6 +14,22 @@ test('weekly participation counts distinct players, repeat weeks and Irish summe
   assert.deepEqual(weeklyActivity(docs,included,now),{first:3,returning:2,current:3,matches:2,waiting:[]})
   assert.deepEqual(weeklyActivity(docs,included,now+1000),{first:3,returning:2,current:0,matches:0,waiting:[]})
   assert.deepEqual(weeklyActivity(docs,new Set(['b','c']),now),{first:0,returning:0,current:0,matches:0,waiting:['b','c']})
+})
+test('first match guide separates approval, invitations, play and mutual confirmation',()=>{
+  const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned,now)
+  assert.equal(step([],false)[0],1)
+  assert.equal(step([],true,false)[4],'#edit')
+  assert.equal(step([{...leg('a'),id:'friendly'}])[0],2)
+  assert.equal(step([leg('a',['b','c'])])[0],2)
+  const match=change=>step([leg('a',undefined,undefined,change)])
+  assert.equal(match({status:'invited'})[4],'matches.html#weekly')
+  assert.equal(match({left:[501,501],visits:[],confirmed:[]})[0],3)
+  assert.match(match({confirmed:['b']})[1],/Confirm your result/)
+  assert.match(match({confirmed:['a']})[1],/Waiting/)
+  assert.match(match({visits:[501]})[1],/Check/)
+  assert.equal(step([leg('a')])[0],4)
+  assert.equal(step([leg('a'),leg('b')])[0],4)
+  assert.equal(step([leg('a'),leg('b',['a','b'],'2027-03-15')]),null)
 })
 test('friendlies, excluded opponents and unverified or wrongly dated results cannot inflate activity',()=>{
   const docs=[{...leg('x'),id:'friendly'},leg('outside',['a','test']),leg('future',undefined,'2027-03-29'),

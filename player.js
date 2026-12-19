@@ -1,4 +1,5 @@
 import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
+import {firstMatchStep} from './league/activity.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
@@ -254,7 +255,11 @@ function welcomeChoices(matches){
   }
   $('welcomeChoices').onchange=updateWelcomeEmail
 }
-async function showFixtures(){
+function refreshDashboard(){
+  const approval=getDoc(approvalRef()).then(doc=>doc.exists()).catch(()=>null)
+  return Promise.all([showFixtures(approval),table(approval)])
+}
+async function showFixtures(approval){
   const request=++summaryRequest, uid=auth.currentUser.uid
   const box=$('fixtureSummary')
   $('welcomeChoices').replaceChildren()
@@ -271,16 +276,33 @@ async function showFixtures(){
     showForm(recentForm(results,uid))
     if(!$('formCard').hidden)renderProgress($('progressStats'),progress(results,uid))
     if(pooled){
-      getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))).then(snapshot=>{
+      await Promise.all([getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))),approval]).then(([snapshot,approved])=>{
         if(request!==summaryRequest||auth.currentUser?.uid!==uid||!pooled)return
         const assignments=snapshot.docs.map(d=>({...d.data(),id:d.id}))
         const current=assignments.filter(p=>p.group&&p.opens?.toMillis()<=Date.now())
           .sort((a,b)=>b.weekOf.localeCompare(a.weekOf))[0]
         if(current)$('leagueName').textContent=current.group
         const prompts=pairingPrompts(assignments,uid,saved.hours,matches,Date.now())
-        if(!prompts.length)return
+        const step=approved===null?null:firstMatchStep(list.docs,uid,approved,prompts.length>0,Date.now())
+        if(!prompts.length&&!step)return
         const group=document.createElement('div')
         group.className='weekly-prompt'
+        if(step){
+          const [number,title,detail,action,href]=step
+          const progress=document.createElement('small')
+          progress.textContent='First weekly match · '+number+' of 4'
+          const heading=document.createElement('h2')
+          heading.textContent=title
+          const copy=document.createElement('p')
+          copy.textContent=detail
+          const link=document.createElement('a')
+          link.href=href
+          link.textContent=action+' ↗'
+          if(href==='#edit')link.onclick=e=>{e.preventDefault();$('edit').click()}
+          group.append(progress,heading,copy,link)
+        }
+        box.prepend(group)
+        if(!prompts.length)return
         const heading=document.createElement('strong')
         heading.textContent='Your weekly pairings · Pre-season'
         group.append(heading)
@@ -292,8 +314,7 @@ async function showFixtures(){
         const link=document.createElement('a')
         link.href='matches.html#weekly'
         link.textContent='Open weekly fixtures ↗'
-        group.append(link)
-        box.prepend(group)
+        if(step?.[4]!==link.getAttribute('href'))group.append(link)
       }).catch(()=>{
         if(request===summaryRequest&&auth.currentUser?.uid===uid)box.append('Open My fixtures to check weekly pairings.')
       })
@@ -331,21 +352,23 @@ function dashboard(){
   $('welcomeNote').value=''
   $('welcomeNote').oninput=updateWelcomeEmail
   poolStatus()
-  void showFixtures()
-  void table()
+  void refreshDashboard()
 }
-async function table(){
+async function table(approval){
+  const request=summaryRequest
   $('count').textContent='Loading county players…'
-  getDoc(approvalRef()).then(status=>{
+  approval.then(approved=>{
+    if(request!==summaryRequest||accountChanged())return
+    if(approved===null)throw Error()
     const host=$('welcomeChat'),uid=auth.currentUser.uid
-    if(status.exists())host.replaceChildren()
+    if(approved)host.replaceChildren()
     else Promise.all([import('./chat.mjs'),import('https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js')])
       .then(([chat,sdk])=>{
         if(auth.currentUser?.uid===uid&&!$('welcomeRequest').hidden)
           chat.mountChat(host,sdk.getFirestore(app),auth,'welcome',uid,'Message the league admin','League admin')
       }).catch(()=>{host.textContent='Chat unavailable. You can still arrange a welcome leg by email.'})
-    $('welcomeRequest').hidden=status.exists()
-    $('welcomeStatus').textContent=status.exists()?(pooled?'Welcome match approved. Check My fixtures after the weekly draw.':'Welcome match approved.'):'You can play friendlies now. For weekly pairings, arrange one short leg with an admin, confirm the result together and wait for approval.'
+    $('welcomeRequest').hidden=approved
+    $('welcomeStatus').textContent=approved?'Welcome match approved.':'You can play friendlies now. Arrange your welcome leg by private message or email.'
   }).catch(()=>{$('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'})
   const county=saved.county
   let list
@@ -479,7 +502,7 @@ action('profile',async()=>{
   notice('Saved. You’re in the '+counties[data.county]+' league.')
   window.scrollTo(0,0)
 })
-action('reload',async()=>{await Promise.all([table(),showFixtures()]);notice('')})
+action('reload',async()=>{await refreshDashboard();notice('')})
 action('logout',async()=>{
   if(dirty&&!confirm('Discard unsaved edits and sign out?'))return notice('')
   await signOut(auth)

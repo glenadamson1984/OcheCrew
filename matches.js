@@ -667,7 +667,10 @@ async function start(){
     render()
     document.querySelector('main').hidden=false
     if(welcome){draftWelcome(welcome);welcome=null}
-    if(firstRender&&location.hash==='#series'&&$('series').childElementCount)$('series').scrollIntoView()
+    if(firstRender&&['#series','#weekly','#active'].includes(location.hash)){
+      const section=$(location.hash.slice(1))
+      if(section.childElementCount||location.hash==='#weekly')section.scrollIntoView()
+    }
     if(!busy)notice('')
   },()=>{closeRoom();notice('Fixtures unavailable. Check your sign-in and reload.')})
 }
