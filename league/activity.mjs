@@ -82,7 +82,7 @@ export function waitingProgress(records,included,waiting,now){
   return result
 }
 
-function* completedWeekly(records,included,now){
+export function* completedWeekly(records,included,now){
   const seen=new Set()
   for(const record of records){
     const m=record.data()

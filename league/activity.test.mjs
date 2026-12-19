@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords} from './activity.mjs'
+import {weeklyPlacement} from './season.mjs'
 
 const included=new Set(['a','b','c'])
 const now=Date.parse('2027-03-28T22:59:59Z')
@@ -44,6 +45,15 @@ test('weekly records count both sides exactly once across counties and exclude t
   assert.deepEqual(rows.get('c'),{played:1,won:1,lost:0})
   assert.equal(rows.has('test'),false)
   assert.deepEqual(weeklyRecords(docs,new Set(['b','c']),now).get('b'),{played:0,won:0,lost:0})
+})
+test('placement ignores welcome legs, friendlies, duplicates and ineligible weekly results',()=>{
+  const match=leg('one')
+  const docs=[match,match,{...match,id:'friendly'},leg('welcome',undefined,undefined,{weeklyId:null}),
+    leg('test',['a','test']),leg('next',['a','c'],'2027-03-29'),leg('pending',['a','c'],undefined,{confirmed:['a']})]
+  const stats=weeklyPlacement(docs,included,now)
+  assert.deepEqual(stats.get('a'),{legs:1,visits:3,points:501})
+  assert.deepEqual(stats.get('b'),{legs:1,visits:2,points:0})
+  assert.equal(stats.size,2)
 })
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]

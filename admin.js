@@ -8,7 +8,7 @@ import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
 import {weeklyActivity,waitingProgress,weeklyRecords} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
-import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,reviewOpening,introductionDraw} from './league/season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,documentId,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -367,7 +367,7 @@ async function plan(){
   const options={weekOf,notBefore:Date.now()+3600000,reserved}
   const rotation=mode==='intro'?introductionDraw(divisions[0],recent,options):round
   const records=Array.from(existing,([id,value])=>({id,data:()=>value}))
-  const placement=placementStats(resultRecords(records).map(record=>record.data()))
+  const placement=weeklyPlacement(records,new Set(players.map(p=>p.uid)),Date.now())
   const pairs=[],byes=[],byeIds=[]
   if(round>limit)throw Error('Choose a round between 1 and '+limit+'.')
   for(const group of divisions){
@@ -402,10 +402,10 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
     const roster=add(panel,'article','')
     roster.hidden=demo
     add(roster,'h3','Placement review')
-    add(roster,'p','Confirmed legs and points per visit, including busts. These figures do not assign divisions or earn points.')
+    add(roster,'p','Only confirmed weekly matches between selected players count here. Points per visit include busts. Welcome legs and friendlies are excluded. These figures do not assign divisions or earn league points.')
     for(const id of ids){
       const stats=placement.get(id)
-      add(roster,'p',name(id)+' · '+(stats?.visits?stats.legs+' legs · '+(stats.points/stats.visits).toFixed(1)+' per visit':'Awaiting results'))
+      add(roster,'p',name(id)+' · '+(stats?.visits?stats.legs+(stats.legs===1?' leg':' legs')+' · '+(stats.points/stats.visits).toFixed(1)+' per visit':'Awaiting weekly results'))
     }
     if(ids.length<2)continue
     const sandbox=add(panel,'article','')

@@ -1,6 +1,7 @@
 import {launchGroups,introduction} from './pool.mjs'
 import {confirmedLeg} from '../score.mjs'
 import {countyRound} from './round.mjs'
+import {completedWeekly} from './activity.mjs'
 
 export function weekOffset(monday,weeks){
   const date=new Date(monday+'T00:00:00Z')
@@ -82,6 +83,11 @@ export function schedule(division,round,options){
     else if(present.length===1)byes.push(present[0])
   }
   return {fixtures:valid,byes}
+}
+
+// Use the same eligible weekly results as the county records.
+export function weeklyPlacement(records,included,now){
+  return placementStats(Array.from(completedWeekly(records,included,now),({m})=>m))
 }
 
 // A placement indicator only. Finishing turns may use fewer than three darts.
