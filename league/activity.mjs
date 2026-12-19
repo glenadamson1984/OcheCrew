@@ -72,6 +72,38 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   }
 }
 
+// Friendly and welcome legs share a booking type. Only show the reviewing
+// admin's own open single legs, without treating them as proof of approval.
+export function welcomeBookings(records,admin,now){
+  const byPlayer=new Map()
+  for(const record of records){
+    const m=record.data()
+    if(m.weeklyId||/^(wk_|bo[357]_)/.test(record.id)||m.players?.length!==2||
+      !m.players.includes(admin)||m.confirmed.length===2)continue
+    const other=m.players.find(id=>id!==admin)
+    let at=m.at.toMillis(),label
+    if(m.status==='invited'){
+      const options=times(m,now)
+      if(!options.length)continue
+      at=Math.min(...options)
+      label=m.players[1]===admin?'Your reply needed · Earliest offer':'Waiting for player reply · Earliest offer'
+    }else if(m.status==='accepted'){
+      if(replayLeg(m).error)label='Check the recorded scores'
+      else if(m.left.includes(0))label=m.confirmed.includes(admin)?'Waiting for player confirmation':'Your result confirmation needed'
+      else if(m.visits.length)label='Scoring started'
+      else if(m.move?.options.some(t=>t.toMillis()>now))
+        label=m.move.by===admin?'Time change requested · Still booked':'Review new times · Still booked'
+      else if(now<at)label='Booked'
+      else if(now<at+4*3600000)label='Start time reached'
+      else continue
+    }else continue
+    if(!byPlayer.has(other))byPlayer.set(other,[])
+    byPlayer.get(other).push({at,label,id:record.id})
+  }
+  for(const rows of byPlayer.values())rows.sort((a,b)=>a.at-b.at)
+  return byPlayer
+}
+
 // Only report booking evidence. A draw may exist before either player sends an invitation.
 export function waitingProgress(records,included,waiting,now,firstWeeks=new Map()){
   const result=new Map(waiting.map(id=>[id,{label:firstWeeks.has(id)?'No later booking recorded':'No weekly booking recorded'}]))

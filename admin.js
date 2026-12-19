@@ -6,7 +6,7 @@ import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
-import {weeklyActivity,waitingProgress,weeklyRecords} from './league/activity.mjs'
+import {weeklyActivity,waitingProgress,weeklyRecords,welcomeBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -241,6 +241,7 @@ async function dashboard(user){
     reset()
   }
   const reviewed=new Map()
+  const openLegs=welcomeBookings(played.docs,user.uid,Date.now())
   for(const record of resultRecords(played.docs)){
     const opponent=welcomeOpponent(record.data(),user.uid)
     if(!opponent||record.id.startsWith('wk_'))continue
@@ -309,8 +310,14 @@ async function dashboard(user){
           location.reload()
         }catch{lock(false);add(card,'p','Unable to approve. Refresh to check the latest status.')}
       }
+    }else if(openLegs.has(member.id)){
+      add(card,'p','Friendly or welcome leg with you · Check the existing fixture before arranging another.')
+      for(const leg of openLegs.get(member.id)){
+        const line=add(card,'p',leg.label+' · '+clock.format(leg.at)+' · Ireland ')
+        add(line,'a','Open fixture ↗').href='matches.html#fixture='+encodeURIComponent(leg.id)
+      }
     }else{
-      add(card,'p','Check both players’ saved hours and review up to three times before sending. Players can suggest another time in My Fixtures or email info@ochecrew.com from their player area.')
+      add(card,'p','Check both players’ saved hours and review up to three times before sending. Players can suggest another time in My Fixtures or use the welcome chat.')
       const arrange=add(card,'button','Arrange welcome leg')
       arrange.type='button'
       arrange.onclick=()=>{
