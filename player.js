@@ -1,5 +1,6 @@
 import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
+import {fixtureFromHash} from './calendar.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
@@ -152,6 +153,7 @@ function mode(){
   registering=location.hash==='#register'
   $('heading').textContent=registering?(invited?'Join the '+invited+' league':'Join OcheCrew'):'Welcome back'
   $('intro').textContent=registering?'Create your login, verify your email and choose your county.':'Sign in to manage your county entry and playing hours.'
+  if(fixtureFromHash(location.hash))$('intro').textContent='Sign in with the account you used to book this match. You’ll return to the fixture after signing in.'
   if(registering&&invited)$('intro').textContent='Free registration for players aged 18+. Verify your email, then check or change your county before joining.'
   $('enter').textContent=registering?'Create free account':'Sign in'
   $('toggle').href=registering?'#login':'#register'
@@ -440,6 +442,11 @@ async function start(){
   saved=(await getDoc(player())).data()
   if(accountChanged())return
   if(saved){
+    const fixture=fixtureFromHash(location.hash)
+    if(fixture){
+      location.replace('matches.html#fixture='+fixture)
+      return
+    }
     void notifyJoin(auth)
     pooled=await getDoc(poolRef()).then(snapshot=>snapshot.exists()).catch(()=>null)
     if(accountChanged())return

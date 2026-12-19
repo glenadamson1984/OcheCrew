@@ -625,7 +625,16 @@ function render(){
 }
 async function start(){
   await auth.authStateReady()
-  if(!auth.currentUser?.emailVerified)return notice('Sign in and verify your email in the player area first.')
+  if(!auth.currentUser?.emailVerified){
+    const fixture=fixtureFromHash(location.hash)
+    const destination=fixture?'player.html#fixture='+fixture:'player.html'
+    notice(auth.currentUser?'Verify your email in the player area first. ':'')
+    const link=node($('notice'),'a',auth.currentUser?'Open player area ↗':fixture?'Sign in to open this match ↗':'Sign in to view your fixtures ↗')
+    link.href=destination
+    link.style.color='inherit'
+    document.querySelector('nav a[href="player.html"]').href=destination
+    return
+  }
   uid=auth.currentUser.uid
   // Another tab may sign out or change player during a live call.
   onAuthStateChanged(auth,user=>{
