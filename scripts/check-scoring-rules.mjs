@@ -38,6 +38,41 @@ try{
   assert.match(log,/Dev App Server is now running/)
   const now=Date.now(),players=['a','b']
   const game={status:'accepted',at:new Date(now-120000),players,visits:[],left:[501,501],confirmed:[]}
+  // A cross-county welcome requires both opt-ins and a completed, jointly confirmed leg.
+  const host={alias:'Host',county:'Cork'},guest={alias:'Guest',county:'Down'}
+  await write('admins/host',{role:'admin'})
+  await write('members/host',host)
+  await write('members/guest',guest)
+  await write('pool/host',host)
+  const room='fixtures/welcome',review={reviewer:'host',fixture:'welcome'}
+  const invite={...game,players:['host','guest'],names:[host.alias,guest.alias],
+    status:'invited',at:new Date(now+3600000)}
+  await write(room,invite,'host',403)
+  await write('pool/guest',guest)
+  await write(room,invite,'host')
+  const accepted={...invite,status:'accepted'}
+  await write(room,accepted,'host',403)
+  await write(room,accepted,'guest')
+  await write('approvals/guest',review,'host',403)
+  // Move only the booking time back, then play every visit as its actual participant.
+  let leg={...accepted,at:game.at}
+  await write(room,leg)
+  for(const points of [180,60,180,60,141]){
+    const turn=leg.visits.length%2
+    const left=[...leg.left]
+    left[turn]-=points
+    leg={...leg,left,visits:[...leg.visits,points]}
+    await write(room,leg,leg.players[turn])
+  }
+  await write(room,{...leg,confirmed:['host','guest']},'host',403)
+  await write(room,{...leg,confirmed:['guest']},'guest')
+  await write('approvals/guest',review,'host',403)
+  await write(room,{...leg,confirmed:['guest','host']},'host')
+  await write('approvals/guest',review,'guest',403)
+  await write('approvals/host',review,'host',403)
+  await write('approvals/other',review,'host',403)
+  await write('approvals/guest',review,'host')
+  console.log('Passed cross-county welcome invitation, scoring, joint confirmation and admin approval')
   for(const [id,offset] of [['open',600000],['closed',-60000]]){
     await write('weekly/'+id,{players,closes:new Date(now+offset)})
     const fixture={...game,weeklyId:id,weekOf:'2026-12-14'}
