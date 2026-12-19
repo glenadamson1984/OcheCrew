@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings} from './activity.mjs'
+import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps} from './activity.mjs'
 import {weeklyPlacement} from './season.mjs'
 
 const included=new Set(['a','b','c'])
@@ -50,6 +50,16 @@ test('an impossible visit pauses an unfinished match until corrected on both das
     const rows=waitingProgress(docs,included,['a','b'],now)
     for(const row of rows.values())assert.equal(row.label,correct?'Scoring started':'Score needs review')
   }
+})
+test('weekly result review keeps older unsigned scores and flags invalid visits without listing ongoing play',()=>{
+  const old=leg('old',undefined,'2027-03-01',{confirmed:['a']})
+  const docs=[leg('bad',undefined,undefined,{visits:[179]}),old,old,leg('done'),leg('other',undefined,'2027-03-15'),
+    leg('live',undefined,undefined,{visits:[60],left:[441,501],confirmed:[]}),{...old,id:'friendly'},
+    leg('test',['a','test'],undefined,{confirmed:[]}),leg('future',undefined,'2027-03-29',{confirmed:[]})]
+  const rows=resultFollowUps(docs,included,now)
+  assert.deepEqual(rows.map(row=>row.ref),['wk_old','wk_bad'])
+  assert.deepEqual(rows[0].missing,['b'])
+  assert.match(rows[1].error,/Impossible score/)
 })
 test('weekly records count both sides exactly once across counties and exclude test accounts',()=>{
   const first=leg('1')

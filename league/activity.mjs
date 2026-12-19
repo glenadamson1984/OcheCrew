@@ -149,6 +149,21 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
   return result
 }
 
+// Review individual results even after both players have returned for later weeks.
+export function resultFollowUps(records,included,now){
+  const rows=new Map()
+  for(const record of records){
+    const m=record.data()
+    if(!weeklyEnd(record,m)||m.status!=='accepted'||m.at.toMillis()>now||
+      m.players?.length!==2||!m.players.every(id=>included.has(id))||confirmedLeg(m))continue
+    const {error,winner}=replayLeg(m)
+    if(!error&&winner<0)continue
+    const missing=error?[]:m.players.filter(id=>!m.confirmed?.includes(id))
+    rows.set(record.id,{ref:record.id,week:m.weekOf,at:m.at.toMillis(),players:m.players,error,missing})
+  }
+  return [...rows.values()].sort((a,b)=>a.at-b.at)
+}
+
 export function* completedWeekly(records,included,now){
   const seen=new Set()
   for(const record of records){
