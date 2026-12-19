@@ -1,4 +1,5 @@
 import {welcomeOpponent} from './league/pool.mjs'
+import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,reviewAfter} from './availability.mjs'
@@ -63,6 +64,24 @@ async function dashboard(user){
       if(match.move&&match.status==='accepted'&&!match.visits.length)
         add(box,'p','Unconfirmed alternatives · '+match.move.options.map(t=>clock.format(t.toMillis())).join(' / '))
       add(box,'p',match.visits.length+' visits recorded · '+match.confirmed.length+' of 2 confirmations')
+      if(match.status==='accepted'&&(match.visits.length||match.confirmed.length)){
+        const rows=[],review=replayLeg(match,rows)
+        const side=i=>match.names[i]+' (P'+(i+1)+')'
+        if(review.error)add(box,'strong',review.error+'. Check with both players.')
+        else if(review.winner<0)add(box,'p',match.confirmed.length?'Unexpected confirmation before checkout.':'Leg still in progress.')
+        else{
+          add(box,'strong',side(review.winner)+' checked out · '+(confirmedLeg(match)?'Both players confirmed':'Confirmation incomplete'))
+          for(const [i,id] of match.players.entries())
+            add(box,'p',side(i)+(match.confirmed.includes(id)?' confirmed':' has not confirmed'))
+        }
+        if(rows.length){
+          const log=add(box,'details','')
+          add(log,'summary',review.error?'Visits before the issue':'Review recorded visits')
+          add(log,'p','A zero can mean a miss or bust. Totals alone cannot verify a double.')
+          const list=add(log,'ol','')
+          for(const row of rows)add(list,'li',side(row.side)+' · '+row.points+' scored · '+row.remaining+' left')
+        }
+      }
     }catch{box.textContent='Booking unavailable. Check your admin sign-in and try again.'}
     finally{$('lookupBooking').disabled=false}
   }

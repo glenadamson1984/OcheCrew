@@ -1,6 +1,22 @@
 import test from 'node:test'
+import {replayLeg} from '../score.mjs'
 import assert from 'node:assert/strict'
 import {visit,undo,checkout,playerRecord,visitStats,recentForm,confirmedLeg,validFinish} from '../score.mjs'
+
+test('review identifies a faulty visit and distinguishes incomplete and disputed legs',()=>{
+  const leg={status:'accepted',players:['a','b'],left:[141,501],visits:[180,0,180]}
+  const rows=[]
+  assert.deepEqual(replayLeg(leg,rows),{left:[141,501],winner:-1})
+  assert.deepEqual(rows[1],{side:1,points:0,remaining:501})
+  assert.equal(validFinish(leg),false)
+  assert.match(replayLeg({...leg,visits:[180,179]}).error,/visit 2/)
+  assert.match(replayLeg({...leg,visits:[180,0,180,0,140]}).error,/visit 5/)
+  assert.match(replayLeg({...leg,left:[140,501]}).error,/balances/)
+  const finish={...leg,visits:[180,0,180,0,141],left:[0,501]}
+  assert.equal(replayLeg(finish).winner,0)
+  assert.equal(validFinish(finish),true)
+  assert.equal(confirmedLeg(finish),false)
+})
 
 test('solo practice scores every visit, supports undo and cannot qualify as a league leg',()=>{
   let m={left:[301],visits:[]}

@@ -1,17 +1,23 @@
 // Only completed, mutually confirmed legs contribute to personal statistics.
 // Replay net visit totals. Busts are stored as zero. This can check that a
 // double finish is possible, but only the players can verify what was thrown.
-export function validFinish(m){
+export function replayLeg(m,rows=null){
   if(m?.status!=='accepted'||!Array.isArray(m.players)||m.players.length!==2||
     m.players[0]===m.players[1]||!Array.isArray(m.left)||m.left.length!==2||
-    !Array.isArray(m.visits)||!m.visits.length)return false
+    !Array.isArray(m.visits))return {error:'Invalid leg details'}
   const left=[501,501]
   for(const [i,points] of m.visits.entries()){
-    if(!totals.has(points))return false
+    if(!totals.has(points))return {error:'Impossible score on visit '+(i+1)}
     const remaining=left[i%2]-=points
-    if(remaining<2&&(remaining!==0||i!==m.visits.length-1||!finishes.has(points)))return false
+    if(remaining<2&&(remaining!==0||i!==m.visits.length-1||!finishes.has(points)))
+      return {error:'Check bust or finish on visit '+(i+1)}
+    if(rows)rows.push({side:i%2,points,remaining})
   }
-  return left.includes(0)&&left.every((n,i)=>n===m.left[i])
+  if(!left.every((n,i)=>n===m.left[i]))return {error:'Recorded balances differ from the visits'}
+  return {left,winner:left.indexOf(0)}
+}
+export function validFinish(m){
+  return replayLeg(m).winner>=0
 }
 export function confirmedLeg(m){
   return Array.isArray(m?.confirmed)&&m.confirmed.length===2&&validFinish(m)&&
