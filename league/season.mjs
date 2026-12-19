@@ -23,18 +23,30 @@ export function introductionDraw(group,previous,options){
   const last=same?.seeds?.[0]
   if(last?.name===introduction&&JSON.stringify(last.ids)===JSON.stringify(group.active))
     return (same.rotation%group.rounds)+1
-  const seen=new Set(),rested=new Set()
+  const seen=new Set(),rested=new Map(),paired=new Set()
   for(const record of recent){
-    for(const game of record.games)seen.add(JSON.stringify([...game.players].sort()))
-    for(const id of record.byes)rested.add(id)
+    for(const game of record.games){
+      seen.add(JSON.stringify([...game.players].sort()))
+      for(const id of game.players)paired.add(id)
+    }
+    for(const id of record.byes)rested.set(id,(rested.get(id)||0)+1)
   }
-  let best=1,lowest=Infinity
+  // A changing roster can otherwise leave a new player waiting behind everyone
+  // who has already had a bye. Preserve the normal rotation for stable rosters.
+  let best=1,lowest
   for(let i=1;i<=group.rounds;i++){
     const {fixtures,byes}=schedule(group,i,options)
     const repeats=fixtures.filter(g=>seen.has(JSON.stringify([...g.players].sort()))).length
-    const cost=(byes.some(id=>rested.has(id))?group.rounds:0)+repeats+
-      fixtures.filter(g=>g.suggestedHour===null).length/(group.rounds+1)
-    if(cost<lowest){best=i;lowest=cost}
+    const bye=byes[0]
+    const cost=[
+      Number(Boolean(bye&&same?.byes.includes(bye))),
+      Number(!!bye&&!paired.has(bye)),
+      rested.get(bye)||0,
+      repeats,
+      fixtures.filter(g=>g.suggestedHour===null).length
+    ]
+    const difference=lowest?cost.findIndex((value,index)=>value!==lowest[index]):-1
+    if(!lowest||(difference>=0&&cost[difference]<lowest[difference])){best=i;lowest=cost}
   }
   return best
 }

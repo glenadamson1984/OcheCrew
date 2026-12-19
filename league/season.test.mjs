@@ -53,6 +53,30 @@ test('weekly introductions rotate opponents, add arrivals and never seed a divis
   assert.deepEqual(draw([...players,{...players[0],uid:'e'}]),['a','b','c','d','e'])
   assert.throws(()=>reviewOpening('2027-01-04',2,history[0]),/Introduction weeks/)
 })
+test('new arrivals get a first pairing even if every returning player has already had a bye',()=>{
+  const original=players.slice(0,3)
+  const seeds=seedGroups(original)
+  const [before]=cycle(seeds,original).divisions
+  const history=[3,2,1].map(rotation=>{
+    const {fixtures:games,byes}=schedule(before,rotation)
+    return {mode:'intro',rotation,seeds,games,byes}
+  })
+  const expanded=[...players,{...players[0],uid:'e'}]
+  const [after]=cycle(seedGroups(expanded),expanded).divisions
+  const {fixtures,byes}=schedule(after,introductionDraw(after,history))
+  assert.equal(byes.length,1)
+  assert.ok(!history[0].byes.includes(byes[0]))
+  for(const id of ['d','e'])assert.ok(fixtures.some(game=>game.players.includes(id)))
+})
+test('a shrinking introduction roster avoids consecutive byes and respects shared hours on a fresh draw',()=>{
+  const roster=players.slice(0,3).map((p,i)=>({...p,hours:(i===2?'01':'10').padEnd(168,'0')}))
+  const [group]=cycle(seedGroups(roster),roster).divisions
+  const fresh=schedule(group,introductionDraw(group,[]))
+  assert.deepEqual(fresh.byes,['c'])
+  const history=[{mode:'intro',byes:['c'],games:[{players:['a','b']},{players:['d','e']}]}]
+  const draw=schedule(group,introductionDraw(group,history))
+  assert.ok(!draw.byes.includes('c'))
+})
 test('editing experience does not switch players mid-cycle or expose their profile',()=>{
   const roster=players.map((p,i)=>i<2?{...p,level:'New player'}:p)
   const seeds=seedGroups(roster,true)
