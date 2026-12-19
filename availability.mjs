@@ -26,6 +26,17 @@ export function fixtureSummary(matches,uid,now){
 
 const irishDate=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'short'})
 const dateKey=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'})
+export function weekBounds(monday){
+  const base=Date.parse(monday+'T00:00:00Z')
+  if(new Date(base).getUTCDay()!==1||new Date(base).toISOString().slice(0,10)!==monday)
+    throw Error('Expected an Irish Monday.')
+  const midnight=utc=>dateKey.format(utc-3600000)===dateKey.format(utc)?utc-3600000:utc
+  return [midnight(base),midnight(base+7*86400000)]
+}
+export function inWeek(monday,at){
+  const [start,end]=weekBounds(monday)
+  return at>=start&&at<end
+}
 export function pairingPrompts(pairs,uid,hours,matches,now){
   const today=Date.parse(dateKey.format(now))
   return pairs.filter(pair=>pair.players.includes(uid)&&Date.parse(pair.weekOf)+7*86400000>today
@@ -47,9 +58,10 @@ export function weeklySlots(pair,hours,matches,now){
   return [...slots].slice(0,3)
 }
 export function weeklyBooked(pair,uid,matches,now){
+  if(!pair.id||!pair.players.includes(uid))return false
   const other=pair.players[1-pair.players.indexOf(uid)]
   return matches.some(m=>{
-    if(!m.players.includes(uid)||!m.players.includes(other))return false
+    if(m.weeklyId!==pair.id||!m.players.includes(uid)||!m.players.includes(other))return false
     const starts=m.status==='accepted'?[m.at.toMillis()]:times(m,now)
     return starts.some(at=>{
       const elapsed=Date.parse(dateKey.format(at))-Date.parse(pair.weekOf)

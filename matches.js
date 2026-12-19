@@ -5,7 +5,7 @@ import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs
 import {seriesTable,formats,resultRecords} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
-import {welcomeSlots} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -21,14 +21,17 @@ const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures'
 const $=id=>document.getElementById(id)
 const notice=s=>$('notice').textContent=s
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
-function fillTimes(select,ignoreId){
-  const hour=3600000, first=Math.ceil((Date.now()+60000)/hour)*hour
+function fillTimes(select,ignoreId,weekOf){
+  const hour=3600000, now=Date.now()
+  const [start,end]=weekOf?weekBounds(weekOf):[now,now+14*24*hour+60000]
+  const first=Math.ceil(Math.max(now+60000,start)/hour)*hour
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
   preferred.label='Your saved hours'
   other.label='Other times'
   const reserved=new Set(records.flatMap(r=>r.id===ignoreId?[]:times(r.data(),Date.now())))
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
+    if(at>=end||at>=now+31*24*hour)break
     if(overlaps(reserved,at))continue
     const group=available(profile.hours,at)?preferred:other
     group.append(new Option(clock.format(at),String(at)))
@@ -36,9 +39,13 @@ function fillTimes(select,ignoreId){
   select.replaceChildren(...[preferred,other].filter(g=>g.childElementCount))
   return preferred.childElementCount
 }
-function offerTimes(){
+function offerTimes(pair=null){
   const select=$('time')
-  const preferredCount=fillTimes(select)
+  const preferredCount=fillTimes(select,null,pair?.weekOf)
+  $('soon').hidden=!!pair
+  $('format').disabled=!!pair
+  $('purposeHint').textContent=pair?'Weekly pre-season · One leg. Start before '+clock.format(pair.closes.toMillis())+' (Ireland). No league points.':'A friendly leaves any weekly pairing open.'
+  if(pair){$('format').value='one';$('formatHint').hidden=true}
   for(const id of ['second','third']){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
   }
@@ -147,7 +154,7 @@ function movePanel(card,record,m,change,now){
   fields[0].required=true
   panel.ontoggle=()=>{
     if(!panel.open)return
-    fillTimes(fields[0],record.id)
+    fillTimes(fields[0],record.id,m.weekOf)
     for(const o of Array.from(fields[0].options))if(Number(o.value)===m.at.toMillis())o.remove()
     for(const field of fields.slice(1))field.replaceChildren(new Option('Optional',''),...Array.from(fields[0].children,g=>g.cloneNode(true)))
     fields[0].prepend(new Option('Choose a time',''))
@@ -165,29 +172,50 @@ function counterOffer(card,record,match){
   const form=node(panel,'form','')
   const select=node(node(form,'label','New time in Ireland'),'select','')
   select.required=true
-  panel.ontoggle=()=>{if(panel.open)fillTimes(select)}
+  panel.ontoggle=()=>{if(panel.open)fillTimes(select,null,match.weekOf)}
   node(form,'p','Sending replaces this invitation. Your opponent must accept the new time and you will throw first.')
   node(form,'button','Send new time').className='primary'
   form.onsubmit=e=>{
     e.preventDefault()
     const at=Number(select.value)
     if(at<=Date.now()||records.some(r=>overlaps(times(r.data(),Date.now()),at))){
-      fillTimes(select)
+      fillTimes(select,null,match.weekOf)
       return notice('That time is unavailable. Choose a new time.')
     }
     const opponent=Array.from($('opponent')?.options||[]).find(o=>o.value===match.players[0])
     if(!opponent)return notice('Opponent unavailable. Refresh to check your county roster.')
-    const replacement=doc(fixtures)
+    const replacement=match.weeklyId?record.ref:doc(fixtures)
     act(()=>runTransaction(db,async tx=>{
       const current=(await tx.get(record.ref)).data()
-      if(current?.status!=='invited')throw Error('This invitation has changed. Check your fixtures.')
-      tx.update(record.ref,{status:'cancelled'})
+      if(current?.status!=='invited'||bookingKey(current)!==bookingKey(match))throw Error('This invitation has changed. Check your fixtures.')
+      if(!match.weeklyId)tx.update(record.ref,{status:'cancelled'})
       tx.set(replacement,{players:[uid,opponent.value],names:[profile.alias,opponent.dataset.alias],
+        ...(match.weeklyId?{weeklyId:match.weeklyId,weekOf:match.weekOf}:{}),
         at:Timestamp.fromMillis(at),status:'invited',visits:[],left:[501,501],confirmed:[],alternatives:[]})
     }))
   }
 }
 let weekly=[]
+function purposes(selected=''){
+  const select=$('purpose')
+  if(!select)return
+  select.replaceChildren(new Option('Friendly or welcome',''))
+  for(const pair of weekly){
+    if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now())
+      select.add(new Option('Weekly · '+pair.weekOf,pair.id))
+  }
+  select.value=selected
+}
+function choosePurpose(){
+  const pair=weekly.find(p=>p.id===$('purpose').value)
+  offerTimes(pair)
+  if(!pair)return
+  const allowed=new Set(Array.from($('time').options,o=>Number(o.value)))
+  const [first,second,third]=weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now()).filter(t=>allowed.has(t))
+  for(const [id,at] of [['time',first],['second',second],['third',third]])$(id).value=at?String(at):''
+  $('moreTimes').open=!!second
+  $('hoursHint').textContent=first?'These times matched both players when paired. Check them before sending.':'Choose an available time in this week. If none remain, play a separate friendly.'
+}
 function showWeek(){
   const box=$('weekly')
   box.replaceChildren()
@@ -199,7 +227,10 @@ function showWeek(){
     const card=node(box,'article','')
     node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
     const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
-    if(booked){node(card,'p','You already have a match or invitation with this player this week.');continue}
+    const existing=records.find(r=>r.data().weeklyId===pair.id)?.data()
+    if(booked){node(card,'p','Weekly fixture linked. See the invitation, booking or result below.');continue}
+    if(existing?.status==='invited'){node(card,'p','Close the expired invitation below before proposing a new time.');continue}
+    if(!pair.opens||!pair.closes){node(card,'p','This older pairing has no verified dates. Contact the league admin.');continue}
     const shared=()=>weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now())
     const slots=shared()
     node(card,'p',slots.length?'Suggested when paired · '+slots.map(at=>clock.format(at)).join(' or ')+' · Ireland. Both players still need to agree.':'Arrange a time together using a match invitation.')
@@ -208,21 +239,10 @@ function showWeek(){
       const book=$('book')
       if(!book.open)book.dataset.prefilled='true'
       book.open=true
-      offerTimes()
       $('opponent').value=other
-      const options=new Set(Array.from($('time').options,o=>Number(o.value)))
-      const [at,second,third]=shared().filter(t=>options.has(t))
-      if(at){
-        $('time').value=String(at)
-        $('second').value=second?String(second):''
-        $('third').value=third?String(third):''
-        $('moreTimes').open=!!second
-        $('suggestion').textContent=second?'These times matched both players when paired. Remove any that no longer work.':''
-        notice('')
-      }else{
-        $('time').selectedIndex=-1
-        notice('Choose a free time for the week of '+pair.weekOf+'.')
-      }
+      purposes(pair.id)
+      choosePurpose()
+      notice('')
       $('time').focus()
     }
   }
@@ -243,7 +263,7 @@ function draftWelcome({target,slots,checked}){
   book.open=true
   offerTimes()
   $('opponent').value=target
-  $('opponent').addEventListener('change',offerTimes,{once:true})
+  purposes()
   $('format').value='one'
   $('format').onchange()
   const allowed=new Set(Array.from($('time').options,o=>Number(o.value)))
@@ -310,6 +330,7 @@ function render(){
       tx.update(record.ref,patch)
     })
     node(card,'h3',name(0)+' v '+name(1))
+    node(card,'strong',m.weeklyId?'Weekly pre-season · '+m.weekOf+' · Start before '+clock.format(weekBounds(m.weekOf)[1]):'Friendly or welcome')
     const report=node(card,'details','')
     node(report,'summary','Report a problem')
     node(report,'p','Leave the call if you feel unsafe. Leave disputed scores unconfirmed. Describe what happened without sharing recordings or passwords.')
@@ -487,7 +508,11 @@ async function start(){
     }
     node(card,'a','Try the '+name+' checkout').href=url.href+'#challenge'
   }
-  if($('invite'))$('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)offerTimes();delete $('book').dataset.prefilled}
+  if($('invite')){
+    $('opponent').onchange=()=>{purposes();choosePurpose()}
+    $('purpose').onchange=choosePurpose
+    $('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)choosePurpose();delete $('book').dataset.prefilled}
+  }
   if($('format'))$('format').onchange=()=>{$('formatHint').hidden=$('format').value==='one'}
   let welcome=null
   if(location.hash==='#welcome'){
@@ -509,7 +534,8 @@ async function start(){
     }else $('weekly').before(document.createTextNode('Welcome opponent unavailable. Both players must share a county or join the all-island pool.'))
   }
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
-    weekly=snapshot.docs.map(d=>d.data()).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
+    weekly=snapshot.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
+    if($('purpose'))purposes($('purpose').value)
     showWeek()
   },()=>{$('weekly').textContent='Weekly pairings unavailable. You can still arrange a match below.'})
   if($('invite'))$('invite').onsubmit=e=>{
@@ -517,6 +543,13 @@ async function start(){
     const other=$('opponent').value, at=Number($('time').value)
     const extras=[$('second').value,$('third').value].filter(Boolean).map(Number)
     const proposed=[at,...extras]
+    const pair=weekly.find(p=>p.id===$('purpose').value)
+    if($('purpose').selectedIndex<0)return notice('Choose a match type again.')
+    if(pair){
+      if(!pair.players.includes(other)||!proposed.every(t=>inWeek(pair.weekOf,t)))return notice('Choose times within your assigned week.')
+      const previous=records.find(r=>r.data().weeklyId===pair.id)?.data()
+      if(previous&&previous.status!=='cancelled')return notice('This weekly fixture already exists. Review it below or close an expired invitation first.')
+    }
     if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
     if(records.some(r=>proposed.some(t=>overlaps(times(r.data(),Date.now()),t))))return notice('Another match or invitation overlaps one of these times.')
@@ -524,7 +557,8 @@ async function start(){
       const invitation={players:[uid,other],names:[profile.alias,$('opponent').selectedOptions[0].dataset.alias],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]}
       const bestOf=formats[$('format').value]
-      if(bestOf)await setDoc(doc(fixtures,'bo'+bestOf+'_'+doc(fixtures).id+'_1'),invitation)
+      if(pair)await setDoc(doc(fixtures,'wk_'+pair.id),{...invitation,weeklyId:pair.id,weekOf:pair.weekOf})
+      else if(bestOf)await setDoc(doc(fixtures,'bo'+bestOf+'_'+doc(fixtures).id+'_1'),invitation)
       else await addDoc(fixtures,invitation)
       $('book').open=false
     })

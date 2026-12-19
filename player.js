@@ -260,7 +260,7 @@ async function showFixtures(){
     if(pooled){
       getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))).then(snapshot=>{
         if(request!==summaryRequest||auth.currentUser?.uid!==uid||!pooled)return
-        const prompts=pairingPrompts(snapshot.docs.map(d=>d.data()),uid,saved.hours,matches,Date.now())
+        const prompts=pairingPrompts(snapshot.docs.map(d=>({...d.data(),id:d.id})),uid,saved.hours,matches,Date.now())
         if(!prompts.length)return
         const group=document.createElement('div')
         group.className='weekly-prompt'

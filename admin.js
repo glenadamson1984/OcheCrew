@@ -1,4 +1,5 @@
 import {welcomeOpponent} from './league/pool.mjs'
+import {weekBounds} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
@@ -334,7 +335,9 @@ form.onsubmit=async e=>{
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
           tx.set(ref,{weekOf,round,count:pairs.length,start:preview.start,...(round===1?{seeds:preview.seeds}:{})})
+          const [opens,closes]=weekBounds(weekOf).map(t=>Timestamp.fromMillis(t))
           pairs.forEach(({players,names,startsAt,group,alternatives},i)=>tx.set(doc(db,'weekly',key+'_'+i),{
+            opens,closes,
             players,names,weekOf,group,at:startsAt?Timestamp.fromDate(new Date(startsAt)):null,
             alternatives:alternatives.map(at=>Timestamp.fromDate(new Date(at)))
           }))

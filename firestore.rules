@@ -80,10 +80,31 @@ service cloud.firestore {
       function validTime(t) {
         return t is timestamp && t > request.time && t < request.time + duration.value(31,'d');
       }
+      function withinWeek(w,t) {
+        return t >= w.opens && t < w.closes;
+      }
+      function weeklyTimes(d,times) {
+        let w = get(/databases/$(db)/documents/weekly/$(d.weeklyId)).data;
+        return d.weekOf == w.weekOf && d.players.toSet() == w.players.toSet()
+          && withinWeek(w,times[0])
+          && (times.size() < 2 || withinWeek(w,times[1]))
+          && (times.size() < 3 || withinWeek(w,times[2]));
+      }
+      function linked(d,options) {
+        return id.matches('wk_.*')
+          ? (d.weeklyId is string && id == 'wk_' + d.weeklyId
+            && weeklyTimes(d,[d.at].concat(options)))
+          : !d.keys().hasAny(['weeklyId','weekOf']);
+      }
+      function replaceWeekly(a,b) {
+        return id.matches('wk_.*') && a.weeklyId == b.weeklyId
+          && (a.status == 'cancelled' || (a.status == 'invited' && request.auth.uid == a.players[1]))
+          && validInvite(b);
+      }
       function validInvite(d) {
         let p = d.players;
         let options = d.get('alternatives', []);
-        return d.keys().hasOnly(['players','names','at','status','visits','confirmed','left','alternatives']) && d.left == [501,501]
+        return d.keys().hasOnly(['players','names','at','status','visits','confirmed','left','alternatives','weeklyId','weekOf']) && linked(d,options) && d.left == [501,501]
           && p is list && p.size() == 2 && p[0] == request.auth.uid && p[1] is string && p[1] != p[0]
           && (member(p[0]).county == member(p[1]).county || (pooled(p[0]) && pooled(p[1])))
           && d.names == [member(p[0]).alias, member(p[1]).alias]
@@ -102,6 +123,7 @@ service cloud.firestore {
             && next.keys().hasOnly(['by','options']) && next.by == request.auth.uid
             && options is list && options.size() >= 1 && options.size() <= 3
             && !(a.at in options) && options.toSet().size() == options.size()
+            && (!id.matches('wk_.*') || weeklyTimes(a,options))
             && validTime(options[0]) && (options.size() < 2 || validTime(options[1]))
             && (options.size() < 3 || validTime(options[2])))
           || (old != null && next == null && (diff.hasOnly(['move'])
@@ -134,7 +156,8 @@ service cloud.firestore {
       allow read: if participant();
       allow create: if verified() && validInvite(request.resource.data);
       allow update: if participant() && (validChange(resource.data, request.resource.data)
-        || validMove(resource.data, request.resource.data));
+        || validMove(resource.data, request.resource.data)
+        || replaceWeekly(resource.data, request.resource.data));
     }
     match /members/{uid} {
       allow read: if verified() && get(profile(request.auth.uid)).data.county == resource.data.county;

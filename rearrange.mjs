@@ -1,4 +1,4 @@
-import {overlaps,times} from './availability.mjs'
+import {overlaps,times,inWeek} from './availability.mjs'
 
 // Patch only an existing booking. Requests never become standalone invitations.
 export function rearrange(m,uid,action,values,records,now,stamp){
@@ -9,6 +9,7 @@ export function rearrange(m,uid,action,values,records,now,stamp){
     new Set(values).size!==values.length)throw Error('Choose up to three different times.')
   const reserved=records.flatMap(r=>times(r,now))
   for(const at of values){
+    if(m.weeklyId&&!inWeek(m.weekOf,at))throw Error('Choose a time within the assigned week.')
     if(!Number.isSafeInteger(at)||at<=now||at>=now+31*86400000||
       at===m.at.toMillis()||overlaps(reserved,at))
       throw Error('Choose a different future time that is free in your fixtures.')
@@ -21,5 +22,5 @@ export function rearrange(m,uid,action,values,records,now,stamp){
 }
 
 export function bookingKey(m){
-  return JSON.stringify([m.at.toMillis(),m.move?.by,m.move?.options.map(t=>t.toMillis()),m.prior?.length])
+  return JSON.stringify([m.players,m.at.toMillis(),m.alternatives?.map(t=>t.toMillis()),m.move?.by,m.move?.options.map(t=>t.toMillis()),m.prior?.length])
 }

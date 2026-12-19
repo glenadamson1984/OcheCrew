@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rearrange,bookingKey} from '../rearrange.mjs'
+import {weekBounds} from '../availability.mjs'
+test('weekly alternatives respect both Irish clock changes and the exclusive end',()=>{
+  for(const [weekOf,hours] of [['2027-03-22',167],['2027-10-25',169]]){
+    const [start,end]=weekBounds(weekOf)
+    assert.equal(end-start,hours*3600000)
+    const match={...m,weekOf,weeklyId:'weekly',at:stamp(start+hour)}
+    const propose=at=>rearrange(match,'a','propose',[at],[],start-2*hour,stamp)
+    assert.throws(()=>propose(start-1))
+    assert.ok(propose(start))
+    assert.ok(propose(end-1))
+    assert.throws(()=>propose(end))
+  }
+})
 const stamp=t=>({toMillis:()=>t}),hour=3600000
 const m={status:'accepted',players:['a','b'],at:stamp(hour),visits:[],confirmed:[]}
 const change=(match,user,action,values=[],others=[])=>rearrange(match,user,action,values,others,0,stamp)

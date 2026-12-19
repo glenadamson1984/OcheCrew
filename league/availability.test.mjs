@@ -17,9 +17,10 @@ test('welcome offers use both weekly calendars, Irish time and reservations from
 })
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
 test('player dashboard only prompts for current or upcoming unbooked pairings',()=>{
-  const pair={players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
+  const pair={id:'round1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
   const old={...pair,weekOf:'2027-05-31'}
-  const fixtures=[{...invite,players:pair.players}]
+  const fixtures=[{...invite,players:pair.players,weeklyId:pair.id}]
+  assert.equal(pairingPrompts([pair],'a',hours,[{...fixtures[0],weeklyId:undefined}],earlier).length,1)
   assert.deepEqual(pairingPrompts([pair],'a',hours,fixtures,earlier),[])
   assert.deepEqual(pairingPrompts([pair],'c',hours,[],earlier),[])
   const prompts=pairingPrompts([old,pair],'a',hours,[],earlier)
@@ -38,11 +39,13 @@ test('weekly review promotes free shared alternatives and respects changed hours
   assert.deepEqual(weeklySlots({...pair,weekOf:'2027-06-14'},all,[],earlier),[])
 })
 test('weekly suggestions recognise the Irish week, alternative times and completed games',()=>{
-  const pair={players:['a','b'],weekOf:'2027-06-07'}
+  const pair={id:'round1',players:['a','b'],weekOf:'2027-06-07'}
   const first=Date.parse('2027-06-06T23:00:00Z')
-  const match={...pair,at:slot(first-3600000),status:'invited',confirmed:[]}
+  const match={...pair,weeklyId:pair.id,at:slot(first-3600000),status:'invited',confirmed:[]}
   const booked=changes=>weeklyBooked(pair,'b',[{...match,...changes}],first-7200000)
   assert.equal(booked({}),false)
+  assert.equal(booked({weeklyId:'other',at:slot(first)}),false)
+  assert.equal(booked({weeklyId:undefined,at:slot(first)}),false)
   assert.equal(booked({alternatives:[slot(first)]}),true)
   assert.equal(booked({status:'cancelled',at:slot(first)}),false)
   assert.equal(booked({players:['a','c'],at:slot(first)}),false)
