@@ -6,6 +6,34 @@ function add(parent,tag,text=''){
   parent.append(el)
   return el
 }
+// Reuse the existing conversation counters without fetching any message bodies.
+export function unreadShortcut(main,button){
+  if(!button)return
+  let last=null
+  const panels=()=>Array.from(main.querySelectorAll('.private-chat[data-unread]'))
+    .filter(panel=>Number(panel.dataset.unread)>0)
+  function refresh(){
+    const pending=panels()
+    if(!pending.includes(last))last=null
+    const count=pending.reduce((n,panel)=>n+Number(panel.dataset.unread),0)
+    button.hidden=!count
+    const label=count===1?'1 new message · Open chat':count+' new messages · Open next chat'
+    if(button.textContent!==label)button.textContent=label
+  }
+  button.onclick=()=>{
+    const pending=panels()
+    if(!pending.length)return refresh()
+    last=pending[(pending.indexOf(last)+1)%pending.length]
+    last.open=true
+    last.querySelector('summary').focus({preventScroll:true})
+    last.scrollIntoView({block:'start'})
+  }
+  main.addEventListener('chat-count',refresh)
+  const observer=new MutationObserver(refresh)
+  for(const section of main.querySelectorAll('#weekly,#active'))observer.observe(section,{childList:true})
+  refresh()
+}
+
 export function conversation(store,{title,uid,other,key,closes}){
   const panel=document.createElement('details')
   panel.className='private-chat'

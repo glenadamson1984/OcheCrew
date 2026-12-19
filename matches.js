@@ -6,6 +6,7 @@ import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
+import {unreadShortcut} from './chat-view.mjs'
 import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
@@ -660,6 +661,7 @@ async function start(){
     return
   }
   uid=auth.currentUser.uid
+  unreadShortcut(document.querySelector('main'),$('unreadChats'))
   // Another tab may sign out or change player during a live call.
   onAuthStateChanged(auth,user=>{
     if(sessionEnded||user?.uid===uid&&user.emailVerified)return
