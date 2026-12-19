@@ -3,7 +3,7 @@ import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
 import {progress,renderProgress} from './progress.mjs'
-import {pendingLegs,resultRecords} from './series.mjs'
+import {pendingLegs,resultRecords,seriesTable,seriesRecord} from './series.mjs'
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore-lite.js'
 
@@ -254,7 +254,8 @@ async function showFixtures(){
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
     const matches=list.docs.map(d=>d.data())
     welcomeChoices(matches)
-    const results=resultRecords(list.docs).map(record=>record.data())
+    const table=seriesTable(list.docs)
+    const results=resultRecords(list.docs,table).map(record=>record.data())
     showForm(recentForm(results,uid))
     if(!$('formCard').hidden)renderProgress($('progressStats'),progress(results,uid))
     if(pooled){
@@ -281,7 +282,7 @@ async function showFixtures(){
         if(request===summaryRequest&&auth.currentUser?.uid===uid)box.append('Open My fixtures to check weekly pairings.')
       })
     }
-    for(const text of pendingLegs(list.docs,uid)){
+    for(const text of pendingLegs(list.docs,uid,table)){
       const link=document.createElement('a')
       link.textContent=text
       link.href='matches.html#series'
@@ -289,7 +290,8 @@ async function showFixtures(){
       line.append(link)
       box.append(line)
     }
-    for(const text of [...fixtureSummary(matches,uid,Date.now()),recordLine(results,uid)]){
+    for(const text of [...fixtureSummary(matches,uid,Date.now()),seriesRecord(list.docs,uid,table),recordLine(results,uid)]){
+      if(!text)continue
       const line=document.createElement('p')
       line.textContent=text
       box.append(line)

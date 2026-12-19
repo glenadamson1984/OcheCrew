@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {seriesTable,pendingLegs,callStep,resultRecords} from '../series.mjs'
+import {seriesTable,pendingLegs,callStep,resultRecords,seriesRecord} from '../series.mjs'
 import {recordLine} from '../score.mjs'
 const key='bo3_abcdefghijklmnopqrst_'
 function leg(n,winner,confirmed=['a','b']){
@@ -18,6 +18,15 @@ test('placement and welcome review ignore orphan, superseded and post-clincher l
   const cancelled={...a,data:()=>({...a.data(),status:'cancelled'})}
   assert.deepEqual(resultRecords([cancelled,retry,b,extra]),[retry,b])
   assert.deepEqual(resultRecords([{...a,id:key+'8'}]),[])
+})
+test('a completed best-of counts once, separate from single legs and partial series',()=>{
+  const a=leg(1,'a'),b=leg(2,'a'),extra=leg(3,'b')
+  const single={...a,id:'single'}
+  assert.equal(seriesRecord([single,a,leg(2,'a',['a'])],'a'),'')
+  const records=[extra,b,single,a]
+  assert.equal(seriesRecord(records,'a'),'Completed best-of matches · 1 won · 0 lost')
+  assert.equal(seriesRecord(records,'b'),'Completed best-of matches · 0 won · 1 lost')
+  assert.equal(seriesRecord(records,'other'),'')
 })
 test('dashboard points only the next starter to an unfinished series',()=>{
   const a=leg(1,'a'),b=leg(2,'b'),c=leg(3,'a')

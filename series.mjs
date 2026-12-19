@@ -8,8 +8,17 @@ export function resultRecords(records,table=seriesTable(records)){
   return records.filter(record=>
     (!/^bo[357]_/.test(record.id)||table.has(record.id))&&confirmedLeg(record.data()))
 }
-export function pendingLegs(records,uid){
-  const table=seriesTable(records)
+export function seriesRecord(records,uid,table=seriesTable(records)){
+  let won=0,lost=0
+  for(const record of records){
+    const round=table.get(record.id)
+    if(!round?.winnerId||!record.data().players.includes(uid))continue
+    if(round.winnerId===uid)won++
+    else lost++
+  }
+  return won+lost?'Completed best-of matches · '+won+' won · '+lost+' lost':''
+}
+export function pendingLegs(records,uid,table=seriesTable(records)){
   const lines=[]
   for(const record of records){
     const round=table.get(record.id)
