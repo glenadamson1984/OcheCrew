@@ -208,12 +208,20 @@ const member=()=>doc(db,'members',profileOwner)
 const poolRef=()=>doc(db,'pool',profileOwner)
 const approvalRef=()=>doc(db,'approvals',profileOwner)
 let pooled=false
+$('reviewPool').onclick=()=>{
+  if(pooled!==false||$('edit').disabled||accountChanged())return
+  $('edit').click()
+  $('pool').focus({preventScroll:true})
+  $('pool').scrollIntoView({block:'center'})
+}
 function poolStatus(){
+  $('reviewPool').hidden=pooled!==false
   if(pooled===null){
-    $('poolStatus').textContent='Pool preference unavailable. Reload before editing your profile.'
+    $('poolStatus').textContent='Pool preference unavailable. Reconnect and retry loading your profile before editing.'
+    $('retryProfile').hidden=false
     return
   }
-  $('poolStatus').textContent=pooled?'All-island pool · Find opponents across Ireland in My fixtures.':'County only · Join the all-island pool in Edit profile & hours for weekly matches.'
+  $('poolStatus').textContent=pooled?'All-island pool · Find opponents across Ireland in My fixtures.':'County only · You can play local friendlies. Join the optional all-island pool for cross-county welcome legs and weekly pairings.'
 }
 window.addEventListener('online',()=>{if(saved)void notifyJoin(auth)})
 function showForm(legs){
@@ -382,7 +390,7 @@ function dashboard(){
   const county=saved.county
   const level=Array.from($('level').options).find(option=>option.value===saved.level)
   $('experienceLabel').textContent='Experience · '+(level?.textContent||'Choose your level')
-  $('leagueName').textContent=pooled?'Introduction League':counties[county]+' players'
+  $('leagueName').textContent=pooled===null?'My player profile':pooled?'Introduction League':counties[county]+' players'
   $('identity').textContent=saved.alias+' · Profile saved'
   $('inviteUrl').value=inviteUrl(county)
   $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
@@ -474,7 +482,7 @@ async function start(){
     const snapshot=await getDoc(player())
     if(accountChanged()||request!==profileRequest)return
     // A cached miss cannot establish that this is a first registration.
-    if(snapshot.metadata?.fromCache&&!snapshot.exists())throw Error('Profile not verified')
+    if((saved||snapshot.metadata?.fromCache)&&!snapshot.exists())throw Error('Profile not verified')
     saved=snapshot.data()
   }catch{
     if(accountChanged()||request!==profileRequest)return
@@ -489,7 +497,7 @@ async function start(){
       return
     }
     void notifyJoin(auth)
-    const membership=await getDoc(poolRef()).then(snapshot=>snapshot.exists()).catch(()=>null)
+    const membership=await getDoc(poolRef()).then(snapshot=>snapshot.metadata?.fromCache?null:snapshot.exists()).catch(()=>null)
     if(accountChanged()||request!==profileRequest)return
     pooled=membership
     $('edit').disabled=pooled===null
@@ -568,7 +576,7 @@ action('profile',async()=>{
   trackChanges()
   resetRepeat()
   dashboard()
-  notice('Saved. You’re in the '+counties[data.county]+' league.')
+  notice('Profile saved for '+counties[data.county]+(optedIn?'. You’re in the all-island pool.':'. County-only friendlies selected.'))
   window.scrollTo(0,0)
 })
 action('reload',async()=>{await refreshDashboard();notice('')})

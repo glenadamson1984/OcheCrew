@@ -118,6 +118,7 @@ details{margin-top:25px}
 <details><summary>My scoring and finishing progress</summary><div id="progressStats"></div></details>
 </div>
 <p id="poolStatus"></p>
+<button type="button" id="reviewPool" hidden>Review all-island pool settings</button>
 <p id="welcomeStatus"></p>
 <div id="welcomeChat"></div>
 <details id="welcomeRequest" hidden>
@@ -148,8 +149,8 @@ details{margin-top:25px}
 <label>Player name<input id="alias" required minlength="2" maxlength="32" autocomplete="nickname"></label>
 <label>County<select required id="county"><option value="">Select your county</option></select></label>
 <p>Choose carefully. Your county is fixed once you save.</p>
-<label><input id="pool" type="checkbox" checked style="display:inline;width:20px;height:20px;vertical-align:middle"> Join the free all-island player pool</label>
-<p>Other verified pool members can see your player name and county and invite you to play. Untick to play within your county only. You can change this later.</p>
+<label><input id="pool" type="checkbox" aria-describedby="poolHelp" checked style="display:inline;width:20px;height:20px;vertical-align:middle"> Join the free all-island player pool</label>
+<p id="poolHelp">Other verified pool members can see your player name and county and invite you to play. Cross-county welcome legs and weekly pairings require the pool. Untick for county-only friendlies. Save to apply your choice.</p>
 <div class="pair">
 <label>Age band<select required id="age"><option value="">Select age · 18+</option><option>18–24</option><option>25–34</option><option>35–44</option><option>45–54</option><option>55–64</option><option>65+</option></select></label>
 <label>Experience<select id="level" required><option value="">Choose level</option><option value="New player">I’m new to darts</option><option value="Pub player">I play casually or in the pub</option><option value="League player">I play league darts</option></select></label>
