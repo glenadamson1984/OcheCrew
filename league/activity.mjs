@@ -27,7 +27,12 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   const upcoming=assignments.filter(pair=>pair.players.includes(uid)&&
     (!firstWeek||pair.weekOf>firstWeek)&&weekBounds(pair.weekOf)[1]>now)
   const assigned=upcoming.length>0
-  const match=weekly.find(m=>(!firstWeek||m.weekOf>firstWeek)&&!missedStart(m,now))
+  // A result already signed by this player must not hide a later pairing.
+  const candidates=weekly.filter(m=>(!firstWeek||m.weekOf>firstWeek)&&!missedStart(m,now))
+  const waitingOnly=m=>m.left.includes(0)&&m.confirmed.includes(uid)&&!replayLeg(m).error
+  const latest=candidates.at(-1)
+  const newerPair=latest&&upcoming.some(pair=>pair.weekOf>latest.weekOf)
+  const match=candidates.find(m=>!waitingOnly(m))??(newerPair?null:latest)
   if(!match&&assigned&&upcoming.every(pair=>now>lastWeeklyOffer(pair.weekOf)))
     return [firstWeek?5:2,'No new start times remain','The last booking slot has passed. Open your weekly pairing for details. No automatic forfeit applies.','Open weekly fixtures','matches.html#weekly']
   if(match?.status==='invited'){

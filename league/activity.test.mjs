@@ -114,6 +114,18 @@ test('the first booking opens the exact weekly fixture and prioritises pending t
   assert.equal(step(move)[4],'matches.html#fixture=wk_island_2027-03-22_1')
   assert.equal(step({...move,options:[{toMillis:()=>now-7200000}]})[1],'Weekly match booked')
 })
+test('waiting on a previous opponent does not hide a new pairing or invitation',()=>{
+  const old=leg('old',['a','b'],'2027-03-15',{confirmed:['a']})
+  const pair={players:['c','a'],weekOf:'2027-03-22'}
+  const invite=leg('new',pair.players,pair.weekOf,{status:'invited',confirmed:[],visits:[],
+    left:[501,501],at:{toMillis:()=>now+500}})
+  const step=(docs,pairs=[pair])=>firstMatchStep(docs,'a',true,pairs,now-7200000)
+  assert.equal(step([old],[])[1],'Waiting for your opponent')
+  assert.equal(step([old])[1],'Agree a match time')
+  assert.equal(step([old,invite])[4],'matches.html#fixture=wk_new')
+  assert.equal(step([invite,old,leg('first',undefined,'2027-03-08')])[0],5)
+  assert.equal(step([leg('old',undefined,'2027-03-15',{confirmed:['b']}),invite])[1],'Confirm your result')
+})
 test('weekly invitation guidance distinguishes sender, recipient, alternatives and the Irish cutoff',()=>{
   const invite=patch=>leg('offer',undefined,undefined,{status:'invited',visits:[],confirmed:[],left:[501,501],...patch})
   const step=(uid,patch={},at=now,extra=[])=>firstMatchStep([...extra,invite(patch)],uid,true,[],at)
