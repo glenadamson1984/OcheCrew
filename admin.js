@@ -6,7 +6,7 @@ import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
-import {fixtureReservations} from './league/round.mjs'
+import {fixtureReservations,verifyDrawRoster} from './league/round.mjs'
 import {weeklyActivity,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
@@ -571,9 +571,14 @@ form.onsubmit=async e=>{
       try{
         const fresh=await plan()
         if(fresh.warning)throw Error(fresh.warning)
-        if(fresh.mode!==preview.mode||fresh.rotation!==preview.rotation||JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Roster or availability changed. Preview the round again.')
+        if(fresh.key!==key||fresh.round!==round||fresh.mode!==preview.mode||fresh.rotation!==preview.rotation||
+          JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||
+          JSON.stringify(fresh.byeIds)!==JSON.stringify(preview.byeIds)||
+          JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Week, roster or availability changed. Preview the round again.')
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
+          await verifyDrawRoster(pairs,preview.byeIds,preview.aliases,async(kind,id)=>
+            (await tx.get(doc(db,kind,id))).data())
           checkDrawTime(weekOf)
           tx.set(ref,{weekOf,round,mode:preview.mode,count:pairs.length,start:preview.start,...(round===1?{seeds:preview.seeds}:{}),
             ...(preview.mode==='intro'?{rotation:preview.rotation,games:pairs.map(({players})=>({players})),byes:preview.byeIds}:{})})

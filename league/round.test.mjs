@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {countyRound,fixtureReservations} from './round.mjs'
+import {countyRound,fixtureReservations,verifyDrawRoster} from './round.mjs'
+
+test('publishing rechecks opt-in, name and approval for both opponents and the bye',async()=>{
+  const pairs=[{players:['a','b']}],aliases=new Map([['a','Sam'],['b','Sam'],['c','Jo']])
+  const verify=(missing,byes=['c'])=>verifyDrawRoster(pairs,byes,aliases,async(kind,id)=>{
+    if(kind+id===missing)return undefined
+    if(kind==='approvals')return {}
+    return {alias:missing==='rename'+id?'Changed':aliases.get(id)}
+  })
+  await verify()
+  for(const id of aliases.keys()){
+    for(const key of ['pool','approvals','rename'])await assert.rejects(verify(key+id),/Refresh the roster/)
+  }
+  await assert.rejects(verify(null,['b']),/twice/)
+})
 
 test('dated fixtures use Irish time, skip expired slots and respect clock changes', () => {
   const schedule = (weekOf, slots, notBefore) =>

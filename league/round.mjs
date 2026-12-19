@@ -1,5 +1,17 @@
 import {overlaps,reservedTimes} from '../availability.mjs'
 
+// Run inside the publication transaction so a withdrawal during review
+// invalidates the draw, including players scheduled for a bye.
+export async function verifyDrawRoster(pairs,byes,aliases,read){
+  const ids=[...pairs.flatMap(pair=>pair.players),...byes]
+  if(new Set(ids).size!==ids.length)throw Error('A player appears twice. Preview the draw again.')
+  await Promise.all(ids.map(async id=>{
+    const [member,approval]=await Promise.all([read('pool',id),read('approvals',id)])
+    if(!member?.alias||member.alias!==aliases.get(id)||!approval)
+      throw Error('Pool membership, player name or approval changed. Refresh the roster and preview the draw again.')
+  }))
+}
+
 // Accept server-side fixture data only. Keep both players' commitments private.
 export function fixtureReservations(fixtures){
   const reserved=new Map()
