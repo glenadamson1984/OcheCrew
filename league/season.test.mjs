@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening} from './season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening,introductionDraw} from './season.mjs'
 
 test('later rounds cannot publish from a replacement pool when opening seeds are absent',()=>{
   const start='2026-12-28'
@@ -34,15 +34,34 @@ test('Monday cycle dates handle year and daylight saving changes',()=>{
   assert.equal(weekOffset('2027-03-29',-1),'2027-03-22')
   assert.throws(()=>weekOffset('2027-03-30',1))
 })
+test('weekly introductions rotate opponents, add arrivals and never seed a division cycle',()=>{
+  const history=[]
+  const seen=new Set()
+  const draw=roster=>{
+    const seeds=seedGroups(roster)
+    const [group]=cycle(seeds,roster).divisions
+    const rotation=introductionDraw(group,history)
+    const {fixtures,byes}=schedule(group,rotation)
+    history.unshift({mode:'intro',rotation,seeds,games:fixtures,byes})
+    return [...fixtures.flatMap(g=>g.players),...byes].sort()
+  }
+  for(let i=0;i<3;i++){
+    assert.deepEqual(draw(players),['a','b','c','d'])
+    for(const g of history[0].games)seen.add(g.players.sort().join(''))
+  }
+  assert.equal(seen.size,6)
+  assert.deepEqual(draw([...players,{...players[0],uid:'e'}]),['a','b','c','d','e'])
+  assert.throws(()=>reviewOpening('2027-01-04',2,history[0]),/Introduction weeks/)
+})
 test('editing experience does not switch players mid-cycle or expose their profile',()=>{
   const roster=players.map((p,i)=>i<2?{...p,level:'New player'}:p)
-  const seeds=seedGroups(roster,[])
+  const seeds=seedGroups(roster,true)
   assert.deepEqual(seeds,[{name:'Blue',ids:['c','d']},{name:'Green',ids:['a','b']}])
   const changed=cycle(seeds,players)
   assert.deepEqual(changed.divisions.map(g=>g.active),[['c','d'],['a','b']])
 })
 test('frozen roster excludes late joiners, keeps withdrawals private and reads current hours',()=>{
-  const seeds=seedGroups(players,[])
+  const seeds=seedGroups(players,true)
   assert.deepEqual(seeds,[{name:'Blue',ids:['a','b','c','d']}])
   const current=[...players.slice(0,3),{...players[0],uid:'e'}]
   current[0]={...current[0],hours:'0'.repeat(168)}

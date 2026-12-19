@@ -1,4 +1,4 @@
-import {launchGroups} from './pool.mjs'
+import {launchGroups,introduction} from './pool.mjs'
 import {confirmedLeg} from '../score.mjs'
 import {countyRound} from './round.mjs'
 
@@ -11,14 +11,38 @@ export function weekOffset(monday,weeks){
 }
 
 // Store only group membership on the private admin round, never an availability snapshot.
-export function seedGroups(players,counties){
-  return launchGroups(players).map(g=>({name:g.county==null?g.name:counties[g.county]+' · '+g.name,ids:g.players.map(p=>p.uid)}))
+export function seedGroups(players,divided=false){
+  return launchGroups(players,divided).map(g=>({name:g.name,ids:g.players.map(p=>p.uid)}))
+}
+
+// Rebuild the introduction draw every week so new arrivals need not wait for a season.
+export function introductionDraw(group,previous,options){
+  const recent=previous.filter(r=>r?.mode==='intro')
+  const same=recent[0]
+  const last=same?.seeds?.[0]
+  if(last?.name===introduction&&JSON.stringify(last.ids)===JSON.stringify(group.active))
+    return (same.rotation%group.rounds)+1
+  const seen=new Set(),rested=new Set()
+  for(const record of recent){
+    for(const game of record.games)seen.add(JSON.stringify([...game.players].sort()))
+    for(const id of record.byes)rested.add(id)
+  }
+  let best=1,lowest=Infinity
+  for(let i=1;i<=group.rounds;i++){
+    const {fixtures,byes}=schedule(group,i,options)
+    const repeats=fixtures.filter(g=>seen.has(JSON.stringify([...g.players].sort()))).length
+    const cost=(byes.some(id=>rested.has(id))?group.rounds:0)+repeats+
+      fixtures.filter(g=>g.suggestedHour===null).length/(group.rounds+1)
+    if(cost<lowest){best=i;lowest=cost}
+  }
+  return best
 }
 
 // Later rounds can be explored with today's pool, but publishing must never
 // silently reseed a cycle when its opening week is missing or incomplete.
 export function reviewOpening(start,round,saved){
   if(round===1)return {fixed:false,warning:''}
+  if(saved?.mode==='intro')throw Error('Start the ability divisions with round 1. Introduction weeks have their own draw.')
   if(saved&&(saved.round!==1||saved.weekOf!==start||saved.start!==start))
     throw Error('That opening week does not match this cycle. Check the round number.')
   if(!Array.isArray(saved?.seeds)||!saved.seeds.length||

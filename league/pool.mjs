@@ -11,23 +11,14 @@ function bands(players){
   return bins
 }
 // Use only approved opt-ins. Never pool private availability in the public directory.
-export function launchGroups(players){
+export const introduction='Introduction League'
+export const divisionThreshold=30
+export function launchGroups(players,divided=false){
   const sorted=[...players].sort((a,b)=>a.uid<b.uid?-1:a.uid>b.uid?1:0)
   const groups=[]
-  const remaining=new Set(sorted)
-  if(sorted.length>100){
-    for(let county=0;county<32;county++){
-      const local=sorted.filter(p=>p.county===county)
-      if(local.length<8)continue
-      const tiers=bands(local)
-      if(tiers.some(t=>t.length<2))continue
-      const rest=sorted.filter(p=>remaining.has(p)&&p.county!==county)
-      if(bands(rest).some(t=>t.length===1))continue
-      tiers.forEach((players,i)=>groups.push({county,name:colours[i],players}))
-      local.forEach(p=>remaining.delete(p))
-    }
-  }
-  const pool=bands([...remaining]).map((players,i)=>({name:colours[i],players,i})).filter(t=>t.players.length)
+  if(!divided)return sorted.length?[{name:introduction,players:sorted}]:[]
+  // County is a separate ranking. Weekly opponents come from across Ireland.
+  const pool=bands(sorted).map((players,i)=>({name:colours[i],players,i})).filter(t=>t.players.length)
   // Combine adjacent small groups for placement only. Prefer another lone player on a tie.
   while(pool.length>1&&pool.some(t=>t.players.length===1)){
     const single=pool.find(t=>t.players.length===1)

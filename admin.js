@@ -1,4 +1,4 @@
-import {welcomeOpponent,divisionMoves,nextDivisions} from './league/pool.mjs'
+import {welcomeOpponent,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
 import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {cleanExpired} from './chat-store.mjs'
@@ -6,7 +6,7 @@ import {weekBounds,bookingReview} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
-import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening} from './league/season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,documentId,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -19,6 +19,7 @@ const auth=getAuth(app), db=getFirestore(app)
 const $=id=>document.getElementById(id)
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const form=document.querySelector('form'), main=document.querySelector('main')
+const included=new Set()
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text){
   const node=document.createElement(tag)
@@ -34,6 +35,7 @@ function reset(){
 }
 function lock(value){
   for(const field of form.elements)field.disabled=value
+  for(const field of $('introPlayers').querySelectorAll('input'))field.disabled=value
   $('publish').disabled=value
 }
 async function dashboard(user){
@@ -124,6 +126,33 @@ async function dashboard(user){
   ])
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
+  function updateCount(){
+    const left=divisionThreshold-included.size
+    $('introCount').textContent=included.size+' eligible · '+(left>0?left+' more before division review':'Ready to review the division split')
+    reset()
+  }
+  for(const member of members){
+    if(member.id===user.uid||!ready.has(member.id)||!opted.has(member.id))continue
+    included.add(member.id)
+    const row=add($('introPlayers'),'label','')
+    row.style.display='block'
+    const check=add(row,'input','')
+    check.type='checkbox'
+    check.checked=true
+    check.style.width='auto'
+    row.append(' '+member.data().alias+' · '+counties[member.data().county])
+    check.onchange=()=>{
+      if(check.checked)included.add(member.id)
+      else included.delete(member.id)
+      updateCount()
+    }
+  }
+  updateCount()
+  $('mode').onchange=()=>{
+    $('roundLabel').hidden=$('mode').value==='intro'
+    $('round').value=1
+    reset()
+  }
   const reviewed=new Map()
   for(const record of resultRecords(played.docs)){
     const opponent=welcomeOpponent(record.data(),user.uid)
@@ -191,14 +220,14 @@ async function dashboard(user){
     if(!$('example').open||$('demoCycle').childElementCount)return
     const sample=['A','B','C','D','E','F'].map((uid,i)=>({uid,level:['League player','Pub player','New player'][Math.floor(i/2)],hours:'0'.repeat(168)}))
     const aliases=new Map(sample.map(p=>[p.uid,'Player '+p.uid]))
-    const draft=cycle(seedGroups(sample,counties),sample)
+    const draft=cycle(seedGroups(sample,true),sample)
     seasonPreview({...draft,start:$('week').value,round:1,aliases,placement:new Map()},$('demoCycle'))
   }
   $('status').textContent='All-island pre-season · 32 counties'
   main.hidden=false
 }
 async function plan(){
-  const weekOf=$('week').value,round=Number($('round').value)
+  const weekOf=$('week').value,mode=$('mode').value,round=mode==='intro'?1:Number($('round').value)
   if(!Number.isInteger(round)||round<1||round>999)throw Error('Choose a valid round number.')
   const start=weekOffset(weekOf,1-round)
   const key='island_'+weekOf
@@ -207,8 +236,13 @@ async function plan(){
   const [roster,profiles,approvals]=await Promise.all(['pool','players','approvals'].map(name=>getDocs(collection(db,name))))
   const eligible=new Set(approvals.docs.map(d=>d.id))
   const aliases=new Map(roster.docs.map(d=>[d.id,d.data().alias]))
-  const players=profiles.docs.filter(d=>aliases.has(d.id)&&eligible.has(d.id)).map(d=>({uid:d.id,...d.data()}))
+  const players=profiles.docs.filter(d=>included.has(d.id)&&aliases.has(d.id)&&eligible.has(d.id)).map(d=>({uid:d.id,...d.data()}))
   if(players.length<2)throw Error('At least two approved all-island players are needed.')
+  const recent=await Promise.all([1,2,3,4].map(async n=>(await getDoc(doc(db,'rounds','island_'+weekOffset(weekOf,-n)))).data()))
+  const running=recent.some(r=>r?.mode==='divisions')
+  if(mode==='intro'&&running)throw Error('Ability divisions have started. Select the division format and check the round.')
+  if(mode==='divisions'&&round===1&&!running&&players.length<divisionThreshold)
+    throw Error('Keep the Introduction League until 30 approved players are ready.')
   const existing=new Map()
   const ids=players.map(p=>p.uid)
   while(ids.length){
@@ -219,20 +253,23 @@ async function plan(){
   const first=round===1?null:await getDoc(doc(db,'rounds','island_'+start))
   const saved=first?.exists()?first.data():null
   const opening=reviewOpening(start,round,saved)
-  const seeds=opening.fixed?saved.seeds:seedGroups(players,counties)
+  const seeds=opening.fixed?saved.seeds:seedGroups(players,mode==='divisions')
   const {divisions,limit,waiting}=cycle(seeds,players)
+  const options={weekOf,notBefore:Date.now()+3600000,reserved}
+  const rotation=mode==='intro'?introductionDraw(divisions[0],recent,options):round
   const records=Array.from(existing,([id,value])=>({id,data:()=>value}))
   const placement=placementStats(resultRecords(records).map(record=>record.data()))
-  const pairs=[],byes=[]
+  const pairs=[],byes=[],byeIds=[]
   if(round>limit)throw Error('Choose a round between 1 and '+limit+'.')
   for(const group of divisions){
     const name=group.name
     if(round>group.rounds){byes.push(name+' cycle complete');continue}
-    const result=schedule(group,round,{weekOf,notBefore:Date.now()+3600000,reserved})
+    const result=schedule(group,rotation,options)
+    byeIds.push(...result.byes)
     byes.push(...result.byes.map(id=>aliases.get(id)))
     for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt,alternatives:f.alternatives})
   }
-  return {ref,key,weekOf,round,pairs,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,...opening}
+  return {ref,key,weekOf,mode,rotation,byeIds,round,pairs,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,...opening}
 }
 function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,limit},box=$('season')){
   const demo=box===$('demoCycle')
@@ -355,10 +392,13 @@ form.onsubmit=async e=>{
   $('notice').textContent='Checking shared hours and current fixtures…'
   try{
     const preview=await plan()
-    seasonPreview(preview)
+    if(preview.mode==='intro'){
+      add($('season'),'h2',introduction)
+      add($('season'),'p',preview.seeds[0].ids.length+' players · All abilities · Week of '+preview.weekOf)
+    }else seasonPreview(preview)
     const {pairs,bye,limit,round,ref,key,weekOf}=preview
     const count=pairs.filter(p=>p.startsAt).length
-    $('notice').textContent='Round '+round+' of '+limit+' · '+count+' with shared hours · '+(pairs.length-count)+' to arrange'+(bye?' · Bye for '+bye:'')
+    $('notice').textContent=(preview.mode==='intro'?'Weekly draw':'Round '+round+' of '+limit)+' · '+count+' with shared hours · '+(pairs.length-count)+' to arrange'+(bye?' · Bye for '+bye:'')
     for(const pair of pairs){
       const card=add($('preview'),'article','')
       add(card,'h3',pair.group+' · '+pair.names.join(' v '))
@@ -373,15 +413,16 @@ form.onsubmit=async e=>{
     }
     $('publish').hidden=!pairs.length
     $('publish').onclick=async()=>{
-      if(!confirm('Publish '+pairs.length+' pairings across Ireland for the week of '+weekOf+'?'))return
+      if(!confirm('Have you excluded test players? Publish '+pairs.length+' '+(preview.mode==='intro'?'Introduction League':'ability division')+' pairings for the week of '+weekOf+'?'))return
       lock(true)
       try{
         const fresh=await plan()
         if(fresh.warning)throw Error(fresh.warning)
-        if(JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Roster or availability changed. Preview the round again.')
+        if(fresh.mode!==preview.mode||fresh.rotation!==preview.rotation||JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Roster or availability changed. Preview the round again.')
         await runTransaction(db,async tx=>{
           if((await tx.get(ref)).exists())throw Error('Already published.')
-          tx.set(ref,{weekOf,round,count:pairs.length,start:preview.start,...(round===1?{seeds:preview.seeds}:{})})
+          tx.set(ref,{weekOf,round,mode:preview.mode,count:pairs.length,start:preview.start,...(round===1?{seeds:preview.seeds}:{}),
+            ...(preview.mode==='intro'?{rotation:preview.rotation,games:pairs.map(({players})=>({players})),byes:preview.byeIds}:{})})
           const [opens,closes]=weekBounds(weekOf).map(t=>Timestamp.fromMillis(t))
           pairs.forEach(({players,names,startsAt,group,alternatives},i)=>tx.set(doc(db,'weekly',key+'_'+i),{
             opens,closes,

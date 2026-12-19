@@ -210,7 +210,7 @@ function poolStatus(){
     $('poolStatus').textContent='Pool preference unavailable. Reload before editing your profile.'
     return
   }
-  $('poolStatus').textContent=pooled?'All-island pool · Find players across Ireland in My fixtures.':'County only · Edit your profile to find opponents across Ireland.'
+  $('poolStatus').textContent=pooled?'All-island pool · Find opponents across Ireland in My fixtures.':'County only · Join the all-island pool in Edit profile & hours for weekly matches.'
 }
 window.addEventListener('online',()=>{if(saved)void notifyJoin(auth)})
 function showForm(legs){
@@ -273,7 +273,11 @@ async function showFixtures(){
     if(pooled){
       getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))).then(snapshot=>{
         if(request!==summaryRequest||auth.currentUser?.uid!==uid||!pooled)return
-        const prompts=pairingPrompts(snapshot.docs.map(d=>({...d.data(),id:d.id})),uid,saved.hours,matches,Date.now())
+        const assignments=snapshot.docs.map(d=>({...d.data(),id:d.id}))
+        const current=assignments.filter(p=>p.group&&p.opens?.toMillis()<=Date.now())
+          .sort((a,b)=>b.weekOf.localeCompare(a.weekOf))[0]
+        if(current)$('leagueName').textContent=current.group
+        const prompts=pairingPrompts(assignments,uid,saved.hours,matches,Date.now())
         if(!prompts.length)return
         const group=document.createElement('div')
         group.className='weekly-prompt'
@@ -316,7 +320,7 @@ function dashboard(){
   const county=saved.county
   const level=Array.from($('level').options).find(option=>option.value===saved.level)
   $('experienceLabel').textContent='Experience · '+(level?.textContent||'Choose your level')
-  $('leagueName').textContent=counties[county]+' league'
+  $('leagueName').textContent=pooled?'Introduction League':counties[county]+' players'
   $('identity').textContent=saved.alias+' · Profile saved'
   $('inviteUrl').value=inviteUrl(county)
   $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
@@ -341,7 +345,7 @@ async function table(){
           chat.mountChat(host,sdk.getFirestore(app),auth,'welcome',uid,'Message the league admin','League admin')
       }).catch(()=>{host.textContent='Chat unavailable. You can still arrange a welcome leg by email.'})
     $('welcomeRequest').hidden=status.exists()
-    $('welcomeStatus').textContent=status.exists()?'Welcome match approved.':'You can play friendlies now. For weekly pairings, arrange one short leg with an admin, confirm the result together and wait for approval.'
+    $('welcomeStatus').textContent=status.exists()?(pooled?'Welcome match approved. Check My fixtures after the weekly draw.':'Welcome match approved.'):'You can play friendlies now. For weekly pairings, arrange one short leg with an admin, confirm the result together and wait for approval.'
   }).catch(()=>{$('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'})
   const county=saved.county
   let list
@@ -365,7 +369,7 @@ async function table(){
     return
   }
   $('identity').textContent=saved.alias+' · Registered in '+counties[county]
-  $('count').textContent=list.size===1?'You’re the first player in your county.':list.size+' registered players'
+  $('count').textContent='Your county · '+counties[county]
 }
 async function start(){
   if(accountChanged())return

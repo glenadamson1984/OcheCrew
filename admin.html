@@ -74,11 +74,17 @@ h3{margin:0}
 <div id="reviewSchedule"></div>
 </details>
 </details>
-<p>Approved pool members start by experience. Red is for league players, Blue for pub players and Green for beginners. A player without a peer joins a mixed placement group. Above 100 players, counties need at least eight members and two in each division to split off without leaving anyone isolated.</p>
-<p>Preview a week to see the full cycle and try out results privately. Publishing round one fixes the roster. Later rounds need that saved roster before you can publish. Select the next round each week to keep the same groups. New players wait for the next cycle and withdrawals leave a bye.</p>
+<h3>Introduction League</h3>
+<p>All abilities play together across Ireland. Each weekly draw includes newly approved pool members. County is separate from matchmaking.</p>
+<p id="introCount" role="status"></p>
+<details><summary>Check eligible players and exclude test accounts</summary>
+<p>Your admin account is excluded. Untick any other test players before previewing. Check this list on every visit. This does not change approvals.</p>
+<div id="introPlayers"></div></details>
+<p>At 30 eligible players, review placement and announce the change before starting Red, Blue and Green. Only division rounds use a fixed opening roster. No emails are sent by this preview.</p>
 <form>
 <label>Week starting<select id="week"></select></label>
-<label>Round<input id="round" type="number" min="1" value="1" required></label>
+<label>Format<select id="mode"><option value="intro">Introduction League</option><option value="divisions">Ability divisions</option></select></label>
+<label id="roundLabel" hidden>Round<input id="round" type="number" min="1" value="1" required></label>
 <button>Preview pairings</button>
 </form>
 <p id="notice" role="status"></p>

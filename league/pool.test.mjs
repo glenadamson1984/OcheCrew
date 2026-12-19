@@ -3,32 +3,41 @@ import assert from 'node:assert/strict'
 import {launchGroups,welcomeOpponent,divisionMoves,nextDivisions} from './pool.mjs'
 const levels=['League player','Pub player','New player']
 const roster=n=>Array.from({length:n},(_,i)=>({uid:String(i),county:i%32,level:levels[i%3]}))
-test('experience determines divisions even before 60 approved players',()=>{
+test('one Introduction League until an explicit split, including at 30 and beyond',()=>{
+  for(const n of [2,3,20,29,30,31,100]){
+    const players=roster(n)
+    const groups=launchGroups(players)
+    assert.deepEqual(groups.map(g=>g.name),['Introduction League'])
+    assert.equal(groups[0].players.length,n)
+    assert.deepEqual(groups,launchGroups(players.reverse()))
+  }
+  assert.deepEqual(launchGroups([]),[])
+})
+test('experience determines divisions after a split',()=>{
   for(const n of [6,20,59,60,61,100,101]){
-    const p=roster(n),groups=launchGroups(p)
+    const p=roster(n),groups=launchGroups(p,true)
     assert.deepEqual(groups.map(g=>g.name),['Red','Blue','Green'])
-    assert.deepEqual(groups,launchGroups(p.reverse()))
+    assert.deepEqual(groups,launchGroups(p.reverse(),true))
     assert.equal(new Set(groups.flatMap(g=>g.players)).size,n)
     groups.forEach((g,i)=>assert.ok(g.players.every(p=>p.level===levels[i])))
   }
-  assert.throws(()=>launchGroups([{uid:'x',level:'unknown'}]))
+  assert.throws(()=>launchGroups([{uid:'x',level:'unknown'}],true))
 })
 test('small or uneven pools never leave someone without an opponent',()=>{
   for(let red=0;red<=4;red++)for(let blue=0;blue<=4;blue++)for(let green=0;green<=4;green++){
     const players=[red,blue,green].flatMap((n,i)=>roster(n).map(p=>({...p,uid:i+'-'+p.uid,level:levels[i]})))
     if(players.length<2)continue
-    const groups=launchGroups(players)
+    const groups=launchGroups(players,true)
     assert.ok(groups.every(g=>g.players.length>=2))
     assert.equal(new Set(groups.flatMap(g=>g.players)).size,players.length)
   }
-  assert.deepEqual(launchGroups(roster(5)).map(g=>g.name),['Red','Mixed placement'])
+  assert.deepEqual(launchGroups(roster(5),true).map(g=>g.name),['Red','Mixed placement'])
 })
-test('county breakaway needs all three divisions and leaves no isolated player',()=>{
+test('county never partitions a large ability division',()=>{
   const players=roster(101).map((p,i)=>({...p,county:i<95?0:1}))
-  assert.equal(launchGroups(players.slice(0,100)).length,3)
-  assert.deepEqual(launchGroups(players).map(g=>g.county),[0,0,0,undefined,undefined,undefined])
-  players[95].county=0
-  assert.ok(launchGroups(players).every(g=>g.county===undefined))
+  const groups=launchGroups(players,true)
+  assert.equal(groups.length,3)
+  assert.ok(groups.every(g=>new Set(g.players.map(p=>p.county)).size===2))
 })
 test('only completed adjacent tables exchange one player each way and ties wait',()=>{
   const names=['Red','Blue','Green','Mixed placement','Cork · Red']
