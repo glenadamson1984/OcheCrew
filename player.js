@@ -291,14 +291,18 @@ async function showFixtures(approval){
           const summary=document.createElement('summary')
           summary.textContent='My weekly record · '+stats.played+' played · '+stats.won+' won · '+stats.lost+' lost'
           const intro=document.createElement('p')
-          intro.textContent='Your last five confirmed weekly results across all counties. Welcome legs and friendlies are excluded. Pre-season results earn no league points.'
-          history.append(summary,intro)
+          intro.textContent='Only confirmed weekly matches count here. Welcome legs and friendlies are excluded. Pre-season results earn no league points.'
+          const scoring=document.createElement('p')
+          scoring.textContent=stats.average+' points per visit over '+stats.visits+' visits · 180s '+stats.maximums+' · Best checkout '+(stats.bestFinish||'—')
+          const recent=document.createElement('strong')
+          recent.textContent='Recent weekly results'
+          history.append(summary,scoring,intro,recent)
           for(const game of stats.recent){
             const link=document.createElement('a')
             link.href=game.href
             link.textContent='Week of '+game.week+' · '+(game.won?'Won':'Lost')+' against '+game.opponent+' ↗'
             const row=document.createElement('p')
-            row.append(link)
+            row.append(link,document.createElement('br'),game.average+' points per visit')
             history.append(row)
           }
           box.append(history)

@@ -1,4 +1,4 @@
-import {confirmedLeg,replayLeg} from '../score.mjs'
+import {confirmedLeg,replayLeg,visitStats} from '../score.mjs'
 import {weekBounds,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
 
 function weeklyEnd(record,m){
@@ -167,16 +167,24 @@ export function personalWeekly(records,assignments,uid,now){
   const pairs=new Map(assignments.filter(p=>p.players.length===2&&p.players.includes(uid)).map(p=>[p.id,p]))
   const players=new Set(Array.from(pairs.values()).flatMap(p=>p.players))
   const games=[]
+  let points=0,visits=0,maximums=0,bestFinish=0
   for(const {m} of completedWeekly(records,players,now)){
     const pair=pairs.get(m.weeklyId)
     if(!pair||pair.weekOf!==m.weekOf||!m.players.every(id=>pair.players.includes(id)))continue
     const side=m.players.indexOf(uid)
+    const stats=visitStats(m.visits,side)
+    points+=501-m.left[side]
+    visits+=stats.count
+    maximums+=stats.maximums
+    if(m.left[side]===0)bestFinish=Math.max(bestFinish,m.visits.at(-1))
     games.push({week:m.weekOf,at:m.at.toMillis(),won:m.left[side]===0,
+      average:stats.average,
       opponent:m.names[1-side],href:'matches.html#fixture='+encodeURIComponent('wk_'+m.weeklyId)})
   }
   games.sort((a,b)=>b.at-a.at)
   const won=games.filter(game=>game.won).length
-  return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5)}
+  return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),
+    visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish}
 }
 
 // Filter the table after counting both sides of cross-county matches.
