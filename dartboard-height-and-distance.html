@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dartboard Height &amp; Oche Distance Calculator | OcheCrew</title>
+<meta name="description" content="Set up a steel-tip dartboard at home. Check bull height, calculate your throw line from the wall and test your webcam for online darts in Ireland.">
+<link rel="canonical" href="https://ochecrew.ie/dartboard-height-and-distance.html">
+<meta property="og:url" content="https://ochecrew.ie/dartboard-height-and-distance.html">
+<meta property="og:title" content="Dartboard height and throw line calculator">
+<meta property="og:image" content="https://ochecrew.ie/icon-512.png">
+<link rel="icon" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px 18px 60px;max-width:780px;background:#082922;color:#f4f6eb;font:17px/1.55 system-ui}
+a,output{color:#c3fc83;font-weight:700}nav{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1,h2{line-height:1.1;letter-spacing:-.04em}h1{font-size:clamp(36px,7vw,62px);margin:44px 0 20px}
+section{background:#123930;border-radius:18px;padding:clamp(16px,4vw,32px);margin:28px 0}section h2{margin-top:0}
+input{background:#082922;color:inherit;padding:12px;font:inherit;border:1px solid #9fbeae;border-radius:9px;display:block;margin:10px 0;width:9em}
+output{display:block;font-size:1.25rem}svg{display:block;width:100%;margin:22px auto}li{margin-bottom:12px}
+</style>
+</head>
+<body>
+<nav><a href="/">OcheCrew</a><a href="/guide.html">Player guide ↗</a></nav>
+<main>
+<h1>Dartboard height and oche distance</h1>
+<p>For steel-tip darts, the centre of the bull should be <strong>173 cm above the floor</strong>. The throwing line (oche) is <strong>237 cm from the face of the board</strong>, measured horizontally along the floor.</p>
+<svg viewBox="0 0 550 268" role="img" aria-label="Side view showing 173 centimetres from the floor to the bull and 237 centimetres from directly below the board face to the throw line">
+<path d="M28 8V238H524" fill="none" stroke="#8fad9d" stroke-width="4"/>
+<rect x="28" y="22" width="26" height="60" fill="#f4f6eb" rx="4"/>
+<path d="M54 52V238M54 52H94" fill="none" stroke="#ffbc86" stroke-dasharray="5 5" stroke-width="2"/>
+<circle cx="54" cy="52" r="6" fill="#ffbc86"/>
+<path d="M92 52V236M83 52H101M83 236H101M54 255H450M54 246V264M450 246V264" fill="none" stroke="#c3fc83" stroke-width="3"/>
+<path d="M450 238V218" stroke="#ffbc86" stroke-width="9"/>
+<g font-family="system-ui" font-size="24" font-weight="700" fill="#f4f6eb">
+<text x="110" y="59">Bull</text><text x="110" y="150" fill="#c3fc83">173 cm</text><text x="216" y="224" fill="#c3fc83">237 cm</text><text x="417" y="202">Oche</text>
+</g></svg>
+<section>
+<h2>How far from the wall?</h2>
+<p>Measure how far the playing surface sticks out from the wall, including the bracket and any backing. Add that measurement to 237 cm. For example, a 5 cm gap puts the line 242 cm from the wall.</p>
+<label>Wall to board face (cm)<input id="gap" type="number" min="0" step="any" value="5" inputmode="decimal"></label>
+<output for="gap" id="result" aria-live="polite">Mark 242 cm from the wall.</output>
+</section>
+<h2>Check your measurements</h2>
+<ol>
+<li>Measure up from the surface you stand on. If you use a raised platform, account for its height when positioning the bull.</li>
+<li>Drop a plumb line from the front of the board. This gives you a starting point on the floor, even if a skirting board makes the wall hard to measure from.</li>
+<li>Measure 237 cm straight out from that point. Mark the line and stand behind it. The diagonal from the bull to the line should be about 293 cm.</li>
+</ol>
+<p><small>Reference for steel-tip measurements: <a href="https://winmau.com/pages/blade-x-setup">Winmau’s setup guide</a>.</small></p>
+<h2>Ready for online darts?</h2>
+<p>Frame the whole board, including the doubles. Place a dart in double 20 and another in double 3, then check both are visible in the <a href="/camera.html">webcam preview</a>. Try a leg with the <a href="/darts-scorer.html">free 501 scorer</a>.</p>
+<p>OcheCrew is free for adults across all 32 counties of Ireland. <a href="/counties.html">Find your county and join the league ↗</a></p>
+</main>
+<script>
+const gap=document.getElementById('gap'),result=document.getElementById('result')
+function measure(){
+  const cm=gap.valueAsNumber
+  result.textContent=Number.isFinite(cm)&&cm>=0?'Mark '+Math.round((237+cm)*10)/10+' cm from the wall.':'Enter a distance of zero or more in centimetres.'
+}
+gap.addEventListener('input',measure)
+measure()
+</script>
+</body></html>
