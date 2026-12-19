@@ -3,7 +3,7 @@ import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.j
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs'
 import {seriesTable,formats,resultRecords} from './series.mjs'
-import {fixtureCalendar} from './calendar.mjs'
+import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {welcomeSlots,weekBounds,inWeek,reviewAfter} from './availability.mjs'
@@ -296,6 +296,12 @@ function render(){
   }))
   $('history').replaceChildren()
   const series=seriesTable(records)
+  const calendar=upcomingCalendar(records,now)
+  $('calendarGroup').hidden=calendar.count<2
+  if(calendar.count>=2){
+    $('calendarAll').textContent='Save all '+calendar.count+' upcoming bookings (.ics)'
+    $('calendarAll').href='data:text/calendar;charset=utf-8,'+encodeURIComponent(calendar.content)
+  }else $('calendarAll').removeAttribute('href')
   updateRoom(records,series,now,$('continuing'))
   $('series').replaceChildren()
   let next=Infinity
@@ -425,7 +431,7 @@ function render(){
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
         const link=node(card,'a','Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
-        link.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(fixtureCalendar(record.id,at))
+        link.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(fixtureCalendar(record.id,at,now,m.prior?.length||0))
         node(card,'small','Includes a 15-minute reminder. Remove the calendar entry yourself if the match is cancelled.')
       }
     }else{
