@@ -34,7 +34,8 @@ test('dashboard keeps the published division and uses only the linked weekly boo
   const game={players:['b','a'],weeklyId:pair.id,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}
   const line=change=>pairingPrompts([pair],'a',hours,[{...game,weeklyId:null},{...game,...change}],earlier)[0]
   assert.match(line({}),/^Cork · Blue · Week of 2027-06-07 · Two · .*View booking$/)
-  assert.match(line({confirmed:['a','b'],left:[0,30]}),/View confirmed result$/)
+  assert.match(line({confirmed:['a','b'],left:[0,30]}),/Check recorded visits$/)
+  assert.match(line({confirmed:['a','b'],left:[0,501],visits:[180,0,180,0,141]}),/View confirmed result$/)
   for(const patch of [{weeklyId:'different'},{players:['a','c']},{status:'cancelled'},{at:slot(monday+7*86400000)}])
     assert.match(line(patch),/Choose a time together|Suggested/)
 })

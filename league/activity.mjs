@@ -1,4 +1,4 @@
-import {confirmedLeg,validFinish} from '../score.mjs'
+import {confirmedLeg,replayLeg} from '../score.mjs'
 import {weekBounds,missedStart,times,reviewAfter} from '../availability.mjs'
 
 function weeklyEnd(record,m){
@@ -25,8 +25,8 @@ export function firstMatchStep(records,uid,approved,assigned,now){
   if(!match)return assigned?
     [2,'Agree a match time','Open your weekly pairing and send or accept an invitation. A chat message alone doesn’t book the match.','Open weekly fixtures','matches.html#weekly']:
     [2,'Ready for the weekly draw','Your welcome leg is approved. Check your available hours before the next draw. Friendlies are separate.','Check my hours','#edit']
+  if(replayLeg(match).error)return [3,'Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match','matches.html']
   if(!match.left.includes(0))return [3,'Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking','matches.html#active']
-  if(!validFinish(match))return [3,'Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match','matches.html']
   if(match.confirmed.includes(uid))return [3,'Waiting for your opponent','You’ve confirmed the result. Your first weekly match counts when your opponent confirms too.','View result','matches.html#active']
   return [3,'Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score','matches.html#active']
 }
@@ -46,9 +46,12 @@ export function waitingProgress(records,included,waiting,now){
       if(m.status==='invited'){
         if(!times(m,now).length||now>=end){label='Invitation expired';priority=0}
         else label=m.players[1]===id?'Needs to reply to invitation':'Waiting for opponent to reply'
+      }else if(replayLeg(m).error){
+        priority=4
+        label='Score needs review'
       }else if(m.left.includes(0)){
         priority=4
-        label=!validFinish(m)?'Score needs review':m.confirmed.includes(id)?'Awaiting opponent confirmation':'Needs to confirm result'
+        label=m.confirmed.includes(id)?'Awaiting opponent confirmation':'Needs to confirm result'
       }else if(m.visits.length){
         label='Scoring started';priority=3
       }else if(now>=end){

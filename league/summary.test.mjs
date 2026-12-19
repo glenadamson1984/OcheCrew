@@ -17,6 +17,7 @@ test('weekly shortcuts reflect whose reply is needed and never target friendlies
   assert.equal(action({move:{by:'b',options:[at(3)]}}),'Review new times')
   assert.equal(action({move:{by:'a',options:[at(3)]}}),'View booking')
   assert.equal(action({at:at(-1)}),'Go to scoring')
+  assert.equal(action({at:at(-1),visits:[179],left:[322,501]}),'Check recorded visits')
   assert.equal(action({left:[0,100]}),'Review score')
   assert.equal(action({left:[0,100],confirmed:['a']}),'View pending result')
   assert.equal(action({confirmed:['a','b']}),'View confirmed result')
@@ -81,6 +82,8 @@ test('Irish summer midnight archives only weekly bookings with no recorded visit
 })
 test('completed, cancelled and expired fixtures need no response',()=>{
   const active={...game,at:at(-1)}
+  assert.deepEqual(fixtureSummary([{...active,visits:[179],left:[322,501]}],'a',now),
+    ['Scoring paused. Check the recorded visits in My fixtures.'])
   const result={...active,left:[0,80],confirmed:['a']}
   assert.deepEqual(fixtureSummary([result,{...active,status:'cancelled'},{...active,status:'invited'},
     {...result,confirmed:['a','b']}],'a',now),[])

@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs'
+import {visit,undo,checkout,recordLine,visitStats,replayLeg} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
@@ -358,7 +358,7 @@ function render(){
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
     const offered=m.move&&!m.visits.length&&!finished?m.move.options.map(t=>t.toMillis()).filter(t=>t>now):[]
     if(offered.length)next=Math.min(next,...offered)
-    const version=JSON.stringify([m.status,m.visits,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,offered.length?[...booked]:null])
+    const version=JSON.stringify([m.status,m.visits,m.left,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,offered.length?[...booked]:null])
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
     if(!finished&&m.status==='accepted'&&now<at+4*3600000)next=Math.min(next,at+4*3600000)
     if(!finished && previous && previous.dataset.version===version){
@@ -380,7 +380,7 @@ function render(){
     const name=i=>m.names[i]+(i===me?' (you)':'')
     const change=patch=>runTransaction(db,async tx=>{
       const current=(await tx.get(record.ref)).data()
-      if(!current||bookingKey(current)!==bookingKey(m)||['status','visits','confirmed'].some(k=>JSON.stringify(current[k])!==JSON.stringify(m[k])))
+      if(!current||bookingKey(current)!==bookingKey(m)||['status','visits','left','confirmed'].some(k=>JSON.stringify(current[k])!==JSON.stringify(m[k])))
         throw Error('The match changed. Review the latest score and try again.')
       if(missedStart(current,Date.now()))throw Error('The weekly deadline has passed. Start a separate friendly instead.')
       tx.update(record.ref,patch)
@@ -504,8 +504,12 @@ function render(){
         next=Math.min(next,at+4*3600000)
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
       }
-      if(winner>=0&&!validFinish(m)){
-        node(card,'p','The recorded visits do not match a valid 501 finish. Check Visit history, undo the last visit if possible or use Report a problem. This leg is excluded from statistics.').setAttribute('role','alert')
+      const review=replayLeg(m)
+      if(review.error){
+        const remedy=over||!m.visits.length?'Use Report a problem.':
+          turn===me?'Ask your opponent to check their last visit or use Report a problem.':
+          'Check Visit history. Undo your last visit if needed or use Report a problem.'
+        node(card,'p',review.error+'. Scoring paused. '+remedy+' This leg is excluded from statistics.').setAttribute('role','alert')
       }else if(winner>=0){
         node(card,'p',name(winner)+' won · '+(over?'Confirmed by both players':m.confirmed.includes(uid)?'Waiting for opponent confirmation':'Check the score before confirming'))
         if(!m.confirmed.includes(uid))button(card,'Confirm result',()=>change({confirmed:[...m.confirmed,uid]}),true)
@@ -535,6 +539,7 @@ function render(){
         node(log,'summary','Visit history · '+m.visits.length)
         const list=node(log,'ol','')
         const remaining=[501,501]
+        log.open=!!review.error
         m.visits.forEach((points,i)=>{
           const side=i%2
           remaining[side]-=points

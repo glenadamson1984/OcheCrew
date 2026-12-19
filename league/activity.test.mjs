@@ -24,6 +24,15 @@ test('waiting list distinguishes each player’s next action and never assumes a
   assert.equal(pending.get('a').ref,'wk_a')
   assert.equal(check({...empty,weeklyId:null}).get('a').ref,undefined)
 })
+test('an impossible visit pauses an unfinished match until corrected on both dashboards',()=>{
+  for(const [points,left] of [[179,322],[60,440],[60,441]]){
+    const docs=[leg('live',undefined,undefined,{visits:[points],left:[left,501],confirmed:[]})]
+    const correct=left===441
+    assert.equal(firstMatchStep(docs,'a',true,true,now)[1],correct?'Play your weekly match':'Check the recorded visits')
+    const rows=waitingProgress(docs,included,['a','b'],now)
+    for(const row of rows.values())assert.equal(row.label,correct?'Scoring started':'Score needs review')
+  }
+})
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]
   assert.deepEqual(weeklyActivity(docs,included,now),{first:3,returning:2,current:3,matches:2,waiting:[]})
