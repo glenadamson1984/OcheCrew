@@ -70,8 +70,8 @@ export function firstMatchStep(records,uid,approved,assignments,now){
 }
 
 // Only report booking evidence. A draw may exist before either player sends an invitation.
-export function waitingProgress(records,included,waiting,now){
-  const result=new Map(waiting.map(id=>[id,{label:'No weekly booking recorded'}]))
+export function waitingProgress(records,included,waiting,now,firstWeeks=new Map()){
+  const result=new Map(waiting.map(id=>[id,{label:firstWeeks.has(id)?'No later booking recorded':'No weekly booking recorded'}]))
   for(const record of records){
     const m=record.data(),end=weeklyEnd(record,m)
     if(!end||!['accepted','invited'].includes(m.status)||m.players?.length!==2||
@@ -79,7 +79,7 @@ export function waitingProgress(records,included,waiting,now){
     const at=m.at.toMillis()
     for(const id of m.players){
       const previous=result.get(id)
-      if(!previous)continue
+      if(!previous||firstWeeks.has(id)&&m.weekOf<=firstWeeks.get(id))continue
       let label,priority=2
       if(m.status==='invited'){
         if(!times(m,now).length||now>=end){label='Invitation expired';priority=0}
@@ -165,8 +165,9 @@ export function weeklyActivity(records,included,now){
       weeks.get(id).add(m.weekOf)
     }
   }
-  const players=[...weeks.values()]
-  return {first:players.length,returning:players.filter(w=>w.size>=2).length,
+  const singleWeek=new Map()
+  for(const [id,played] of weeks)if(played.size===1)singleWeek.set(id,played.values().next().value)
+  return {first:weeks.size,returning:weeks.size-singleWeek.size,singleWeek,
     current:current.size,
     matches,waiting:[...included].filter(id=>!weeks.has(id))}
 }

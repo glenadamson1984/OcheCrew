@@ -69,9 +69,22 @@ test('private weekly history requires the exact assigned opponents and week, reg
 })
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]
-  assert.deepEqual(weeklyActivity(docs,included,now),{first:3,returning:2,current:3,matches:2,waiting:[]})
-  assert.deepEqual(weeklyActivity(docs,included,now+1000),{first:3,returning:2,current:0,matches:0,waiting:[]})
-  assert.deepEqual(weeklyActivity(docs,new Set(['b','c']),now),{first:0,returning:0,current:0,matches:0,waiting:['b','c']})
+  const singleWeek=new Map([['c','2027-03-22']])
+  assert.deepEqual(weeklyActivity(docs,included,now),{first:3,returning:2,singleWeek,current:3,matches:2,waiting:[]})
+  assert.deepEqual(weeklyActivity(docs,included,now+1000),{first:3,returning:2,singleWeek,current:0,matches:0,waiting:[]})
+  assert.deepEqual(weeklyActivity(docs,new Set(['b','c']),now),{first:0,returning:0,singleWeek:new Map(),current:0,matches:0,waiting:['b','c']})
+})
+test('returning player review only shows bookings after each player’s first completed week',()=>{
+  const docs=[leg('first',['a','b'],'2027-03-15'),leg('older',['b','c'],'2027-03-08',{confirmed:[]}),
+    leg('later',['a','c'],'2027-03-22',{confirmed:['c']})]
+  const {singleWeek}=weeklyActivity(docs,included,now)
+  const rows=waitingProgress(docs,included,[...singleWeek.keys()],now,singleWeek)
+  assert.equal(rows.get('a').ref,'wk_later')
+  assert.equal(rows.get('a').label,'Needs to confirm result')
+  assert.deepEqual(rows.get('b'),{label:'No later booking recorded'})
+  assert.equal(rows.has('c'),false)
+  docs.push(leg('return',['a','c']))
+  assert.equal(weeklyActivity(docs,included,now).singleWeek.has('a'),false)
 })
 test('the first booking opens the exact weekly fixture and prioritises pending time changes',()=>{
   const at={toMillis:()=>now-1200000}
@@ -131,5 +144,5 @@ test('friendlies, excluded opponents and unverified or wrongly dated results can
   const docs=[{...leg('x'),id:'friendly'},leg('outside',['a','test']),leg('future',undefined,'2027-03-29'),
     leg('badWeek',undefined,'2027-03-23'),leg('wrong',undefined,undefined,{at:{toMillis:()=>0}}),
     ...[{confirmed:['a']},{visits:[501]},{status:'cancelled'},{weeklyId:null}].map((change,i)=>leg('bad'+i,undefined,undefined,change))]
-  assert.deepEqual(weeklyActivity(docs,included,now),{first:0,returning:0,current:0,matches:0,waiting:['a','b','c']})
+  assert.deepEqual(weeklyActivity(docs,included,now),{first:0,returning:0,singleWeek:new Map(),current:0,matches:0,waiting:['a','b','c']})
 })

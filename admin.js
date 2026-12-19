@@ -170,14 +170,16 @@ async function dashboard(user){
       }
     }
     filter.onchange()
-    if(stats.waiting.length){
-      const waiting=waitingProgress(activityRecords,included,stats.waiting,now)
+    function showWaiting(title,ids,firstWeeks){
+      if(!ids.length)return
+      const waiting=waitingProgress(activityRecords,included,ids,now,firstWeeks)
       const panel=add(box,'details','')
-      add(panel,'summary','Still to complete a first weekly match ('+waiting.size+')')
+      add(panel,'summary',title+' ('+waiting.size+')')
       for(const member of members)if(waiting.has(member.id)){
         const {alias,county}=member.data()
         const {label,ref,week}=waiting.get(member.id)
-        const line=add(panel,'p',alias+' · '+counties[county]+' · '+label)
+        const first=firstWeeks?' · First played the week of '+firstWeeks.get(member.id):''
+        const line=add(panel,'p',alias+' · '+counties[county]+first+' · '+label)
         if(ref){
           const review=add(line,'button','Review week of '+week)
           review.type='button'
@@ -193,6 +195,8 @@ async function dashboard(user){
         }
       }
     }
+    showWaiting('Still to complete a first weekly match',stats.waiting)
+    showWaiting('Played in one week so far',[...stats.singleWeek.keys()],stats.singleWeek)
   }
   $('loadActivity').onclick=async()=>{
     const button=$('loadActivity')
