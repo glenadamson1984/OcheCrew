@@ -6,7 +6,7 @@ import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
-import {weeklyActivity,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps} from './league/activity.mjs'
+import {weeklyActivity,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -183,16 +183,27 @@ async function dashboard(user){
         $('lookupBooking').click()
       }
     }
+    const names=new Map(members.map(member=>[member.id,member.data().alias]))
+    const name=id=>names.get(id)||'Player'
     const issues=resultFollowUps(activityRecords,included,now)
     if(issues.length){
       const panel=add(box,'details','')
       add(panel,'summary','Weekly results needing review ('+issues.length+')')
       add(panel,'p','Oldest first. These matches are excluded from weekly records until the scores are valid and both players confirm.')
-      const names=new Map(members.map(member=>[member.id,member.data().alias]))
-      const name=id=>names.get(id)||'Player'
       for(const {players,missing,error,ref,week} of issues){
         const reason=error||(missing.length?'Waiting for confirmation from '+missing.map(name).join(' and '):'Check confirmations')
         const line=add(panel,'p',players.map(name).join(' v ')+' · '+reason)
+        reviewButton(line,ref,week)
+      }
+    }
+    const late=unstartedBookings(activityRecords,included,now)
+    if(late.length){
+      const panel=add(box,'details','')
+      add(panel,'summary','Weekly bookings without a first score ('+late.length+')')
+      add(panel,'p','A missing score doesn’t tell you who turned up. Check with both players about delays or connection problems. No automatic forfeit applies.')
+      for(const {players,at,closed,ref,week} of late){
+        const status=closed?'Week closed':'At least 15 minutes past the agreed start'
+        const line=add(panel,'p',players.map(name).join(' v ')+' · '+clock.format(at)+' · Irish time · '+status)
         reviewButton(line,ref,week)
       }
     }

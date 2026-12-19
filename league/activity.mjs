@@ -149,6 +149,19 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
   return result
 }
 
+// Only the agreed start matters. A proposed move never resets the timer.
+export function unstartedBookings(records,included,now){
+  const rows=new Map()
+  for(const record of records){
+    const m=record.data(),end=weeklyEnd(record,m)
+    if(!end||m.status!=='accepted'||m.visits?.length!==0||m.confirmed?.length!==0||
+      m.players?.length!==2||m.players[0]===m.players[1]||!m.players.every(id=>included.has(id)))continue
+    if(now<end&&now<reviewAfter(m))continue
+    rows.set(record.id,{ref:record.id,week:m.weekOf,at:m.at.toMillis(),players:m.players,closed:now>=end})
+  }
+  return [...rows.values()].sort((a,b)=>Number(a.closed)-Number(b.closed)||b.at-a.at)
+}
+
 // Review individual results even after both players have returned for later weeks.
 export function resultFollowUps(records,included,now){
   const rows=new Map()

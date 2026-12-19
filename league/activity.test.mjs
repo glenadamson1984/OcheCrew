@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps} from './activity.mjs'
+import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps,unstartedBookings} from './activity.mjs'
 import {weeklyPlacement} from './season.mjs'
 
 const included=new Set(['a','b','c'])
@@ -50,6 +50,20 @@ test('an impossible visit pauses an unfinished match until corrected on both das
     const rows=waitingProgress(docs,included,['a','b'],now)
     for(const row of rows.values())assert.equal(row.label,correct?'Scoring started':'Score needs review')
   }
+})
+test('agreed weekly starts enter review at 15 minutes or Irish close without treating offers as bookings',()=>{
+  const empty={confirmed:[],visits:[],left:[501,501]}
+  const late=leg('late',undefined,undefined,{...empty,move:{options:[{toMillis:()=>now}]}})
+  const at=late.data().at.toMillis()
+  const docs=[late,late,leg('old',undefined,'2027-03-15',empty),{...late,id:'friendly'},
+    leg('offer',undefined,undefined,{...empty,status:'invited'}),leg('cancel',undefined,undefined,{...empty,status:'cancelled'}),
+    leg('test',['a','test'],undefined,empty),leg('live',undefined,undefined,{...empty,visits:[0]})]
+  const rows=t=>unstartedBookings(docs,included,t).map(row=>[row.ref,row.closed])
+  assert.deepEqual(rows(at+899999),[['wk_old',true]])
+  assert.deepEqual(rows(at+900000),[['wk_late',false],['wk_old',true]])
+  const last=leg('last',undefined,undefined,{...empty,at:{toMillis:()=>now-60000}})
+  assert.equal(unstartedBookings([last],included,now).length,0)
+  assert.equal(unstartedBookings([last],included,now+1000)[0].closed,true)
 })
 test('weekly result review keeps older unsigned scores and flags invalid visits without listing ongoing play',()=>{
   const old=leg('old',undefined,'2027-03-01',{confirmed:['a']})
