@@ -317,6 +317,13 @@ function dashboard(){
 async function table(){
   $('count').textContent='Loading county players…'
   getDoc(approvalRef()).then(status=>{
+    const host=$('welcomeChat'),uid=auth.currentUser.uid
+    if(status.exists())host.replaceChildren()
+    else Promise.all([import('./chat.mjs'),import('https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js')])
+      .then(([chat,sdk])=>{
+        if(auth.currentUser?.uid===uid&&!$('welcomeRequest').hidden)
+          chat.mountChat(host,sdk.getFirestore(app),auth,'welcome',uid,'Message the league admin','League admin')
+      }).catch(()=>{host.textContent='Chat unavailable. You can still arrange a welcome leg by email.'})
     $('welcomeRequest').hidden=status.exists()
     $('welcomeStatus').textContent=status.exists()?'Welcome match approved.':'You can play friendlies now. For weekly pairings, arrange one short leg with an admin, confirm the result together and wait for approval.'
   }).catch(()=>{$('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'})

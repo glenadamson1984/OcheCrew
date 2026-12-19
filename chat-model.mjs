@@ -1,0 +1,21 @@
+export const lifetime=14*86400000
+export function messageBody(value){
+  const body=value.trim()
+  if(!body||body.length>500)throw Error('Enter a message of up to 500 characters.')
+  return body
+}
+export function timeline(entries,uid,seen,now){
+  const active=[],expired=[]
+  for(const row of entries){
+    if(!Number.isFinite(row.sent))continue
+    if(row.sent+lifetime<=now)expired.push(row.id)
+    else active.push(row)
+  }
+  active.sort((a,b)=>a.sent-b.sent||a.id.localeCompare(b.id))
+  return {active,expired,unread:active.filter(r=>r.sender!==uid&&r.sent>seen).length,
+    next:active.length?active[0].sent+lifetime:null}
+}
+export function reportLink(id){
+  return 'mailto:info@ochecrew.com?subject=Message%20report&body='+encodeURIComponent(
+    'Message reference '+id+'\nPlease describe what happened. Include only the relevant text you want the admin to see.\n')
+}

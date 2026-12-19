@@ -7,6 +7,66 @@ service cloud.firestore {
     function admin() {
       return verified() && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
     }
+    function chatAccess(kind,room) {
+      return verified() && (
+        (kind == 'welcome' && (owner(room) || admin())
+          && exists(/databases/$(db)/documents/members/$(room))
+          && !exists(/databases/$(db)/documents/approvals/$(room)))
+        || (kind == 'weekly' && request.auth.uid in get(/databases/$(db)/documents/weekly/$(room)).data.players)
+        || (kind == 'fixture' && request.auth.uid in get(/databases/$(db)/documents/fixtures/$(room)).data.players)
+      );
+    }
+    function chatOpen(kind,room) {
+      let booking = 'wk_' + room;
+      return kind == 'welcome'
+        || (kind == 'weekly' && request.time < get(/databases/$(db)/documents/weekly/$(room)).data.closes
+          && (!exists(/databases/$(db)/documents/fixtures/$(booking))
+            || get(/databases/$(db)/documents/fixtures/$(booking)).data.confirmed.size() < 2))
+        || (kind == 'fixture' && !room.matches('wk_.*')
+          && get(/databases/$(db)/documents/fixtures/$(room)).data.status == 'accepted'
+          && get(/databases/$(db)/documents/fixtures/$(room)).data.confirmed.size() < 2);
+    }
+    function chatEntry(id) {
+      return get(/databases/$(db)/documents/chatIndex/$(id)).data;
+    }
+    function purgeChat(id) {
+      let d = chatEntry(id);
+      return verified() && d.sent <= request.time - duration.value(14,'d')
+        && (admin() || chatAccess(d.kind,d.room))
+        && !existsAfter(/databases/$(db)/documents/chatText/$(id))
+        && !existsAfter(/databases/$(db)/documents/chatIndex/$(id))
+        && !existsAfter(/databases/$(db)/documents/chatExpiry/$(id));
+    }
+    match /chatIndex/{id} {
+      allow read: if chatAccess(resource.data.kind,resource.data.room);
+      allow create: if verified() && id.matches('[A-Za-z0-9]{20}')
+        && request.resource.data.keys().hasOnly(['kind','room','sender','sent'])
+        && request.resource.data.sender == request.auth.uid && request.resource.data.sent == request.time
+        && request.resource.data.room.matches('[A-Za-z0-9_-]{1,128}')
+        && chatAccess(request.resource.data.kind,request.resource.data.room)
+        && chatOpen(request.resource.data.kind,request.resource.data.room)
+        && existsAfter(/databases/$(db)/documents/chatText/$(id))
+        && existsAfter(/databases/$(db)/documents/chatExpiry/$(id));
+      allow delete: if purgeChat(id);
+    }
+    match /chatText/{id} {
+      allow get: if verified() && chatEntry(id).sent > request.time - duration.value(14,'d')
+        && chatAccess(chatEntry(id).kind,chatEntry(id).room);
+      allow create: if verified() && request.resource.data.keys().hasOnly(['body'])
+        && request.resource.data.body is string && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 500
+        && getAfter(/databases/$(db)/documents/chatIndex/$(id)).data.sender == request.auth.uid
+        && getAfter(/databases/$(db)/documents/chatIndex/$(id)).data.sent == request.time;
+      allow delete: if purgeChat(id);
+    }
+    match /chatExpiry/{id} {
+      allow list: if admin() && resource.data.sent <= request.time - duration.value(14,'d');
+      allow create: if verified() && request.resource.data.keys().hasOnly(['sent'])
+        && request.resource.data.sent == request.time
+        && getAfter(/databases/$(db)/documents/chatIndex/$(id)).data.sender == request.auth.uid
+        && getAfter(/databases/$(db)/documents/chatIndex/$(id)).data.sent == request.time;
+      allow delete: if purgeChat(id);
+    }
     match /admins/{uid} {
       allow get: if verified() && owner(uid);
     }

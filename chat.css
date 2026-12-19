@@ -1,0 +1,14 @@
+details.private-chat{width:100%;min-width:0;box-sizing:border-box;margin:12px 0;padding:12px 14px;border:1px solid #497768;border-radius:14px;background:#082922;color:#f4f6eb;overflow-wrap:anywhere}
+.private-chat summary{cursor:pointer;color:#c3fc83;font-weight:700;padding:6px 0}
+.private-chat p,.private-chat small{display:block;line-height:1.45;margin:6px 0 12px}
+.private-chat small{color:#cbe0d7}
+.private-chat label{display:block;margin:10px 0}
+.private-chat textarea{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:#123930;border:1px solid #78a99b;border-radius:10px;padding:10px;margin-top:5px;resize:vertical}
+.private-chat button{border:0;color:#082922;background:#c3fc83;padding:11px 14px;border-radius:10px;font-size:1rem;cursor:pointer}
+.private-chat button:disabled{opacity:.6}
+.private-chat .chat-log{display:block;max-height:18rem;overflow-y:auto;overscroll-behavior:contain}
+.private-chat .chat-log>div{display:block;width:fit-content;max-width:92%;padding:8px 12px;margin:8px 0;background:#123930;border-radius:12px}
+.private-chat .chat-log>div.mine{margin-left:auto;background:#245143}
+.private-chat .chat-log p{white-space:pre-wrap;margin:4px 0}
+.private-chat .chat-log small{margin:0}
+.private-chat .chat-log a{font-size:.85rem;color:#ffcca7}

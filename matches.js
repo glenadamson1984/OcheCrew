@@ -5,6 +5,7 @@ import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs
 import {seriesTable,formats,resultRecords} from './series.mjs'
 import {fixtureCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
+import {mountChat} from './chat.mjs'
 import {welcomeSlots,weekBounds,inWeek,reviewAfter} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
@@ -228,6 +229,8 @@ function showWeek(){
     node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
     const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
     const existing=records.find(r=>r.data().weeklyId===pair.id)?.data()
+    if(pair.closes&&existing?.confirmed.length!==2)
+      mountChat(card,db,auth,'weekly',pair.id,'Weekly chat with '+pair.names[side],pair.names[side],pair.closes.toMillis())
     if(booked){node(card,'p','Weekly fixture linked. See the invitation, booking or result below.');continue}
     if(existing?.status==='invited'){node(card,'p','Close the expired invitation below before proposing a new time.');continue}
     if(!pair.opens||!pair.closes){node(card,'p','This older pairing has no verified dates. Contact the league admin.');continue}
@@ -335,6 +338,8 @@ function render(){
     })
     node(card,'h3',name(0)+' v '+name(1))
     node(card,'strong',m.weeklyId?'Weekly pre-season · '+m.weekOf+' · Start before '+clock.format(weekBounds(m.weekOf)[1]):'Friendly or welcome')
+    if(!finished&&!m.weeklyId&&m.status==='accepted')
+      mountChat(card,db,auth,'fixture',record.id,'Match chat with '+name(1-me),name(1-me))
     if(reviewAt!==null){
       const panel=node(card,'div','')
       panel.dataset.waiting='true'

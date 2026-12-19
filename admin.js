@@ -1,4 +1,6 @@
 import {welcomeOpponent} from './league/pool.mjs'
+import {mountChat} from './chat.mjs'
+import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,reviewAfter} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
@@ -35,6 +37,7 @@ function lock(value){
 }
 async function dashboard(user){
   if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists())throw Error()
+  cleanExpired(db).catch(()=>add(main,'p','Expired chat cleanup could not finish. Reopen the dashboard to retry.'))
   $('lookupBooking').onclick=async()=>{
     const ref=$('bookingRef').value.trim(),box=$('bookingResult')
     if(!/^[a-zA-Z0-9_-]{1,48}$/.test(ref)){
@@ -115,7 +118,12 @@ async function dashboard(user){
   }
   const pending=members.filter(m=>!ready.has(m.id)&&m.id!==user.uid)
   const waiting=pending.filter(m=>reviewed.has(m.id)).length
-  $('reviewCount').textContent=pending.length+' awaiting approval · '+waiting+' ready for review · '+ready.size+' approved'
+  const reviewLabel=pending.length+' awaiting approval · '+waiting+' ready for review · '+ready.size+' approved'
+  $('reviewCount').textContent=reviewLabel
+  $('review').addEventListener('chat-count',()=>{
+    const newCount=Array.from($('review').querySelectorAll('[data-unread]')).reduce((n,el)=>n+Number(el.dataset.unread),0)
+    $('reviewCount').textContent=reviewLabel+(newCount?' · '+newCount+' new '+(newCount===1?'message':'messages'):'')
+  })
   const filter=$('reviewFilter')
   if(!pending.length)filter.value='all'
   filter.onchange=()=>{
@@ -132,6 +140,8 @@ async function dashboard(user){
     card.dataset.state=ready.has(member.id)||member.id===user.uid?'done':reviewed.has(member.id)?'ready':'pending'
     add(card,'h3',alias+' · '+counties[county])
     add(card,'p',opted.has(member.id)?'All-island pool':'County only')
+    if(!ready.has(member.id)&&member.id!==user.uid)
+      mountChat(card,db,auth,'welcome',member.id,'Welcome chat with '+alias,alias)
     if(ready.has(member.id))add(card,'p','Approved')
     else if(member.id===user.uid)add(card,'p','Your account · Another admin must review you.')
     else if(reviewed.has(member.id)){

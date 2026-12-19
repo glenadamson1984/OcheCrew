@@ -1,0 +1,28 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {timeline,lifetime,messageBody,reportLink} from '../chat-model.mjs'
+test('each message expires individually at 14 days, regardless of later replies',()=>{
+  const now=2000000000,cut=now-14*86400000
+  assert.equal(lifetime,14*86400000)
+  const messages=[{id:'b',sent:cut+2,sender:'you'},{id:'a',sent:cut+1,sender:'me'},
+    {id:'c',sent:cut,sender:'you'},{id:'d',sent:cut-1,sender:'me'}]
+  const view=timeline(messages,'me',0,now)
+  assert.deepEqual(view.expired,['c','d'])
+  assert.deepEqual(view.active.map(r=>r.id),['a','b'])
+  assert.equal(view.unread,1)
+  assert.equal(view.next,now+1)
+  assert.equal(timeline(messages,'me',cut+2,now).unread,0)
+  assert.equal(timeline(messages,'me',0,now+2).active.length,0)
+})
+test('plain text messages reject blank and oversized entries',()=>{
+  assert.throws(()=>messageBody('  \n'))
+  assert.throws(()=>messageBody('a'.repeat(501)))
+  assert.equal(messageBody('a'.repeat(500)).length,500)
+  assert.equal(messageBody(' Monday at 9? '),'Monday at 9?')
+})
+test('reports are unsent drafts with a reference, without exposing chat text',()=>{
+  const link=new URL(reportLink('abc'))
+  assert.equal(link.protocol,'mailto:')
+  assert.equal(link.pathname,'info@ochecrew.com')
+  assert.match(link.searchParams.get('body'),/reference abc/)
+})

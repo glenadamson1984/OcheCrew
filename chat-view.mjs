@@ -1,0 +1,113 @@
+import {lifetime,messageBody,reportLink,timeline} from './chat-model.mjs'
+const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+function add(parent,tag,text=''){
+  const el=document.createElement(tag)
+  el.textContent=text
+  parent.append(el)
+  return el
+}
+export function conversation(store,{title,uid,other,key,closes}){
+  const panel=document.createElement('details')
+  panel.className='private-chat'
+  const label=add(panel,'summary',title)
+  function unreadCount(n){
+    label.textContent=title+(n?' · '+n+' new':'')
+    if(panel.dataset.unread===String(n))return
+    panel.dataset.unread=String(n)
+    panel.dispatchEvent(new Event('chat-count',{bubbles:true}))
+  }
+  add(panel,'p','Private · Messages expire after 14 days. Agree times using the booking buttons. Chat alone does not change a fixture.')
+  const list=add(panel,'div')
+  list.className='chat-log'
+  list.setAttribute('role','log')
+  const older=add(panel,'button','Show earlier messages')
+  older.type='button'
+  older.hidden=true
+  const field=add(panel,'label','Message')
+  const input=add(field,'textarea')
+  input.maxLength=500
+  input.rows=2
+  input.placeholder='Would Monday at 9pm suit?'
+  const send=add(panel,'button','Send message')
+  send.type='button'
+  const status=add(panel,'p')
+  status.setAttribute('role','status')
+  const help=add(panel,'small','Report opens an email draft. Include the relevant text if you want it reviewed. Avoid sharing personal contact details.')
+  let rows=[],seen=0,timer,revision=0,count=20,stopped=false,unsubscribe
+  const cache=new Map(),purging=new Set()
+  try{seen=Number(sessionStorage.getItem(key))||0}catch{}
+  function stop(reason){
+    stopped=true
+    clearTimeout(timer)
+    revision++
+    unsubscribe?.()
+    cache.clear()
+    input.value=''
+    list.replaceChildren()
+    input.disabled=send.disabled=true
+    older.hidden=help.hidden=true
+    unreadCount(0)
+    label.textContent=title+' · Closed'
+    status.textContent=reason
+  }
+  async function draw(){
+    if(stopped)return
+    const rev=++revision,now=Date.now()
+    clearTimeout(timer)
+    if(closes&&now>=closes)return stop('This fixture week has ended.')
+    const {active,expired,unread,next}=timeline(rows,uid,seen,now)
+    const wake=Math.min(next??Infinity,closes??Infinity)
+    if(Number.isFinite(wake))timer=setTimeout(draw,Math.min(2147483647,wake-now+10))
+    for(const id of expired){
+      cache.delete(id)
+      if(purging.has(id))continue
+      purging.add(id)
+      store.purge(id).catch(()=>purging.delete(id))
+    }
+    unreadCount(unread)
+    if(!panel.open){list.replaceChildren();cache.clear();return}
+    older.hidden=active.length<=count
+    const visible=active.slice(-count)
+    for(const el of [...list.children])if(!visible.some(row=>row.id===el.dataset.id))el.remove()
+    if(!visible.length){add(list,'p','No messages yet.');return}
+    const results=await Promise.allSettled(visible.map(row=>cache.get(row.id)??store.read(row.id)))
+    if(rev!==revision||stopped||!panel.open)return
+    const fragment=document.createDocumentFragment()
+    let complete=true
+    visible.forEach((row,i)=>{
+      if(Date.now()>=row.sent+lifetime)return
+      const item=add(fragment,'div')
+      item.dataset.id=row.id
+      const mine=row.sender===uid
+      if(mine)item.className='mine'
+      add(item,'small',(mine?'You':other)+' · '+clock.format(row.sent))
+      if(results[i].status==='fulfilled'){
+        cache.set(row.id,results[i].value)
+        add(item,'p',results[i].value)
+      }else{complete=false;add(item,'p','Message unavailable. Reopen to retry.')}
+      if(!mine)add(item,'a','Report').href=reportLink(row.id)
+    })
+    list.replaceChildren(fragment)
+    if(count===20)list.scrollTop=list.scrollHeight
+    if(complete&&!document.hidden){
+      seen=visible.at(-1).sent
+      try{sessionStorage.setItem(key,String(seen))}catch{}
+      unreadCount(0)
+    }
+  }
+  older.onclick=()=>{count+=20;draw()}
+  panel.ontoggle=()=>{count=20;draw()}
+  send.onclick=async()=>{
+    try{messageBody(input.value)}catch(e){status.textContent=e.message;return}
+    send.disabled=input.disabled=true
+    status.textContent='Sending…'
+    try{
+      await store.send(input.value)
+      if(!stopped){input.value='';status.textContent='Sent.'}
+    }catch{
+      if(!stopped)status.textContent='Could not send. Check your connection and whether this conversation is still open.'
+    }finally{if(!stopped)send.disabled=input.disabled=false}
+  }
+  unsubscribe=store.watch(data=>{rows=data;draw()},()=>stop('Conversation closed or unavailable. Refresh to check your access.'))
+  return {panel,stop,draw}
+}

@@ -114,8 +114,9 @@ details{margin-top:25px}
 </div>
 <p id="poolStatus"></p>
 <p id="welcomeStatus"></p>
+<div id="welcomeChat"></div>
 <details id="welcomeRequest" hidden>
-<summary>Arrange a welcome leg</summary>
+<summary>Arrange a welcome leg by email instead</summary>
 <p>Choose any times that suit you from your saved hours (Ireland time), or suggest another time in your message.</p>
 <div id="welcomeChoices"></div>
 <label>Message for the league admin<input id="welcomeNote" maxlength="300" placeholder="Could we play after 8 on Thursday?"></label>
@@ -170,5 +171,6 @@ details{margin-top:25px}
 <p><a href="guide.html" target="_blank" rel="noopener">Player guide · From registration to your first match ↗</a></p>
 </main>
 <p><a href="play.html">Privacy, terms and reporting</a></p>
-<script type="module" src="player.js?v=dashboard1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
+<link rel="stylesheet" href="chat.css">
+<script type="module" src="player.js?v=chat1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
 </html>

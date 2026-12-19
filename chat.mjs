@@ -1,0 +1,25 @@
+import {thread} from './chat-store.mjs'
+import {conversation} from './chat-view.mjs'
+import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
+const chats=new Map()
+let watching=false
+export function mountChat(host,db,auth,kind,room,title,other,closes){
+  const uid=auth.currentUser?.uid
+  if(!uid||!host)return
+  if(!watching){
+    watching=true
+    onAuthStateChanged(auth,user=>{
+      if(user?.uid!==uid)for(const item of chats.values())item.stop('Sign in again to view messages.')
+    })
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)for(const item of chats.values())item.draw()})
+    new MutationObserver(()=>{
+      for(const [key,item] of chats)if(!item.panel.isConnected){
+        item.stop('Closed')
+        chats.delete(key)
+      }
+    }).observe(document.body,{childList:true,subtree:true})
+  }
+  const key=['ochecrew-seen',uid,kind,room].join(':')
+  if(!chats.has(key))chats.set(key,conversation(thread(db,auth,kind,room),{title,uid,other,key,closes}))
+  host.append(chats.get(key).panel)
+}
