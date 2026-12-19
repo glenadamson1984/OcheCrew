@@ -6,7 +6,7 @@ import {weekBounds,bookingReview} from './availability.mjs'
 import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations} from './league/round.mjs'
-import {weeklyActivity,waitingProgress} from './league/activity.mjs'
+import {weeklyActivity,waitingProgress,weeklyRecords} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -128,7 +128,7 @@ async function dashboard(user){
   ])
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
-  let activityRecords
+  let activityRecords,countyFilter=''
   function showActivity(){
     if(!activityRecords)return
     const box=$('activity')
@@ -137,6 +137,38 @@ async function dashboard(user){
     const stats=weeklyActivity(activityRecords,included,now)
     add(box,'p',stats.first+' of '+included.size+' players completed a weekly match · '+stats.returning+' played in at least two different weeks')
     add(box,'strong','This week · '+stats.current+' players · '+stats.matches+' confirmed matches')
+    const totals=weeklyRecords(activityRecords,included,now)
+    const area=$('countyRecords')
+    area.replaceChildren()
+    area.hidden=!included.size
+    add(area,'summary','Weekly records by county')
+    add(area,'p','Private pre-season records for the selected roster. Matches against other counties count. No points or championship places are awarded.')
+    const filter=add(add(area,'label','County'),'select','')
+    filter.add(new Option('All counties',''))
+    const players=members.filter(m=>totals.has(m.id)).map(m=>({...m.data(),...totals.get(m.id)}))
+      .sort((a,b)=>a.alias.localeCompare(b.alias,'en'))
+    counties.forEach((name,i)=>{
+      if(players.some(p=>p.county===i))filter.add(new Option(name,String(i)))
+    })
+    filter.value=countyFilter
+    if(filter.selectedIndex<0)filter.selectedIndex=0
+    const summary=add(area,'p','')
+    const table=add(area,'table','')
+    const header=add(add(table,'thead',''),'tr','')
+    for(const title of ['Player','Played','Won','Lost','Win %'])add(header,'th',title)
+    const body=add(table,'tbody','')
+    filter.onchange=()=>{
+      countyFilter=filter.value
+      const selected=players.filter(p=>!countyFilter||String(p.county)===countyFilter)
+      summary.textContent=selected.filter(p=>p.played).length+' of '+selected.length+' players have completed a weekly match.'
+      body.replaceChildren()
+      for(const p of selected){
+        const row=add(body,'tr','')
+        const label=countyFilter?p.alias:p.alias+' · '+counties[p.county]
+        for(const value of [label,p.played,p.won,p.lost,p.played?Math.round(100*p.won/p.played)+'%':'—'])add(row,'td',value)
+      }
+    }
+    filter.onchange()
     if(stats.waiting.length){
       const waiting=waitingProgress(activityRecords,included,stats.waiting,now)
       const panel=add(box,'details','')
@@ -165,6 +197,7 @@ async function dashboard(user){
     const button=$('loadActivity')
     button.disabled=true
     activityRecords=null
+    $('countyRecords').hidden=true
     $('activity').textContent='Checking confirmed results…'
     try{
       const snapshot=await getDocs(query(collection(db,'fixtures'),where('weekOf','>','')))

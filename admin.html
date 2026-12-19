@@ -20,9 +20,12 @@ article p{margin:4px 0}
 h3{margin:0}
 :is(#season,#demoCycle) details{margin:14px 0}
 :is(#season,#demoCycle) summary{cursor:pointer;color:#c3fc83;font-weight:700}
-:is(#season,#demoCycle) table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
-:is(#season,#demoCycle) th,:is(#season,#demoCycle) td{text-align:right;border-bottom:1px solid #ffffff30;padding:7px 3px}
-:is(#season,#demoCycle) th:first-child,:is(#season,#demoCycle) td:first-child{text-align:left;overflow-wrap:anywhere}
+:is(#season,#demoCycle,#countyRecords) table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+:is(#season,#demoCycle,#countyRecords) :is(th,td){text-align:right;border-bottom:1px solid #ffffff30;padding:7px 3px}
+:is(#season,#demoCycle,#countyRecords) :is(th,td):first-child{text-align:left;overflow-wrap:anywhere}
+#countyRecords{margin-top:16px}
+#countyRecords summary{cursor:pointer;color:#c3fc83;font-weight:700}
+#countyRecords th{overflow-wrap:normal}
 :is(#season,#demoCycle) label{display:block;margin:12px 0}
 :is(#season,#demoCycle) select{max-width:100%}
 </style>
@@ -96,6 +99,7 @@ h3{margin:0}
 <p>Count confirmed weekly matches between players ticked above. Friendlies and welcome legs are excluded. Weeks follow the booking date in Ireland.</p>
 <button type="button" id="loadActivity">Check weekly participation</button>
 <div id="activity" role="status"></div>
+<details id="countyRecords" hidden></details>
 </article>
 <p>At 30 eligible players, review placement and announce the change before starting Red, Blue and Green. Only division rounds use a fixed opening roster. No emails are sent by this preview.</p>
 <form>

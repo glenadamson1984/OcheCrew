@@ -71,10 +71,8 @@ export function waitingProgress(records,included,waiting,now){
   return result
 }
 
-// An engagement measure by scheduled week, never a points or attendance decision.
-export function weeklyActivity(records,included,now){
-  const weeks=new Map(),seen=new Set(),current=new Set()
-  let matches=0
+function* completedWeekly(records,included,now){
+  const seen=new Set()
   for(const record of records){
     const m=record.data()
     const end=weeklyEnd(record,m)
@@ -82,6 +80,29 @@ export function weeklyActivity(records,included,now){
       !confirmedLeg(m)||!m.players.every(id=>included.has(id)))continue
     if(m.at.toMillis()>now)continue
     seen.add(record.id)
+    yield {m,end}
+  }
+}
+
+// Filter the table after counting both sides of cross-county matches.
+export function weeklyRecords(records,included,now){
+  const rows=new Map([...included].map(id=>[id,{played:0,won:0,lost:0}]))
+  for(const {m} of completedWeekly(records,included,now)){
+    m.players.forEach((id,i)=>{
+      const row=rows.get(id)
+      row.played++
+      if(m.left[i]===0)row.won++
+      else row.lost++
+    })
+  }
+  return rows
+}
+
+// An engagement measure by scheduled week, never a points or attendance decision.
+export function weeklyActivity(records,included,now){
+  const weeks=new Map(),current=new Set()
+  let matches=0
+  for(const {m,end} of completedWeekly(records,included,now)){
     if(now<end)matches++
     for(const id of m.players){
       if(now<end)current.add(id)

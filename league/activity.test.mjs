@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity,firstMatchStep,waitingProgress} from './activity.mjs'
+import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords} from './activity.mjs'
 
 const included=new Set(['a','b','c'])
 const now=Date.parse('2027-03-28T22:59:59Z')
@@ -32,6 +32,18 @@ test('an impossible visit pauses an unfinished match until corrected on both das
     const rows=waitingProgress(docs,included,['a','b'],now)
     for(const row of rows.values())assert.equal(row.label,correct?'Scoring started':'Score needs review')
   }
+})
+test('weekly records count both sides exactly once across counties and exclude test accounts',()=>{
+  const first=leg('1')
+  const second=leg('2',['c','a'],'2027-03-15')
+  const docs=[first,first,second,leg('3',['b','test']),leg('4',undefined,undefined,{confirmed:['b']}),
+    {...first,id:'friendly'},leg('invalid',undefined,undefined,{visits:[501]})]
+  const rows=weeklyRecords(docs,included,now)
+  assert.deepEqual(rows.get('a'),{played:2,won:1,lost:1})
+  assert.deepEqual(rows.get('b'),{played:1,won:0,lost:1})
+  assert.deepEqual(rows.get('c'),{played:1,won:1,lost:0})
+  assert.equal(rows.has('test'),false)
+  assert.deepEqual(weeklyRecords(docs,new Set(['b','c']),now).get('b'),{played:0,won:0,lost:0})
 })
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]
