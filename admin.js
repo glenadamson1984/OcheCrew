@@ -1,4 +1,4 @@
-import {welcomeOpponent} from './league/pool.mjs'
+import {welcomeOpponent,divisionMoves,nextDivisions} from './league/pool.mjs'
 import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {cleanExpired} from './chat-store.mjs'
@@ -189,9 +189,9 @@ async function dashboard(user){
   showReviewDemo($('reviewScenario'),$('reviewOutcome'),$('reviewRows'),$('reviewSchedule'))
   $('example').ontoggle=()=>{
     if(!$('example').open||$('demoCycle').childElementCount)return
-    const sample=['A','B','C','D','E','F'].map(uid=>({uid,hours:'0'.repeat(168)}))
+    const sample=['A','B','C','D','E','F'].map((uid,i)=>({uid,level:['League player','Pub player','New player'][Math.floor(i/2)],hours:'0'.repeat(168)}))
     const aliases=new Map(sample.map(p=>[p.uid,'Player '+p.uid]))
-    const draft=cycle([{name:'Sample county',ids:[...aliases.keys()]}],sample)
+    const draft=cycle(seedGroups(sample,counties),sample)
     seasonPreview({...draft,start:$('week').value,round:1,aliases,placement:new Map()},$('demoCycle'))
   }
   $('status').textContent='All-island pre-season · 32 counties'
@@ -237,9 +237,16 @@ async function plan(){
 function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,limit},box=$('season')){
   const demo=box===$('demoCycle')
   const title=add(box,'article','')
-  add(title,'h3',(demo?'Example':'Pre-season')+' · '+limit+' rounds')
+  add(title,'h3',(demo?'Example':'Pre-season')+' · '+limit+(limit===1?' round':' rounds'))
   add(title,'p','Opening week '+start+' · Final week '+weekOffset(start,limit-1))
   if(!demo)add(title,'p',fixed?'Round one roster · '+waiting+' waiting for the next cycle.':round===1?'Draft roster · No pairings have been sent.':'Using the current pool for illustration only. Publishing is unavailable.')
+  const tables=new Map(),names=divisions.map(g=>g.name)
+  const moves=add(box,'article','')
+  moves.hidden=!divisionMoves(names,tables).length
+  add(moves,'h3','Promotion and relegation · Preview')
+  add(moves,'p','One up and one down between neighbouring divisions. Complete both tables below to preview the swap. No players move during pre-season.')
+  const changes=add(moves,'div','')
+  changes.setAttribute('role','status')
   for(const group of divisions){
     const panel=add(box,'details','')
     panel.open=demo
@@ -271,11 +278,22 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
     }
     const progress=add(sandbox,'p','')
     progress.setAttribute('role','status')
-    const cutoff=demo||counties.includes(group.name)?add(sandbox,'p',''):null
+    const cutoff=counties.includes(group.name)?add(sandbox,'p',''):null
     if(cutoff)cutoff.setAttribute('role','status')
     function standings(){
       body.replaceChildren()
       const rows=projection(ids,fixtures,picks)
+      if(group.active.length===group.roster.length)tables.set(group.name,rows)
+      changes.replaceChildren()
+      for(const move of divisionMoves(names,tables)){
+        add(changes,'p',move.status?move.upper+' / '+move.lower+' · '+move.status:
+          name(move.up)+' up to '+move.upper+' · '+name(move.down)+' down to '+move.lower)
+      }
+      const draft=nextDivisions(names,tables)
+      if(draft){
+        add(changes,'strong','Next season · Projected groups')
+        for(const group of draft)add(changes,'p',group.name+' · '+group.ids.map(name).join(', '))
+      }
       for(const entry of rows){
         const tr=add(body,'tr','')
         for(const value of [(picks.size?entry.rank+'. ':'')+name(entry.id),entry.played,entry.won,entry.lost,entry.points])add(tr,'td',value)

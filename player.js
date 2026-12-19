@@ -314,6 +314,8 @@ async function showFixtures(){
 }
 function dashboard(){
   const county=saved.county
+  const level=Array.from($('level').options).find(option=>option.value===saved.level)
+  $('experienceLabel').textContent='Experience · '+(level?.textContent||'Choose your level')
   $('leagueName').textContent=counties[county]+' league'
   $('identity').textContent=saved.alias+' · Profile saved'
   $('inviteUrl').value=inviteUrl(county)

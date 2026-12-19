@@ -28,15 +28,22 @@ test('county preview never breaks a fifth-place tie by name or seed order',()=>{
   assert.deepEqual(countyCutoff(level),{top:[],tied:level})
 })
 
-const players=['a','b','c','d'].map(uid=>({uid,county:1,hours:'1'.repeat(168)}))
+const players=['a','b','c','d'].map(uid=>({uid,county:1,level:'Pub player',hours:'1'.repeat(168)}))
 test('Monday cycle dates handle year and daylight saving changes',()=>{
   assert.equal(weekOffset('2026-12-28',1),'2027-01-04')
   assert.equal(weekOffset('2027-03-29',-1),'2027-03-22')
   assert.throws(()=>weekOffset('2027-03-30',1))
 })
+test('editing experience does not switch players mid-cycle or expose their profile',()=>{
+  const roster=players.map((p,i)=>i<2?{...p,level:'New player'}:p)
+  const seeds=seedGroups(roster,[])
+  assert.deepEqual(seeds,[{name:'Blue',ids:['c','d']},{name:'Green',ids:['a','b']}])
+  const changed=cycle(seeds,players)
+  assert.deepEqual(changed.divisions.map(g=>g.active),[['c','d'],['a','b']])
+})
 test('frozen roster excludes late joiners, keeps withdrawals private and reads current hours',()=>{
   const seeds=seedGroups(players,[])
-  assert.deepEqual(seeds,[{name:'Newbie',ids:['a','b','c','d']}])
+  assert.deepEqual(seeds,[{name:'Blue',ids:['a','b','c','d']}])
   const current=[...players.slice(0,3),{...players[0],uid:'e'}]
   current[0]={...current[0],hours:'0'.repeat(168)}
   const {divisions,waiting,limit}=cycle(seeds,current)

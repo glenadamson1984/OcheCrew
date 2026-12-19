@@ -12,7 +12,7 @@ export function weekOffset(monday,weeks){
 
 // Store only group membership on the private admin round, never an availability snapshot.
 export function seedGroups(players,counties){
-  return launchGroups(players).map(g=>({name:g.name||counties[g.county],ids:g.players.map(p=>p.uid)}))
+  return launchGroups(players).map(g=>({name:g.county==null?g.name:counties[g.county]+' · '+g.name,ids:g.players.map(p=>p.uid)}))
 }
 
 // Later rounds can be explored with today's pool, but publishing must never
