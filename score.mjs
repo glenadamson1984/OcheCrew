@@ -116,6 +116,22 @@ export function visit(match, points, doubleOut=false){
   return {visits:[...match.visits,points],left}
 }
 
+// Preview the same patch that will be saved, including a bust's zero score.
+export function previewVisit(match,raw){
+  if(!/^[0-9]{1,3}$/.test(raw))throw Error('Enter a whole number from 0 to 180.')
+  const points=Number(raw)
+  const side=match.visits.length%match.left.length
+  const patch=visit(match,points,true)
+  const remaining=patch.left[side]
+  if(!remaining)return {patch,label:points+' checkout · Finish on a double or bull',finish:true}
+  if(points&&patch.visits.at(-1)===0){
+    const reason=points>remaining?'Over the score':'Leaves one'
+    return {patch,label:reason+' · Bust scores 0 · '+remaining+' left',bust:true}
+  }
+  const route=checkout(remaining)
+  return {patch,label:remaining+' left'+(route?' · Next checkout '+route:'')}
+}
+
 export function undo(match){
   if(!match.visits.length || match.confirmed.length===2) throw Error('No editable visit.')
   const left=match.left.slice(), visits=match.visits.slice()

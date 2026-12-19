@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout,recordLine,visitStats,replayLeg} from './score.mjs'
+import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes} from './rearrange.mjs'
@@ -585,12 +585,31 @@ function render(){
         input.inputMode='numeric'
         input.pattern='[0-9]{1,3}'
         input.required=true
-        node(form,'button','Record visit').className='primary'
+        const submit=node(form,'button','Record visit')
+        submit.className='primary'
+        const preview=node(form,'output','')
+        preview.style.width='100%'
+        preview.setAttribute('aria-live','polite')
+        function checkVisit(){
+          submit.disabled=true
+          preview.textContent=''
+          if(!input.value)return
+          try{
+            const draft=previewVisit(m,input.value)
+            preview.textContent=draft.label
+            submit.disabled=false
+            return draft
+          }catch(error){preview.textContent=error.message}
+        }
+        input.oninput=checkVisit
+        checkVisit()
         form.onsubmit=e=>{
           e.preventDefault()
-          const points=Number(input.value)
-          if(points===m.left[me]&&!confirm('Did you finish on a double or bull? If not, cancel and use Bust.'))return
-          act(()=>change(visit(m,points,true)))
+          const draft=checkVisit()
+          if(!draft)return
+          if(draft.finish&&!confirm('Did you finish on a double or bull? If not, cancel and use Bust.'))return
+          if(draft.bust&&!confirm(draft.label+'\n\nRecord this visit as zero?'))return
+          act(()=>change(draft.patch))
         }
         button(card,'Bust · 0',()=>change(visit(m,0)))
       }else node(card,'p','Waiting for '+name(turn)+' to throw.')

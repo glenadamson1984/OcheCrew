@@ -1,5 +1,22 @@
 import test from 'node:test'
-import {replayLeg} from '../score.mjs'
+import {replayLeg,previewVisit} from '../score.mjs'
+test('live preview uses the throwing player’s balance and never mutates the leg',()=>{
+  const match={left:[441,40],visits:[60,180,0,180,0,101,0]}
+  const draft=previewVisit(match,'8')
+  assert.match(draft.label,/32 left.*D16/)
+  assert.deepEqual(draft.patch.left,[441,32])
+  assert.equal(previewVisit(match,'40').finish,true)
+  for(const raw of ['39','41']){
+    const result=previewVisit(match,raw)
+    assert.equal(result.bust,true)
+    assert.equal(result.patch.visits.at(-1),0)
+    assert.deepEqual(result.patch.left,[441,40])
+  }
+  assert.equal(previewVisit(match,'0').bust,undefined)
+  for(const raw of ['','1e2','-1','179','181','0001'])assert.throws(()=>previewVisit(match,raw))
+  assert.deepEqual(match.left,[441,40])
+  assert.equal(match.visits.length,7)
+})
 import assert from 'node:assert/strict'
 import {visit,undo,checkout,playerRecord,visitStats,recentForm,confirmedLeg,validFinish} from '../score.mjs'
 
