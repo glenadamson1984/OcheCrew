@@ -22,6 +22,12 @@ const app=initializeApp({
 const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures')
 const $=id=>document.getElementById(id)
 let syncWarning=''
+function setSyncWarning(message){
+  if(message===syncWarning)return
+  syncWarning=message
+  for(const form of document.querySelectorAll('#active form[data-visit]'))
+    form.dispatchEvent(new Event('scoreconnection'))
+}
 const notice=s=>$('notice').textContent=s||syncWarning
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
 function fillTimes(select,ignoreId,weekOf){
@@ -134,6 +140,7 @@ function button(parent,label,fn,primary=false){
   const b=node(parent,'button',label)
   if(primary)b.className='primary'
   b.onclick=()=>act(fn)
+  return b
 }
 function movePanel(card,record,m,change,now){
   const others=()=>records.filter(r=>r.id!==record.id).map(r=>r.data())
@@ -587,6 +594,7 @@ function render(){
           node(card,'p',route?'Checkout · '+route:'No three-dart finish. Set up a double for your next turn.')
         }
         const form=node(card,'form','')
+        form.dataset.visit='true'
         const input=node(node(form,'label','Your visit · 0–180'),'input','')
         input.inputMode='numeric'
         input.pattern='[0-9]{1,3}'
@@ -596,8 +604,14 @@ function render(){
         const preview=node(form,'output','')
         preview.style.width='100%'
         preview.setAttribute('aria-live','polite')
+        const bust=button(card,'Bust · 0',()=>change(visit(m,0)))
         function checkVisit(){
           submit.disabled=true
+          input.readOnly=bust.disabled=!!syncWarning
+          if(syncWarning){
+            preview.textContent=input.value?'Scoring paused. Check your last visit when you reconnect.':'Scoring paused until the connection returns.'
+            return
+          }
           preview.textContent=''
           if(!input.value)return
           try{
@@ -608,6 +622,7 @@ function render(){
           }catch(error){preview.textContent=error.message}
         }
         input.oninput=checkVisit
+        form.addEventListener('scoreconnection',checkVisit)
         checkVisit()
         form.onsubmit=e=>{
           e.preventDefault()
@@ -617,7 +632,6 @@ function render(){
           if(draft.bust&&!confirm(draft.label+'\n\nRecord this visit as zero?'))return
           act(()=>change(draft.patch))
         }
-        button(card,'Bust · 0',()=>change(visit(m,0)))
       }else node(card,'p','Waiting for '+name(turn)+' to throw.')
       if(m.visits.length){
         const last=m.visits.length-1
@@ -787,35 +801,35 @@ async function start(){
     generation++
     unsubscribe?.()
     unsubscribe=null
-    syncWarning='Offline. Pause play until the latest score returns. Check your last visit before entering it again.'
+    setSyncWarning('Offline. Pause play until the latest score returns. Check your last visit before entering it again.')
     notice('')
   }
   function listen(){
     if(!current()||unsubscribe)return
     if(!navigator.onLine)return offline()
     const version=++generation
-    syncWarning='Checking the latest fixtures. Wait for the score before throwing.'
+    setSyncWarning('Checking the latest fixtures. Wait for the score before throwing.')
     notice('')
     unsubscribe=onSnapshot(mine,{includeMetadataChanges:true},snapshot=>{
       if(current()&&version===generation)receive(snapshot)
     },()=>{
       if(!current()||version!==generation)return
       failed=true
-      syncWarning='Fixtures unavailable. Check your sign-in and reload.'
+      setSyncWarning('Fixtures unavailable. Check your sign-in and reload.')
       notice('')
       closeRoom()
     })
   }
   function receive(snapshot){
     if(snapshot.metadata.fromCache){
-      syncWarning=document.querySelector('main').hidden?
+      setSyncWarning(document.querySelector('main').hidden?
         'Waiting for the latest fixtures. Check your connection.':
-        'Reconnecting. Scores may be out of date. Wait for the latest score before your next throw.'
+        'Reconnecting. Scores may be out of date. Wait for the latest score before your next throw.')
       if(!busy)notice('')
       return
     }
     if(snapshot.metadata.hasPendingWrites)return
-    syncWarning=''
+    setSyncWarning('')
     records=snapshot.docs.sort((a,b)=>a.data().at.toMillis()-b.data().at.toMillis())
     const firstRender=document.querySelector('main').hidden
     render()
