@@ -79,6 +79,13 @@ test('each county page is discoverable, links to its stored profile index and of
   })
   for(const set of [scores,titles,descriptions])assert.equal(set.size,32)
 })
+test('homepage and social descriptions use all-Ireland branding',()=>{
+  const home=read('index.html')
+  assert.ok(home.includes('OcheCrew · All-Ireland Darts'))
+  assert.ok(home.includes('Search by town or browse all 32 counties'))
+  for(const tag of ['name="description"','property="og:description"'])
+    assert.ok(home.split('\n').some(line=>line.includes(tag)&&line.includes('across all 32 counties of Ireland')))
+})
 test('homepage directly links all counties once and the six Northern Ireland counties are identifiable',()=>{
   const directory=read('counties.html')
   const home=read('index.html')
