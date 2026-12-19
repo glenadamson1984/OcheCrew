@@ -435,8 +435,11 @@ async function table(approval){
   $('identity').textContent=saved.alias+' · Registered in '+counties[county]
   $('count').textContent='Your county · '+counties[county]
 }
+let profileRequest=0
 async function start(){
   if(accountChanged())return
+  const request=++profileRequest
+  $('retryProfile').hidden=true
   const user=auth.currentUser
   notice('')
   $('login').hidden=!!user
@@ -459,8 +462,18 @@ async function start(){
       document.querySelector('header').append(link)
     }
   }).catch(()=>{})
-  saved=(await getDoc(player())).data()
-  if(accountChanged())return
+  try{
+    const snapshot=await getDoc(player())
+    if(accountChanged()||request!==profileRequest)return
+    // A cached miss cannot establish that this is a first registration.
+    if(snapshot.metadata?.fromCache&&!snapshot.exists())throw Error('Profile not verified')
+    saved=snapshot.data()
+  }catch{
+    if(accountChanged()||request!==profileRequest)return
+    notice('You’re signed in. We couldn’t load your player profile. Check your connection and retry here.')
+    $('retryProfile').hidden=false
+    return
+  }
   if(saved){
     const fixture=fixtureFromHash(location.hash)
     if(fixture){
@@ -468,8 +481,9 @@ async function start(){
       return
     }
     void notifyJoin(auth)
-    pooled=await getDoc(poolRef()).then(snapshot=>snapshot.exists()).catch(()=>null)
-    if(accountChanged())return
+    const membership=await getDoc(poolRef()).then(snapshot=>snapshot.exists()).catch(()=>null)
+    if(accountChanged()||request!==profileRequest)return
+    pooled=membership
     $('edit').disabled=pooled===null
     dashboard()
     return
@@ -478,6 +492,7 @@ async function start(){
   $('profile').hidden=false
   window.scrollTo(0,0)
 }
+action('retryProfile',start)
 action('login',async()=>{
   const create=registering
   const method=create?createUserWithEmailAndPassword:signInWithEmailAndPassword
