@@ -45,6 +45,16 @@ test('player summary picks nearest accepted Irish start and valid incoming offer
   assert.equal(fixtureSummary(matches,'a',now).length,1)
   assert.deepEqual(fixtureSummary(matches,'c',now),[])
 })
+test('Irish summer midnight archives only weekly bookings with no recorded visit',()=>{
+  const match={...game,weeklyId:'w',weekOf:'2027-06-07',visits:[]}
+  const end=Date.parse('2027-06-13T23:00Z')
+  assert.equal(weeklyAction(match,'a',end-1),'Go to scoring')
+  assert.equal(weeklyAction(match,'a',end),'Review missed start')
+  assert.deepEqual(fixtureSummary([match],'a',end),[])
+  for(const patch of [{visits:[0]},{weeklyId:null}]){
+    assert.deepEqual(fixtureSummary([{...match,...patch}],'a',end),['Scoring is open for one match.'])
+  }
+})
 test('completed, cancelled and expired fixtures need no response',()=>{
   const active={...game,at:at(-1)}
   const result={...active,left:[0,80],confirmed:['a']}

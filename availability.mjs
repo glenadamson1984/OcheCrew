@@ -12,10 +12,14 @@ export function overlaps(reserved,at){
 }
 
 const startLabel=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+export function missedStart(m,now){
+  return !!m.weeklyId&&!!m.weekOf&&m.status==='accepted'&&!m.visits?.length&&
+    !m.confirmed.length&&now>=weekBounds(m.weekOf)[1]
+}
 export function fixtureSummary(matches,uid,now){
   const pending=matches.filter(m=>m.players.includes(uid)&&m.confirmed.length<2)
   const received=pending.filter(m=>m.status==='invited'&&m.players[1]===uid&&times(m).some(t=>t>now))
-  const accepted=pending.filter(m=>m.status==='accepted')
+  const accepted=pending.filter(m=>m.status==='accepted'&&!missedStart(m,now))
   const results=accepted.filter(m=>m.left.includes(0)&&!m.confirmed.includes(uid))
   const open=accepted.filter(m=>!m.left.includes(0)&&m.at.toMillis()<=now)
   const next=accepted.filter(m=>m.at.toMillis()>now).sort((a,b)=>a.at.toMillis()-b.at.toMillis())[0]
@@ -81,6 +85,7 @@ export function weeklyAction(m,uid,now){
     return m.players[1]===uid?'Reply to invitation':'View sent invitation'
   }
   if(m.status!=='accepted')return null
+  if(missedStart(m,now))return 'Review missed start'
   if(m.confirmed.length===2)return 'View confirmed result'
   if(m.left.includes(0))return m.confirmed.includes(uid)?'View pending result':'Review score'
   if(m.move&&m.move.by!==uid&&m.move.options.some(t=>t.toMillis()>now))return 'Review new times'

@@ -6,7 +6,7 @@ import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
-import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -336,9 +336,11 @@ function render(){
   for(const record of records){
     const m=record.data(), me=m.players.indexOf(uid), at=m.at.toMillis()
     const over=m.confirmed.length===2, cancelled=m.status==='cancelled'
-    const finished=over||cancelled
+    const expired=missedStart(m,now)
+    const finished=over||cancelled||expired
     const previous=existing.get(record.id)
     const reviewAt=reviewAfter(m)
+    if(reviewAt!==null&&!expired)next=Math.min(next,weekBounds(m.weekOf)[1])
     if(reviewAt!==null&&reviewAt>now)next=Math.min(next,reviewAt)
     const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
@@ -368,6 +370,7 @@ function render(){
       const current=(await tx.get(record.ref)).data()
       if(!current||bookingKey(current)!==bookingKey(m)||['status','visits','confirmed'].some(k=>JSON.stringify(current[k])!==JSON.stringify(m[k])))
         throw Error('The match changed. Review the latest score and try again.')
+      if(missedStart(current,Date.now()))throw Error('The weekly deadline has passed. Start a separate friendly instead.')
       tx.update(record.ref,patch)
     })
     node(card,'h3',name(0)+' v '+name(1))
@@ -378,9 +381,14 @@ function render(){
       const panel=node(card,'div','')
       panel.dataset.waiting='true'
       panel.className='request'
-      panel.hidden=now<reviewAt
-      node(panel,'strong','Still waiting for your opponent?')
-      node(panel,'p','At least 15 minutes have passed without a recorded visit. You can wait, check another time in the same week or ask an admin to review the booking. No automatic forfeit applies.')
+      panel.hidden=!expired&&now<reviewAt
+      if(expired){
+        node(panel,'strong','Weekly deadline passed · No score recorded')
+        node(panel,'p','No automatic forfeit applies. Ask an admin to review this booking or send a separate friendly invitation to play now.')
+      }else{
+        node(panel,'strong','Still waiting for your opponent?')
+        node(panel,'p','At least 15 minutes have passed without a recorded visit. You can wait, check another time in the same week or ask an admin to review the booking. No automatic forfeit applies.')
+      }
       const draft=['Weekly fixture '+record.id,'Booked for '+clock.format(at)+' (Ireland)','My player name:','When I joined and how long I waited:','Any connection issues or attempts to rearrange:'].join('\n')
       node(panel,'a','Request a review by email ↗').href='mailto:info@ochecrew.com?subject=Weekly%20fixture%20review&body='+encodeURIComponent(draft)
       node(panel,'p','Complete the draft and press Send in your email app. This leaves the booking unchanged.')
@@ -390,6 +398,7 @@ function render(){
     node(report,'p','Leave the call if you feel unsafe. Leave disputed scores unconfirmed. Describe what happened without sharing recordings or passwords.')
     node(report,'a','Open email report to info@ochecrew.com ↗').href='mailto:info@ochecrew.com?subject=OcheCrew%20match%20report&body='+encodeURIComponent('Fixture '+record.id+' · '+clock.format(at)+'\nWhat happened?\n')
     node(report,'p','Reference '+record.id+' · Review the email and press Send to submit.')
+    if(expired)continue
     const round=series.get(record.id)
     if(round){
       const line='Best of '+round.bestOf+' · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
@@ -521,7 +530,7 @@ function render(){
   $('record').textContent=recordLine(resultRecords(records,series).map(record=>record.data()),uid)
   const summary=seriesRecord(records,uid,series)
   if(summary)$('record').prepend(summary,document.createElement('br'))
-  $('historyTitle').textContent='Results and cancellations ('+$('history').childElementCount+')'
+  $('historyTitle').textContent='Results, missed starts and cancellations ('+$('history').childElementCount+')'
   if(!$('active').childElementCount)node($('active'),'p',$('invite')?'No upcoming matches. Propose a time above or invite someone from your player area.':'No upcoming matches yet.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))
 }
