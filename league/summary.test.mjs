@@ -1,10 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureSummary,reviewAfter} from '../availability.mjs'
+import {fixtureSummary,reviewAfter,weeklyAction} from '../availability.mjs'
 
 const now=Date.parse('2027-06-07T17:00:00Z')
 const at=h=>({toMillis:()=>now+h*3600000})
 const game={players:['a','b'],names:['Anne','Ben'],status:'accepted',at:at(1),left:[501,501],confirmed:[]}
+test('weekly shortcuts reflect whose reply is needed and never target friendlies',()=>{
+  const action=(patch,uid='a')=>weeklyAction({...game,weeklyId:'week',...patch},uid,now)
+  assert.equal(action({weeklyId:null}),null)
+  assert.equal(action({},'other'),null)
+  assert.equal(action({status:'cancelled'}),null)
+  assert.equal(action({status:'invited'},'b'),'Reply to invitation')
+  assert.equal(action({status:'invited'}),'View sent invitation')
+  assert.equal(action({status:'invited',at:at(-1)}),'View expired invitation')
+  assert.equal(action({status:'invited',at:at(-1),alternatives:[at(2)]},'b'),'Reply to invitation')
+  assert.equal(action({move:{by:'b',options:[at(3)]}}),'Review new times')
+  assert.equal(action({move:{by:'a',options:[at(3)]}}),'View booking')
+  assert.equal(action({at:at(-1)}),'Go to scoring')
+  assert.equal(action({left:[0,100]}),'Review score')
+  assert.equal(action({left:[0,100],confirmed:['a']}),'View pending result')
+  assert.equal(action({confirmed:['a','b']}),'View confirmed result')
+})
 test('weekly review grace period follows the accepted booking and ignores unaccepted changes',()=>{
   const match={...game,weeklyId:'w',visits:[],move:{options:[at(2)]}}
   assert.equal(reviewAfter(match),now+75*60000)

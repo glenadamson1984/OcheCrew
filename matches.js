@@ -6,7 +6,7 @@ import {seriesTable,formats,resultRecords} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
-import {welcomeSlots,weekBounds,inWeek,reviewAfter} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -219,23 +219,50 @@ function choosePurpose(){
 }
 function showWeek(){
   const box=$('weekly')
-  box.replaceChildren()
+  const old=new Map(Array.from(box.children,el=>[el.dataset.pair,el]))
+  for(const el of [...box.childNodes])if(el.nodeType===3)el.remove()
+  let index=0
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(new Date())
   for(const pair of weekly){
     if(Date.parse(today)-Date.parse(pair.weekOf)>=7*86400000)continue
     const side=1-pair.players.indexOf(uid),other=pair.players[side]
     if(!Array.from($('opponent')?.options||[]).some(o=>o.value===other))continue
-    const card=node(box,'article','')
-    node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
     const booked=weeklyBooked(pair,uid,records.map(r=>r.data()),Date.now())
-    const existing=records.find(r=>r.data().weeklyId===pair.id)?.data()
+    const linked=records.find(r=>r.data().weeklyId===pair.id)
+    const existing=linked?.data()
+    const action=weeklyAction(existing,uid,Date.now())
+    const slots=booked?[]:weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now())
+    const version=JSON.stringify([pair,slots,action,linked?.id,existing?.at?.toMillis()])
+    const previous=old.get(pair.id)
+    old.delete(pair.id)
+    if(previous?.dataset.version===version){
+      if(box.children[index]!==previous)box.insertBefore(previous,box.children[index]||null)
+      index++
+      continue
+    }
+    previous?.remove()
+    const card=document.createElement('article')
+    card.dataset.pair=pair.id
+    card.dataset.version=version
+    box.insertBefore(card,box.children[index++]||null)
+    node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
     if(pair.closes&&existing?.confirmed.length!==2)
       mountChat(card,db,auth,'weekly',pair.id,'Weekly chat with '+pair.names[side],pair.names[side],pair.closes.toMillis())
-    if(booked){node(card,'p','Weekly fixture linked. See the invitation, booking or result below.');continue}
-    if(existing?.status==='invited'){node(card,'p','Close the expired invitation below before proposing a new time.');continue}
+    if(action){
+      if(existing.status==='accepted')node(card,'p',clock.format(existing.at.toMillis())+' · Ireland')
+      const jump=node(card,'button',action)
+      jump.type='button'
+      jump.onclick=()=>{
+        const target=Array.from(document.querySelectorAll('article[data-fixture]')).find(el=>el.dataset.fixture===linked.id)
+        if(!target)return notice('Refresh My Fixtures to see the latest booking.')
+        if(target.parentElement===$('history'))$('history').closest('details').open=true
+        target.tabIndex=-1
+        target.focus({preventScroll:true})
+        target.scrollIntoView({block:'start'})
+      }
+      continue
+    }
     if(!pair.opens||!pair.closes){node(card,'p','This older pairing has no verified dates. Contact the league admin.');continue}
-    const shared=()=>weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now())
-    const slots=shared()
     node(card,'p',slots.length?'Suggested when paired · '+slots.map(at=>clock.format(at)).join(' or ')+' · Ireland. Both players still need to agree.':'Arrange a time together using a match invitation.')
     const open=node(card,'button','Review invitation')
     open.onclick=()=>{
@@ -249,11 +276,12 @@ function showWeek(){
       $('time').focus()
     }
   }
+  for(const card of old.values())card.remove()
 }
 function draftWelcome({target,slots,checked}){
   const current=records.find(r=>{
     const m=r.data(),now=Date.now()
-    return m.players.includes(target)&&times(m,now).some(at=>at+3600000>now)
+    return !m.weeklyId&&m.players.includes(target)&&times(m,now).some(at=>at+3600000>now)
   })
   const card=current&&Array.from($('active').children).find(c=>c.dataset.fixture===current.id)
   if(card){
@@ -328,9 +356,9 @@ function render(){
     }
     previous?.remove()
     const card=document.createElement('article')
+    card.dataset.fixture=record.id
     if(finished)$('history').append(card)
     else{
-      card.dataset.fixture=record.id
       card.dataset.version=version
       active.insertBefore(card,active.children[position++]||null)
     }

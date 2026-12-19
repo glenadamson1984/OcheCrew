@@ -74,6 +74,18 @@ export function weeklyBooked(pair,uid,matches,now){
     })
   })
 }
+export function weeklyAction(m,uid,now){
+  if(!m?.weeklyId||!m.players.includes(uid)||m.status==='cancelled')return null
+  if(m.status==='invited'){
+    if(!times(m,now).length)return 'View expired invitation'
+    return m.players[1]===uid?'Reply to invitation':'View sent invitation'
+  }
+  if(m.status!=='accepted')return null
+  if(m.confirmed.length===2)return 'View confirmed result'
+  if(m.left.includes(0))return m.confirmed.includes(uid)?'View pending result':'Review score'
+  if(m.move&&m.move.by!==uid&&m.move.options.some(t=>t.toMillis()>now))return 'Review new times'
+  return m.at.toMillis()>now?'View booking':'Go to scoring'
+}
 // Draft only. Both players must still agree to the invitation.
 export function welcomeSlots(hostHours,guestHours,fixtures,now){
   const hour=3600000,first=Math.ceil((now+60000)/hour)*hour
