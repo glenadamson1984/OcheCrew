@@ -12,7 +12,8 @@ import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
-import {getFirestore,collection,doc,documentId,getDoc,getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
+// A partial offline roster can look like an empty approval queue or a valid draw.
+import {getFirestore,collection,doc,documentId,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
   authDomain:'ochecrew.firebaseapp.com',projectId:'ochecrew',
@@ -394,6 +395,7 @@ async function dashboard(user){
     const draft=cycle(seedGroups(sample,true),sample)
     seasonPreview({...draft,start:$('week').value,round:1,aliases,placement:new Map()},$('demoCycle'))
   }
+  if(auth.currentUser?.uid!==user.uid)return
   $('status').textContent='All-island pre-season · 32 counties'
   main.hidden=false
 }
@@ -602,7 +604,21 @@ form.onsubmit=async e=>{
   }catch(error){describe(error)}
   finally{lock(false)}
 }
+let sessionUid
 onAuthStateChanged(auth,user=>{
-  if(!main.hidden){location.reload();return}
-  dashboard(user).catch(()=>{$('status').textContent='Sign in with a verified league admin account in the player area.'})
+  const uid=user?.uid??null
+  if(sessionUid!==undefined&&sessionUid!==uid){
+    main.hidden=true
+    location.reload()
+    return
+  }
+  sessionUid=uid
+  dashboard(user).catch(error=>{
+    if(sessionUid!==uid)return
+    const status=$('status')
+    if(!navigator.onLine||['unavailable','deadline-exceeded'].includes(error.code)){
+      status.textContent='Couldn’t load current league data. Check your connection and try again. '
+      add(status,'button','Retry dashboard').onclick=()=>location.reload()
+    }else status.textContent='Sign in with a verified league admin account in the player area.'
+  })
 })
