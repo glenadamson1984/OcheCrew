@@ -52,7 +52,13 @@ h3{margin:0}
 <p>For anyone left waiting, ask for another available time or offer an extra welcome session.</p>
 </details>
 <details><summary id="reviewCount">Review players</summary>
-<label>Show players<select id="reviewFilter"><option value="pending">Awaiting approval</option><option value="ready">Ready for review</option><option value="all">All players</option></select></label>
+<label>Show players<select id="reviewFilter">
+<option value="pending">Awaiting approval</option>
+<option value="arrange">Needs an invitation</option>
+<option value="open">Open fixture with you</option>
+<option value="ready">Ready for review</option>
+<option value="all">All players</option>
+</select></label>
 <p id="reviewEmpty" hidden>No players in this view.</p><div id="review"></div></details>
 <details><summary>Check a reported booking</summary>
 <p>Use the fixture reference from a player’s report to check agreed times. A booking alone doesn’t prove attendance.</p>

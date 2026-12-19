@@ -261,7 +261,8 @@ async function dashboard(user){
   filter.onchange=()=>{
     let shown=0
     for(const card of $('review').children){
-      card.hidden=filter.value!=='all'&&(filter.value==='ready'?card.dataset.state!=='ready':card.dataset.state==='done')
+      card.hidden=filter.value==='pending'?card.dataset.state==='done':
+        filter.value!=='all'&&card.dataset.state!==filter.value
       if(!card.hidden)shown++
     }
     $('reviewEmpty').hidden=shown>0
@@ -269,7 +270,8 @@ async function dashboard(user){
   for(const member of [...members].sort((a,b)=>Number(reviewed.has(b.id))-Number(reviewed.has(a.id)))){
     const {alias,county}=member.data()
     const card=add($('review'),'article','')
-    card.dataset.state=ready.has(member.id)||member.id===user.uid?'done':reviewed.has(member.id)?'ready':'pending'
+    card.dataset.state=ready.has(member.id)||member.id===user.uid?'done':
+      reviewed.has(member.id)?'ready':openLegs.has(member.id)?'open':'arrange'
     add(card,'h3',alias+' · '+counties[county])
     add(card,'p',opted.has(member.id)?'All-island pool':'County only')
     if(!ready.has(member.id)&&member.id!==user.uid)
@@ -285,6 +287,10 @@ async function dashboard(user){
         const winner=match.left[match.players.indexOf(user.uid)]===0?'You':'Player'
         choice.add(new Option(clock.format(match.at.toMillis())+' · '+winner+' won',leg.id))
       }
+      const inspect=add(card,'a','Review selected fixture ↗')
+      inspect.target='_blank'
+      inspect.rel='noopener'
+      inspect.href='matches.html#fixture='+encodeURIComponent(choice.value)
       add(card,'p','Both players confirmed the score. Check the selected leg before approving '+alias+'.')
       const checks=['I could see the board clearly','We could hear each other and record scores'].map(text=>{
         const row=add(card,'label',text)
@@ -297,6 +303,7 @@ async function dashboard(user){
       const approve=add(card,'button','Approve welcome match')
       approve.disabled=true
       choice.onchange=()=>{
+        inspect.href='matches.html#fixture='+encodeURIComponent(choice.value)
         for(const box of checks)box.checked=false
         approve.disabled=true
       }
@@ -325,6 +332,11 @@ async function dashboard(user){
         location.assign('matches.html#welcome')
       }
     }
+  }
+  for(const option of filter.options){
+    const count=option.value==='all'?members.length:option.value==='pending'?pending.length:
+      $('review').querySelectorAll('article[data-state="'+option.value+'"]').length
+    option.textContent+=' ('+count+')'
   }
   filter.onchange()
   const today=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(new Date())+'T00:00:00Z')
