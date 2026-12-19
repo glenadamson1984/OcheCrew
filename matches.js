@@ -127,7 +127,7 @@ async function act(task){
   busy=true
   notice('Saving…')
   try{await task();notice('')}
-  catch(e){notice(e.code?'Could not save. Check your connection, match time and turn, then refresh.':e.message)}
+  catch(e){notice(syncWarning||(e.code?'Could not save. Check your connection, match time and turn, then refresh.':e.message))}
   finally{busy=false}
 }
 function button(parent,label,fn,primary=false){
@@ -779,8 +779,34 @@ async function start(){
     })
   }
   let requested=fixtureFromHash(location.hash)
-  onSnapshot(query(fixtures,where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
-    if(sessionEnded||auth.currentUser?.uid!==uid)return
+  const mine=query(fixtures,where('players','array-contains',uid))
+  let generation=0,unsubscribe,failed=false
+  const current=()=>!sessionEnded&&!failed&&auth.currentUser?.uid===uid
+  function offline(){
+    if(!current())return
+    generation++
+    unsubscribe?.()
+    unsubscribe=null
+    syncWarning='Offline. Pause play until the latest score returns. Check your last visit before entering it again.'
+    notice('')
+  }
+  function listen(){
+    if(!current()||unsubscribe)return
+    if(!navigator.onLine)return offline()
+    const version=++generation
+    syncWarning='Checking the latest fixtures. Wait for the score before throwing.'
+    notice('')
+    unsubscribe=onSnapshot(mine,{includeMetadataChanges:true},snapshot=>{
+      if(current()&&version===generation)receive(snapshot)
+    },()=>{
+      if(!current()||version!==generation)return
+      failed=true
+      syncWarning='Fixtures unavailable. Check your sign-in and reload.'
+      notice('')
+      closeRoom()
+    })
+  }
+  function receive(snapshot){
     if(snapshot.metadata.fromCache){
       syncWarning=document.querySelector('main').hidden?
         'Waiting for the latest fixtures. Check your connection.':
@@ -807,10 +833,9 @@ async function start(){
         notice('This booking is unavailable. Check that you’re signed in with the right player account.')
       }
     }
-  },()=>{
-    syncWarning='Fixtures unavailable. Check your sign-in and reload.'
-    notice('')
-    closeRoom()
-  })
+  }
+  window.addEventListener('offline',offline)
+  window.addEventListener('online',listen)
+  listen()
 }
 start().catch(()=>notice('Could not load your county. Check your connection and sign in again.'))
