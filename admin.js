@@ -69,6 +69,7 @@ async function dashboard(user){
         else if(review.winner<0)add(box,'p',match.confirmed.length?'Unexpected confirmation before checkout.':'Leg still in progress.')
         else{
           add(box,'strong',side(review.winner)+' checked out · '+(confirmedLeg(match)?'Both players confirmed':'Confirmation incomplete'))
+          add(box,'p',match.visits.at(-1)+' checkout · '+side(1-review.winner)+' had '+match.left[1-review.winner]+' left')
           for(const [i,id] of match.players.entries())
             add(box,'p',side(i)+(match.confirmed.includes(id)?' confirmed':' has not confirmed'))
         }

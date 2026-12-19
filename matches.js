@@ -511,8 +511,29 @@ function render(){
           'Check Visit history. Undo your last visit if needed or use Report a problem.'
         node(card,'p',review.error+'. Scoring paused. '+remedy+' This leg is excluded from statistics.').setAttribute('role','alert')
       }else if(winner>=0){
-        node(card,'p',name(winner)+' won · '+(over?'Confirmed by both players':m.confirmed.includes(uid)?'Waiting for opponent confirmation':'Check the score before confirming'))
-        if(!m.confirmed.includes(uid))button(card,'Confirm result',()=>change({confirmed:[...m.confirmed,uid]}),true)
+        const result=node(card,'div','')
+        result.className='request'
+        const outcome=name(winner)+' won the leg · '+m.visits.at(-1)+' checkout · '+name(1-winner)+' had '+m.left[1-winner]+' left'
+        node(result,'strong',outcome)
+        if(over)node(result,'p','Confirmed by both players')
+        else{
+          const mine=m.confirmed.includes(uid)
+          const theirs=m.confirmed.includes(m.players[1-me])
+          node(result,'p',mine?'You confirmed. Waiting for '+name(1-me)+'.':
+            theirs?name(1-me)+' confirmed. Your confirmation will lock the result.':'Both players need to confirm this score.')
+          if(!mine)button(result,'Confirm result',()=>{
+            if(confirm(outcome+'\n\nConfirm this score? Once both players confirm, the result is locked.'))
+              return change({confirmed:[...m.confirmed,uid]})
+          },true)
+          node(result,'p','Score wrong? Check Visit history below. The player who checked out can undo the final visit until both players confirm.')
+          const dispute=node(result,'button','Report a scoring issue')
+          dispute.type='button'
+          dispute.onclick=()=>{
+            report.open=true
+            report.querySelector('summary').focus()
+            report.scrollIntoView({block:'center'})
+          }
+        }
       }else if(turn===me){
         if(m.left[me]<=170){
           const route=checkout(m.left[me])
@@ -546,7 +567,10 @@ function render(){
           const balance=remaining[side]===0?'Checkout':remaining[side]+' left'
           node(list,'li',name(side)+' · '+points+' · '+balance)
         })
-        if(!over&&turn!==me)button(card,'Undo my last visit',()=>change(undo(m)))
+        if(!over&&turn!==me)button(card,'Undo my last visit',()=>{
+          if(m.confirmed.length&&!confirm('Undo the last visit and clear the existing confirmation?'))return
+          return change(undo(m))
+        })
       }
     }
     if(!m.visits.length)button(card,'Cancel match',()=>confirm('Cancel for both players?')&&change({status:'cancelled'}))
