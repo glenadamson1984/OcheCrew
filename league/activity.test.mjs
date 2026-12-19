@@ -28,7 +28,7 @@ test('an impossible visit pauses an unfinished match until corrected on both das
   for(const [points,left] of [[179,322],[60,440],[60,441]]){
     const docs=[leg('live',undefined,undefined,{visits:[points],left:[left,501],confirmed:[]})]
     const correct=left===441
-    assert.equal(firstMatchStep(docs,'a',true,true,now)[1],correct?'Play your weekly match':'Check the recorded visits')
+    assert.equal(firstMatchStep(docs,'a',true,[],now)[1],correct?'Play your weekly match':'Check the recorded visits')
     const rows=waitingProgress(docs,included,['a','b'],now)
     for(const row of rows.values())assert.equal(row.label,correct?'Scoring started':'Score needs review')
   }
@@ -52,7 +52,7 @@ test('weekly participation counts distinct players, repeat weeks and Irish summe
   assert.deepEqual(weeklyActivity(docs,new Set(['b','c']),now),{first:0,returning:0,current:0,matches:0,waiting:['b','c']})
 })
 test('first match guide separates approval, invitations, play and mutual confirmation',()=>{
-  const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned,now)
+  const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned?[{players:['a','b'],weekOf:'2027-03-22'}]:[],now)
   assert.equal(step([],false)[0],1)
   assert.equal(step([],true,false)[4],'#edit')
   assert.equal(step([{...leg('a'),id:'friendly'}])[0],2)
@@ -66,6 +66,19 @@ test('first match guide separates approval, invitations, play and mutual confirm
   assert.equal(step([leg('a')])[0],4)
   assert.equal(step([leg('a'),leg('b')])[0],4)
   assert.equal(step([leg('a'),leg('b',['a','b'],'2027-03-15')]),null)
+})
+test('second-week guidance advances from a fresh pairing to a booking and disappears after confirmation',()=>{
+  const first=leg('one',['a','b'],'2027-03-15')
+  const pair={players:['c','a'],weekOf:'2027-03-22'}
+  const step=(more=[],pairs=[pair])=>firstMatchStep([first,...more],'a',true,pairs,now)
+  assert.equal(step([],[])[4],'#edit')
+  assert.equal(step([],[{...pair,weekOf:'2027-03-15'},{...pair,players:['c','b']}])[0],4)
+  assert.equal(step([{...leg('friend'),id:'friendly'}])[4],'matches.html#weekly')
+  const next=change=>leg('two',pair.players,pair.weekOf,change)
+  assert.equal(step([next({visits:[],left:[501,501],confirmed:[]})])[4],'matches.html#active')
+  assert.match(step([next({confirmed:['c']})])[1],/Confirm your result/)
+  assert.match(step([next({confirmed:['a']})])[1],/Waiting/)
+  assert.equal(step([next({})]),null)
 })
 test('friendlies, excluded opponents and unverified or wrongly dated results cannot inflate activity',()=>{
   const docs=[{...leg('x'),id:'friendly'},leg('outside',['a','test']),leg('future',undefined,'2027-03-29'),

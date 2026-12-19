@@ -11,7 +11,7 @@ function weeklyEnd(record,m){
   }catch{return null}
 }
 
-export function firstMatchStep(records,uid,approved,assigned,now){
+export function firstMatchStep(records,uid,approved,assignments,now){
   if(!approved)return [1,'Complete your welcome leg','Arrange one short leg with an admin. If you’ve already played, check both confirmations and wait for approval.','Welcome options','#welcomeStatus']
   const weekly=records.map(record=>{
     const m=record.data()
@@ -20,15 +20,26 @@ export function firstMatchStep(records,uid,approved,assigned,now){
   }).filter(Boolean).sort((a,b)=>a.at.toMillis()-b.at.toMillis())
   const played=new Set(weekly.filter(m=>m.at.toMillis()<=now&&confirmedLeg(m)).map(m=>m.weekOf))
   if(played.size>1)return null
-  if(played.size)return [4,'First weekly match complete','Both players confirmed the result. Come back for your next weekly pairing.','View fixtures','matches.html']
-  const match=weekly.find(m=>!missedStart(m,now))
+  const firstWeek=played.values().next().value
+  const assigned=assignments.some(pair=>pair.players.includes(uid)&&
+    (!firstWeek||pair.weekOf>firstWeek)&&weekBounds(pair.weekOf)[1]>now)
+  const match=weekly.find(m=>(!firstWeek||m.weekOf>firstWeek)&&!missedStart(m,now))
+  if(firstWeek){
+    if(match)return [5,...bookingStep(match)]
+    if(assigned)return [5,'Arrange your next weekly match','Your next opponent is ready. Open the weekly pairing to offer a time or respond to their invitation.','Open weekly fixtures','matches.html#weekly']
+    return [4,'First weekly match complete','Both players confirmed the result. Check your usual hours so your next opponent can find a time that suits you.','Check my hours','#edit']
+  }
   if(!match)return assigned?
     [2,'Agree a match time','Open your weekly pairing and send or accept an invitation. A chat message alone doesn’t book the match.','Open weekly fixtures','matches.html#weekly']:
     [2,'Ready for the weekly draw','Your welcome leg is approved. Check your available hours before the next draw. Friendlies are separate.','Check my hours','#edit']
-  if(replayLeg(match).error)return [3,'Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match','matches.html']
-  if(!match.left.includes(0))return [3,'Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking','matches.html#active']
-  if(match.confirmed.includes(uid))return [3,'Waiting for your opponent','You’ve confirmed the result. Your first weekly match counts when your opponent confirms too.','View result','matches.html#active']
-  return [3,'Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score','matches.html#active']
+  return [3,...bookingStep(match)]
+
+  function bookingStep(game){
+    if(replayLeg(game).error)return ['Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match','matches.html']
+    if(!game.left.includes(0))return ['Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking','matches.html#active']
+    if(game.confirmed.includes(uid))return ['Waiting for your opponent','You’ve confirmed the result. The match counts when your opponent confirms too.','View result','matches.html#active']
+    return ['Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score','matches.html#active']
+  }
 }
 
 // Only report booking evidence. A draw may exist before either player sends an invitation.

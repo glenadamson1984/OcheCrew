@@ -282,15 +282,16 @@ async function showFixtures(approval){
         const current=assignments.filter(p=>p.group&&p.opens?.toMillis()<=Date.now())
           .sort((a,b)=>b.weekOf.localeCompare(a.weekOf))[0]
         if(current)$('leagueName').textContent=current.group
-        const prompts=pairingPrompts(assignments,uid,saved.hours,matches,Date.now())
-        const step=approved===null?null:firstMatchStep(list.docs,uid,approved,prompts.length>0,Date.now())
+        const now=Date.now()
+        const prompts=pairingPrompts(assignments,uid,saved.hours,matches,now)
+        const step=approved===null?null:firstMatchStep(list.docs,uid,approved,assignments,now)
         if(!prompts.length&&!step)return
         const group=document.createElement('div')
         group.className='weekly-prompt'
         if(step){
           const [number,title,detail,action,href]=step
           const progress=document.createElement('small')
-          progress.textContent='First weekly match · '+number+' of 4'
+          progress.textContent=number===5?'Your second week':'First weekly match · '+number+' of 4'
           const heading=document.createElement('h2')
           heading.textContent=title
           const copy=document.createElement('p')
