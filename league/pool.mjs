@@ -30,6 +30,14 @@ export function launchGroups(players,divided=false){
   for(const {name,players} of pool)groups.push({name,players})
   return groups
 }
+// Match the county and pool checks used when creating an invitation.
+export function welcomeBarrier(hostCounty,guestCounty,hostOpted,guestOpted){
+  if(!Number.isInteger(hostCounty))return 'Save your own player profile before arranging a welcome leg.'
+  if(hostCounty===guestCounty||hostOpted&&guestOpted)return ''
+  if(!guestOpted)return 'This player chose county only. They can still play local friendlies. Use welcome chat to explain that both players must opt in for a cross-county invitation.'
+  return 'This player is in another county. Join the all-island pool in your own player profile, then refresh this page to arrange the leg.'
+}
+
 export function welcomeOpponent(fixture,reviewer){
   if(fixture?.weeklyId||!confirmedLeg(fixture)||!fixture.players.includes(reviewer))return null
   return fixture.players.find(id=>id!==reviewer)

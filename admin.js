@@ -1,4 +1,4 @@
-import {welcomeOpponent,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
+import {welcomeOpponent,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
 import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
@@ -293,11 +293,13 @@ async function dashboard(user){
     }
     $('reviewEmpty').hidden=shown>0
   }
+  const hostCounty=members.find(member=>member.id===user.uid)?.data().county
   for(const member of [...members].sort((a,b)=>Number(reviewed.has(b.id))-Number(reviewed.has(a.id)))){
     const {alias,county}=member.data()
+    const barrier=welcomeBarrier(hostCounty,county,opted.has(user.uid),opted.has(member.id))
     const card=add($('review'),'article','')
     card.dataset.state=ready.has(member.id)||member.id===user.uid?'done':
-      reviewed.has(member.id)?'ready':openLegs.has(member.id)?'open':'arrange'
+      reviewed.has(member.id)?'ready':openLegs.has(member.id)?'open':barrier?'access':'arrange'
     add(card,'h3',alias+' · '+counties[county])
     add(card,'p',opted.has(member.id)?'All-island pool':'County only')
     if(!ready.has(member.id)&&member.id!==user.uid)
@@ -349,6 +351,10 @@ async function dashboard(user){
         const line=add(card,'p',leg.label+' · '+clock.format(leg.at)+' · Ireland ')
         add(line,'a','Open fixture ↗').href='matches.html#fixture='+encodeURIComponent(leg.id)
       }
+    }else if(barrier){
+      add(card,'p',barrier)
+      if((!opted.has(user.uid)&&opted.has(member.id))||!Number.isInteger(hostCounty))
+        add(card,'a','Open my player profile ↗').href='player.html'
     }else{
       add(card,'p','Check both players’ saved hours and review up to three times before sending. Players can suggest another time in My Fixtures or use the welcome chat.')
       const arrange=add(card,'button','Arrange welcome leg')

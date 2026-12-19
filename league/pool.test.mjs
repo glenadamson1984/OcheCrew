@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {launchGroups,welcomeOpponent,divisionMoves,nextDivisions} from './pool.mjs'
+import {launchGroups,welcomeOpponent,welcomeBarrier,divisionMoves,nextDivisions} from './pool.mjs'
+test('welcome invites require a shared county or both pool opt-ins',()=>{
+  for(const host of [true,false])for(const guest of [true,false]){
+    assert.equal(welcomeBarrier(0,0,host,guest),'')
+    assert.equal(welcomeBarrier(0,31,host,guest)==='',host&&guest)
+  }
+  assert.match(welcomeBarrier(undefined,0,true,true),/profile/)
+  assert.match(welcomeBarrier(1,2,false,true),/your own/)
+  assert.match(welcomeBarrier(1,2,true,false),/county only/)
+})
 const levels=['League player','Pub player','New player']
 const roster=n=>Array.from({length:n},(_,i)=>({uid:String(i),county:i%32,level:levels[i%3]}))
 test('one Introduction League until an explicit split, including at 30 and beyond',()=>{
