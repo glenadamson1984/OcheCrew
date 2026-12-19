@@ -20,7 +20,8 @@ const app=initializeApp({
 })
 const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures')
 const $=id=>document.getElementById(id)
-const notice=s=>$('notice').textContent=s
+let syncWarning=''
+const notice=s=>$('notice').textContent=s||syncWarning
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
 function fillTimes(select,ignoreId,weekOf){
   const hour=3600000, now=Date.now()
@@ -118,6 +119,10 @@ function node(parent,tag,text){
 }
 async function act(task){
   if(busy)return
+  if(syncWarning||!navigator.onLine){
+    notice(syncWarning||'Offline. Reconnect and check the score before trying again.')
+    return
+  }
   busy=true
   notice('Saving…')
   try{await task();notice('')}
@@ -773,7 +778,16 @@ async function start(){
   }
   let requested=fixtureFromHash(location.hash)
   onSnapshot(query(fixtures,where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
-    if(sessionEnded||auth.currentUser?.uid!==uid||snapshot.metadata.hasPendingWrites)return
+    if(sessionEnded||auth.currentUser?.uid!==uid)return
+    if(snapshot.metadata.fromCache){
+      syncWarning=document.querySelector('main').hidden?
+        'Waiting for the latest fixtures. Check your connection.':
+        'Reconnecting. Scores may be out of date. Wait for the latest score before your next throw.'
+      if(!busy)notice('')
+      return
+    }
+    if(snapshot.metadata.hasPendingWrites)return
+    syncWarning=''
     records=snapshot.docs.sort((a,b)=>a.data().at.toMillis()-b.data().at.toMillis())
     const firstRender=document.querySelector('main').hidden
     render()
@@ -786,11 +800,15 @@ async function start(){
     if(!busy)notice('')
     if(requested){
       if(focusFixture(requested))requested=null
-      else if(!snapshot.metadata.fromCache){
+      else{
         requested=null
         notice('This booking is unavailable. Check that you’re signed in with the right player account.')
       }
     }
-  },()=>{closeRoom();notice('Fixtures unavailable. Check your sign-in and reload.')})
+  },()=>{
+    syncWarning='Fixtures unavailable. Check your sign-in and reload.'
+    notice('')
+    closeRoom()
+  })
 }
 start().catch(()=>notice('Could not load your county. Check your connection and sign in again.'))
