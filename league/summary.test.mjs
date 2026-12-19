@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureSummary,reviewAfter,weeklyAction,closedOffer,bookingReview} from '../availability.mjs'
+import {fixtureSummary,reviewAfter,weeklyAction,closedOffer,bookingReview,protectsOpeningVisit} from '../availability.mjs'
 
 const now=Date.parse('2027-06-07T17:00:00Z')
 const at=h=>({toMillis:()=>now+h*3600000})
@@ -59,7 +59,8 @@ test('admin review distinguishes offers, agreed times and unresolved weekly star
   assert.match(lines[2],/Ben .*has not changed/)
   assert.match(lines.at(-1),/does not establish a no-show/)
   assert.match(review({},end).at(-1),/No automatic forfeit/)
-  assert.deepEqual(review({visits:[0]},end),['Booked · -1'])
+  assert.deepEqual(review({visits:[0]},end-1),['Booked · -1'])
+  assert.match(review({visits:[0]},end).at(-1),/One visit remains/)
   assert.deepEqual(review({status:'cancelled'},end),['Fixture time · -1'])
 })
 test('unaccepted weekly offers stay open for counteroffers until the Irish week ends',()=>{
@@ -78,6 +79,17 @@ test('Irish summer midnight archives only weekly bookings with no recorded visit
   assert.deepEqual(fixtureSummary([match],'a',end),[])
   for(const patch of [{visits:[0]},{weeklyId:null}]){
     assert.deepEqual(fixtureSummary([{...match,...patch}],'a',end),['Scoring is open for one match.'])
+  }
+})
+test('undo cannot turn a started weekly match into a missed start at Irish midnight',()=>{
+  for(const [weekOf,deadline] of [['2027-03-22','2027-03-28T23:00Z'],['2027-10-25','2027-11-01T00:00Z']]){
+    const m={...game,weeklyId:'w',weekOf,visits:[0]}
+    const end=Date.parse(deadline)
+    assert.equal(protectsOpeningVisit(m,end-1),false)
+    assert.equal(protectsOpeningVisit(m,end),true)
+    assert.match(bookingReview(m,end,String).join(' '),/opening score/)
+    for(const patch of [{visits:[0,60]},{visits:[]},{weeklyId:null},{status:'cancelled'}])
+      assert.equal(protectsOpeningVisit({...m,...patch},end),false)
   }
 })
 test('completed, cancelled and expired fixtures need no response',()=>{

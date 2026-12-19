@@ -6,7 +6,7 @@ import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar} from './calendar.mjs'
 import {bookingKey,rearrange} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
-import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -352,13 +352,17 @@ function render(){
     const finished=over||cancelled||expired||unanswered
     const previous=existing.get(record.id)
     const reviewAt=reviewAfter(m)
-    if(!finished&&m.weeklyId&&(reviewAt!==null||m.status==='invited'))next=Math.min(next,weekBounds(m.weekOf)[1])
+    const protectedVisit=protectsOpeningVisit(m,now)
+    if(!finished&&m.weeklyId&&(reviewAt!==null||m.status==='invited'||m.visits.length===1)){
+      const deadline=weekBounds(m.weekOf)[1]
+      if(deadline>now)next=Math.min(next,deadline)
+    }
     if(reviewAt!==null&&reviewAt>now)next=Math.min(next,reviewAt)
     const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
     const offered=m.move&&!m.visits.length&&!finished?m.move.options.map(t=>t.toMillis()).filter(t=>t>now):[]
     if(offered.length)next=Math.min(next,...offered)
-    const version=JSON.stringify([m.status,m.visits,m.left,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,offered.length?[...booked]:null])
+    const version=JSON.stringify([m.status,m.visits,m.left,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,offered.length?[...booked]:null,protectedVisit])
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
     if(!finished&&m.status==='accepted'&&now<at+4*3600000)next=Math.min(next,at+4*3600000)
     if(!finished && previous && previous.dataset.version===version){
@@ -382,7 +386,10 @@ function render(){
       const current=(await tx.get(record.ref)).data()
       if(!current||bookingKey(current)!==bookingKey(m)||['status','visits','left','confirmed'].some(k=>JSON.stringify(current[k])!==JSON.stringify(m[k])))
         throw Error('The match changed. Review the latest score and try again.')
-      if(missedStart(current,Date.now()))throw Error('The weekly deadline has passed. Start a separate friendly instead.')
+      const checkedAt=Date.now()
+      if(missedStart(current,checkedAt))throw Error('The weekly deadline has passed. Start a separate friendly instead.')
+      if(patch.visits?.length===0&&protectsOpeningVisit(current,checkedAt))
+        throw Error('The weekly deadline passed. Removing the only visit would close scoring. Use Report a problem to request a review.')
       tx.update(record.ref,patch)
     })
     node(card,'h3',name(0)+' v '+name(1))
@@ -505,8 +512,9 @@ function render(){
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
       }
       const review=replayLeg(m)
+      if(protectedVisit)node(card,'p','The weekly deadline has passed. Your opening visit keeps this match open. If it’s wrong, pause play and use Report a problem.')
       if(review.error){
-        const remedy=over||!m.visits.length?'Use Report a problem.':
+        const remedy=over||protectedVisit||!m.visits.length?'Use Report a problem.':
           turn===me?'Ask your opponent to check their last visit or use Report a problem.':
           'Check Visit history. Undo your last visit if needed or use Report a problem.'
         node(card,'p',review.error+'. Scoring paused. '+remedy+' This leg is excluded from statistics.').setAttribute('role','alert')
@@ -567,7 +575,7 @@ function render(){
           const balance=remaining[side]===0?'Checkout':remaining[side]+' left'
           node(list,'li',name(side)+' · '+points+' · '+balance)
         })
-        if(!over&&turn!==me)button(card,'Undo my last visit',()=>{
+        if(!over&&!protectedVisit&&turn!==me)button(card,'Undo my last visit',()=>{
           if(m.confirmed.length&&!confirm('Undo the last visit and clear the existing confirmation?'))return
           return change(undo(m))
         })

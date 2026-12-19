@@ -21,6 +21,10 @@ export function missedStart(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='accepted'&&!m.visits?.length&&
     !m.confirmed.length&&now>=weekBounds(m.weekOf)[1]
 }
+// Undoing the only visit after midnight would archive a started match as unplayed.
+export function protectsOpeningVisit(m,now){
+  return m.visits?.length===1&&missedStart({...m,visits:[]},now)
+}
 // Booking evidence for the private report lookup. Never infer attendance from scores.
 export function bookingReview(m,now,format){
   const lines=[]
@@ -41,6 +45,7 @@ export function bookingReview(m,now,format){
     for(const t of m.move.options)lines.push(offered(t))
   }
   const reviewAt=reviewAfter(m)
+  if(protectsOpeningVisit(m,now))lines.push('One visit remains after the weekly deadline. Removing it would close scoring. Check the opening score with both players before resolving a dispute.')
   if(missedStart(m,now))lines.push('Week closed · No visits recorded. Check with both players before deciding what happened. No automatic forfeit applies.')
   else if(reviewAt!==null&&now>=reviewAt)lines.push('No visits recorded after 15 minutes. Check both accounts of what happened, including connection problems. This does not establish a no-show.')
   return lines
