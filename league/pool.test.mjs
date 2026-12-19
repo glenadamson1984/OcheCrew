@@ -64,6 +64,6 @@ test('a welcome review requires the reviewer to have played a confirmed leg',()=
   const match={status:'accepted',players:['a','b'],left:[0,361],visits:[180,60,180,80,141],confirmed:['b','a']}
   assert.equal(welcomeOpponent(match,'a'),'b')
   assert.equal(welcomeOpponent(match,'c'),null)
-  for(const patch of [{confirmed:['a']},{left:[1,42]},{status:'cancelled'}])
+  for(const patch of [{weeklyId:'assigned'},{confirmed:['a']},{left:[1,42]},{status:'cancelled'}])
     assert.equal(welcomeOpponent({...match,...patch},'a'),null)
 })

@@ -238,7 +238,9 @@ async function dashboard(user){
   const reviewed=new Map()
   for(const record of resultRecords(played.docs)){
     const opponent=welcomeOpponent(record.data(),user.uid)
-    if(opponent)reviewed.set(opponent,record.id)
+    if(!opponent||record.id.startsWith('wk_'))continue
+    if(!reviewed.has(opponent))reviewed.set(opponent,[])
+    reviewed.get(opponent).push(record)
   }
   const pending=members.filter(m=>!ready.has(m.id)&&m.id!==user.uid)
   const waiting=pending.filter(m=>reviewed.has(m.id)).length
@@ -269,14 +271,38 @@ async function dashboard(user){
     if(ready.has(member.id))add(card,'p','Approved')
     else if(member.id===user.uid)add(card,'p','Your account · Another admin must review you.')
     else if(reviewed.has(member.id)){
+      const legs=reviewed.get(member.id).sort((a,b)=>b.data().at.toMillis()-a.data().at.toMillis())
+      const label=add(card,'label','Welcome leg · Irish time')
+      const choice=add(label,'select','')
+      for(const leg of legs){
+        const match=leg.data()
+        const winner=match.left[match.players.indexOf(user.uid)]===0?'You':'Player'
+        choice.add(new Option(clock.format(match.at.toMillis())+' · '+winner+' won',leg.id))
+      }
+      add(card,'p','Both players confirmed the score. Check the selected leg before approving '+alias+'.')
+      const checks=['I could see the board clearly','We could hear each other and record scores'].map(text=>{
+        const row=add(card,'label',text)
+        const box=document.createElement('input')
+        box.type='checkbox'
+        box.style.width='auto'
+        row.prepend(box)
+        return box
+      })
       const approve=add(card,'button','Approve welcome match')
-      approve.onclick=async()=>{
-        if(!confirm('Did you see a clear board and check scoring during your match with '+alias+'?'))return
+      approve.disabled=true
+      choice.onchange=()=>{
+        for(const box of checks)box.checked=false
         approve.disabled=true
+      }
+      for(const box of checks)box.onchange=()=>{approve.disabled=!checks.every(item=>item.checked)}
+      approve.onclick=async()=>{
+        if(!checks.every(item=>item.checked)||!confirm('Approve '+alias+' for league play?\n'+choice.selectedOptions[0].text))return
+        const lock=value=>{for(const field of [choice,...checks,approve])field.disabled=value}
+        lock(true)
         try{
-          await setDoc(doc(db,'approvals',member.id),{fixture:reviewed.get(member.id),reviewer:user.uid})
+          await setDoc(doc(db,'approvals',member.id),{fixture:choice.value,reviewer:user.uid})
           location.reload()
-        }catch{approve.disabled=false;add(card,'p','Unable to approve. Refresh to check the latest status.')}
+        }catch{lock(false);add(card,'p','Unable to approve. Refresh to check the latest status.')}
       }
     }else{
       add(card,'p','Check both players’ saved hours and review up to three times before sending. Players can suggest another time in My Fixtures or email info@ochecrew.com from their player area.')

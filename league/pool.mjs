@@ -31,7 +31,7 @@ export function launchGroups(players,divided=false){
   return groups
 }
 export function welcomeOpponent(fixture,reviewer){
-  if(!confirmedLeg(fixture)||!fixture.players.includes(reviewer))return null
+  if(fixture?.weeklyId||!confirmedLeg(fixture)||!fixture.players.includes(reviewer))return null
   return fixture.players.find(id=>id!==reviewer)
 }
 
