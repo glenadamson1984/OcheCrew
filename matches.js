@@ -1,5 +1,5 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
-import {getAuth} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,validFinish} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
@@ -90,7 +90,7 @@ function offerTimes(pair=null){
   }
   select.onchange()
 }
-let uid,profile,records=[],busy=false,timer
+let uid,profile,records=[],busy=false,timer,sessionEnded=false
 function channel(record,other){
   const mine=doc(record.ref,'signals',uid)
   return {
@@ -319,6 +319,7 @@ function draftWelcome({target,slots,checked}){
   book.scrollIntoView()
 }
 function render(){
+  if(sessionEnded)return
   clearTimeout(timer)
   // Keep the focused score field mounted across unrelated Firestore updates.
   showWeek()
@@ -556,6 +557,18 @@ async function start(){
   await auth.authStateReady()
   if(!auth.currentUser?.emailVerified)return notice('Sign in and verify your email in the player area first.')
   uid=auth.currentUser.uid
+  // Another tab may sign out or change player during a live call.
+  onAuthStateChanged(auth,user=>{
+    if(sessionEnded||user?.uid===uid&&user.emailVerified)return
+    sessionEnded=true
+    clearTimeout(timer)
+    clearTimeout(weekTimer)
+    const main=document.querySelector('main')
+    main.hidden=true
+    main.replaceChildren()
+    notice('Account changed. Returning to the player area…')
+    try{closeRoom()}finally{location.replace('player.html')}
+  })
   profile=(await getDoc(doc(db,'players',uid))).data()
   if(!profile)return notice('Join your county in the player area first.')
   const roster=await getDocs(query(collection(db,'members'),where('county','==',profile.county)))
@@ -617,6 +630,7 @@ async function start(){
     }else $('weekly').before(document.createTextNode('Welcome opponent unavailable. Both players must share a county or join the all-island pool.'))
   }
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),snapshot=>{
+    if(sessionEnded||auth.currentUser?.uid!==uid)return
     weekly=snapshot.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
     if($('purpose'))purposes($('purpose').selectedIndex<0?null:$('purpose').value)
     showWeek()
@@ -647,7 +661,7 @@ async function start(){
     })
   }
   onSnapshot(query(fixtures,where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
-    if(snapshot.metadata.hasPendingWrites)return
+    if(sessionEnded||auth.currentUser?.uid!==uid||snapshot.metadata.hasPendingWrites)return
     records=snapshot.docs.sort((a,b)=>a.data().at.toMillis()-b.data().at.toMillis())
     const firstRender=document.querySelector('main').hidden
     render()

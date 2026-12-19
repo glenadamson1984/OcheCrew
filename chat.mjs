@@ -9,7 +9,12 @@ export function mountChat(host,db,auth,kind,room,title,other,closes){
   if(!watching){
     watching=true
     onAuthStateChanged(auth,user=>{
-      if(user?.uid!==uid)for(const item of chats.values())item.stop('Sign in again to view messages.')
+      for(const [key,item] of chats){
+        if(user?.uid===item.owner)continue
+        item.stop('Sign in again to view messages.')
+        item.panel.remove()
+        chats.delete(key)
+      }
     })
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)for(const item of chats.values())item.draw()})
     new MutationObserver(()=>{
@@ -20,6 +25,6 @@ export function mountChat(host,db,auth,kind,room,title,other,closes){
     }).observe(document.body,{childList:true,subtree:true})
   }
   const key=['ochecrew-seen',uid,kind,room].join(':')
-  if(!chats.has(key))chats.set(key,conversation(thread(db,auth,kind,room),{title,uid,other,key,closes}))
+  if(!chats.has(key))chats.set(key,{owner:uid,...conversation(thread(db,auth,kind,room),{title,uid,other,key,closes})})
   host.append(chats.get(key).panel)
 }
