@@ -85,7 +85,7 @@ test('only completed adjacent tables exchange one player each way and ties wait'
   tables.get('Red')[1].points=0
   tables.get('Green')[1].played=0
   assert.equal(nextDivisions(names,tables),null)
-  tables.get('Red')[1].points=2
+  tables.set('Red',[0,1,2].map(i=>({id:'Red'+i,points:2,played:2})))
   const pending=divisionMoves(names,tables)
   assert.match(pending[0].status,/Tied/)
   assert.match(pending[1].status,/Awaiting/)

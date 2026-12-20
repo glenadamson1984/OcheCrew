@@ -20,12 +20,24 @@ test('county preview never breaks a second-place tie by name or seed order',()=>
   const rows=[10,8,8,6,4,4,2].map((points,id)=>({points,id,played:6}))
   assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,1),tied:rows.slice(1,3)})
   rows[1].points=10
+  rows[2].points=6
   assert.deepEqual(countyCutoff(rows),{top:rows.slice(0,2),tied:[]})
   assert.equal(countyCutoff(rows.slice(0,4)),null)
   rows[6].played=0
   assert.equal(countyCutoff(rows),null)
   const level=rows.map(r=>({...r,played:6,points:6}))
   assert.deepEqual(countyCutoff(level),{top:[],tied:level})
+})
+
+test('county qualification rejects impossible, duplicate and unsorted final standings',()=>{
+  const table=points=>points.map((points,id)=>({id,points,played:3}))
+  for(const points of [[6,6,0,0],[6,4,4,0],[6,3,3,0],[0,2,4,6]])
+    assert.equal(countyCutoff(table(points)),null)
+  for(const patch of [{id:1},{won:0},{lost:1},{points:NaN}]){
+    const rows=table([6,4,2,0])
+    Object.assign(rows[0],patch)
+    assert.equal(countyCutoff(rows),null)
+  }
 })
 
 const players=['a','b','c','d'].map(uid=>({uid,county:1,level:'Pub player',hours:'1'.repeat(168)}))

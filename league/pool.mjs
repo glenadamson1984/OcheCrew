@@ -62,6 +62,26 @@ export async function approveReviewedLeg(tx,approval,selected,reviewer,player,no
   tx.set(approval,{fixture:selected.id,reviewer})
 }
 
+// A completed single round robin gives two points per fixture. Even the
+// bottom k players must share the points from all their games together.
+export function finalTable(rows){
+  if(!Array.isArray(rows)||rows.length<2)return false
+  const seen=new Set()
+  let total=0
+  for(let k=1;k<=rows.length;k++){
+    const row=rows[rows.length-k]
+    if(!row||row.id==null||row.id===''||seen.has(row.id)||row.played!==rows.length-1||
+      !Number.isSafeInteger(row.points)||row.points%2!==0||
+      (k>1&&row.points<rows[rows.length-k+1].points)||
+      (row.won!==undefined&&row.won!==row.points/2)||
+      (row.lost!==undefined&&row.lost!==row.played-row.points/2))return false
+    seen.add(row.id)
+    total+=row.points
+    if(total<k*(k-1))return false
+  }
+  return total===rows.length*(rows.length-1)
+}
+
 // Read-only, one place each way. A tie elsewhere does not block an exchange.
 export function divisionMoves(names,tables){
   const moves=[]
@@ -71,9 +91,8 @@ export function divisionMoves(names,tables){
     const lower=upper.slice(0,-colours[tier].length)+colours[tier+1]
     if(!names.includes(lower))continue
     const high=tables.get(upper),low=tables.get(lower)
-    const complete=rows=>rows?.length>=2&&rows.every(r=>r.played===rows.length-1)
     const pair={upper,lower}
-    if(!complete(high)||!complete(low))moves.push({...pair,status:'Awaiting both final tables'})
+    if(!finalTable(high)||!finalTable(low))moves.push({...pair,status:'Awaiting both final tables'})
     else if(high.at(-1).points===high.at(-2).points||low[0].points===low[1].points)
       moves.push({...pair,status:'Tied place · Review required'})
     else moves.push({...pair,up:low[0].id,down:high.at(-1).id})
@@ -93,7 +112,7 @@ export function nextDivisions(names,tables){
   const draft=new Map(names.map(name=>[name,[]]))
   for(const name of names){
     const rows=tables.get(name)
-    if(!rows||rows.length<2)return null
+    if(!finalTable(rows))return null
     for(const {id,played} of rows){
       if(!id||seen.has(id)||played!==rows.length-1)return null
       seen.add(id)

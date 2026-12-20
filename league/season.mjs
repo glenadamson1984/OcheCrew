@@ -1,4 +1,4 @@
-import {launchGroups,introduction} from './pool.mjs'
+import {launchGroups,introduction,finalTable} from './pool.mjs'
 import {confirmedLeg} from '../score.mjs'
 import {countyRound} from './round.mjs'
 import {completedWeekly} from './activity.mjs'
@@ -128,7 +128,7 @@ export function placementStats(matches){
 
 // Projections are local to the preview and cannot award points to real accounts.
 export function countyCutoff(rows){
-  if(rows.length<2||rows.some(row=>row.played!==rows.length-1))return null
+  if(!finalTable(rows))return null
   const boundary=rows[1].points
   const above=rows.filter(r=>r.points>boundary)
   const level=rows.filter(r=>r.points===boundary)
