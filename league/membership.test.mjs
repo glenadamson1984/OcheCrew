@@ -43,6 +43,8 @@ test('planned access preserves history, limits free weeks and keeps friendlies s
   assert.equal(planAccess(used).weekly,false)
   assert.equal(planAccess(used).history,true)
   const pro={...used,pro:true}
+  assert.equal(planAccess(free).tournaments,false)
+  assert.equal(planAccess(pro).tournaments,false)
   assert.equal(planAccess(pro).weekly,true)
   assert.equal(planAccess(pro,true).weekly,false)
   assert.equal(planAccess(pro,true).friendly,true)

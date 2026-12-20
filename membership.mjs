@@ -6,7 +6,7 @@ export const pilot=true
 // The paid plan is a preview. Live enforcement requires a trusted billing backend.
 export function planAccess({pro,remaining},playedThisWeek=false){
   return {weekly:!playedThisWeek&&(pro||remaining>0),friendly:pro,statistics:pro,
-    rankings:pro,tournaments:pro,history:true,welcome:true}
+    rankings:pro,tournaments:false,history:true,welcome:true}
 }
 export function sixMonths(start){
   const date=new Date(start),day=date.getUTCDate()
