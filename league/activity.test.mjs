@@ -48,6 +48,22 @@ test('welcome review links only open single legs with the signed-in admin',()=>{
     assert.equal(review.get('b')[0].label,'Check result confirmations')
   }
 })
+test('admin follow-up highlights the nearest valid offer or booking in either snapshot order',()=>{
+  const start=Date.parse('2027-03-28T20:00Z')
+  const stamp=n=>({toMillis:()=>start+n*3600000})
+  for(const status of ['invited','accepted']){
+    const fields={status,visits:[],confirmed:[],left:[501,501]}
+    const next=leg('later',undefined,'2027-03-29',fields)
+    const current=leg('soon',undefined,undefined,{...fields,at:stamp(status==='invited'?-1:1),alternatives:[stamp(3),stamp(2),stamp(1)]})
+    for(const docs of [[current,next],[next,current]]){
+      const row=waitingProgress(docs,included,['b'],start).get('b')
+      assert.equal(row.ref,'wk_soon')
+      assert.equal(row.at,stamp(1).toMillis())
+      assert.equal(row.invited,status==='invited')
+      assert.equal(waitingProgress(docs,included,['b'],stamp(3).toMillis()).get('b').ref,'wk_later')
+    }
+  }
+})
 test('waiting list distinguishes each player’s next action and never assumes a no-show',()=>{
   const empty={left:[501,501],confirmed:[],visits:[]}
   const check=(change,at=now)=>waitingProgress([leg('a',undefined,undefined,change)],included,['a','b','c'],at)

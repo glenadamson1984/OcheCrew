@@ -144,13 +144,15 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
     const m=record.data(),end=weeklyEnd(record,m)
     if(!end||!['accepted','invited'].includes(m.status)||m.players?.length!==2||
       !m.players.every(id=>included.has(id)))continue
-    const at=m.at.toMillis()
+    const invited=m.status==='invited'
+    const options=invited?times(m,now).filter(t=>t<end&&t>=weekBounds(m.weekOf)[0]):[]
+    const at=options.length?Math.min(...options):m.at.toMillis()
     for(const id of m.players){
       const previous=result.get(id)
       if(!previous||firstWeeks.has(id)&&m.weekOf<=firstWeeks.get(id))continue
       let label,priority=2
-      if(m.status==='invited'){
-        if(!times(m,now).length||now>=end){label='Invitation expired';priority=0}
+      if(invited){
+        if(!options.length){label='Invitation expired';priority=0}
         else label=m.players[1]===id?'Needs to reply to invitation':'Waiting for opponent to reply'
       }else if(replayLeg(m).error){
         priority=4
@@ -173,8 +175,10 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
       }else{
         label='Booked';priority=1
       }
-      if(previous.priority>priority||previous.priority===priority&&previous.at>=at)continue
-      result.set(id,{label,ref:record.id,at,priority,week:m.weekOf})
+      // Show the nearest booking or open offer first, but the latest expired record.
+      const nearest=priority===1||priority===2
+      if(previous.priority>priority||previous.priority===priority&&(nearest?previous.at<=at:previous.at>=at))continue
+      result.set(id,{label,ref:record.id,at,priority,week:m.weekOf,invited})
     }
   }
   return result

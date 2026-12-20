@@ -280,9 +280,10 @@ async function dashboard(user){
       add(panel,'summary',title+' ('+waiting.size+')')
       for(const member of members)if(waiting.has(member.id)){
         const {alias,county}=member.data()
-        const {label,ref,week}=waiting.get(member.id)
+        const {label,ref,week,at,invited,priority}=waiting.get(member.id)
         const first=firstWeeks?' · First played the week of '+firstWeeks.get(member.id):''
         const line=add(panel,'p',alias+' · '+counties[county]+first+' · '+label)
+        if(priority===1||priority===2)line.append((invited?' · Earliest offer ':' · Agreed start ')+clock.format(at)+' (Irish time)')
         if(ref)reviewButton(line,ref,week)
       }
     }
