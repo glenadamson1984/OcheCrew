@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps,unstartedBookings} from './activity.mjs'
+import {weeklyActivity,participationTrend,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps,unstartedBookings} from './activity.mjs'
 import {weeklyPlacement} from './season.mjs'
 
 const included=new Set(['a','b','c'])
@@ -191,6 +191,20 @@ test('weekly participation counts distinct players, repeat weeks and Irish summe
   assert.deepEqual(weeklyActivity(docs,included,now),{first:3,returning:2,singleWeek,current:3,matches:2,waiting:[]})
   assert.deepEqual(weeklyActivity(docs,included,now+1000),{first:3,returning:2,singleWeek,current:0,matches:0,waiting:[]})
   assert.deepEqual(weeklyActivity(docs,new Set(['b','c']),now),{first:0,returning:0,singleWeek:new Map(),current:0,matches:0,waiting:['b','c']})
+})
+test('participation trend retains earlier history, counts each player once and rolls over at Irish midnight',()=>{
+  const recent=leg('recent',['a','c'])
+  const docs=[recent,recent,leg('other',['a','b']),leg('old',['a','b'],'2027-02-01'),
+    leg('older',['a','c'],'2027-01-04'),leg('pending',['b','c'],'2027-03-15',{confirmed:['c']})]
+  const trend=participationTrend(docs,included,now)
+  assert.equal(trend.length,4)
+  assert.deepEqual(trend[0],{week:'2027-03-22',matches:2,first:0,second:2,regular:1})
+  assert.equal(trend[1].matches,0)
+  assert.deepEqual(participationTrend(docs,new Set(['a','c']),now)[0],
+    {week:'2027-03-22',matches:1,first:0,second:2,regular:0})
+  const next=participationTrend(docs,included,now+1000)
+  assert.equal(next[0].week,'2027-03-29')
+  assert.deepEqual(next[1],trend[0])
 })
 test('returning player review only shows bookings after each player’s first completed week',()=>{
   const docs=[leg('first',['a','b'],'2027-03-15'),leg('older',['b','c'],'2027-03-08',{confirmed:[]}),

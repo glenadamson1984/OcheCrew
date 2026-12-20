@@ -6,7 +6,7 @@ import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs} from './league/round.mjs'
-import {weeklyActivity,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
+import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -141,6 +141,14 @@ async function dashboard(user){
     const stats=weeklyActivity(activityRecords,included,now)
     add(box,'p',stats.first+' of '+included.size+' players completed a weekly match · '+stats.returning+' played in at least two different weeks')
     add(box,'strong','This week · '+stats.current+' players · '+stats.matches+' confirmed matches')
+    const trend=add(box,'details','')
+    add(trend,'summary','First and second weeks played · Last four weeks')
+    add(trend,'p','Each selected player counts once per week with a confirmed match. Earlier weeks count towards their total. This week is still in progress.')
+    for(const row of participationTrend(activityRecords,included,now)){
+      const card=add(trend,'article','')
+      add(card,'h3','Week of '+row.week+' · '+row.matches+(row.matches===1?' match':' matches'))
+      add(card,'p','First week '+row.first+' · Second week '+row.second+' · Third or later '+row.regular)
+    }
     const totals=weeklyRecords(activityRecords,included,now)
     const area=$('countyRecords')
     area.replaceChildren()

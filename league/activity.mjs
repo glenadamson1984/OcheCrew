@@ -273,6 +273,31 @@ export function weeklyRecords(records,included,now){
   return rows
 }
 
+// Count distinct weeks, including history outside the four weeks displayed.
+export function participationTrend(records,included,now){
+  const day=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(now)+'T00:00Z')
+  day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7)
+  const weeks=new Map(),history=new Map()
+  for(let i=0;i<4;i++){
+    const week=day.toISOString().slice(0,10)
+    weeks.set(week,{week,matches:0,first:0,second:0,regular:0})
+    day.setUTCDate(day.getUTCDate()-7)
+  }
+  for(const {m} of completedWeekly(records,included,now)){
+    if(weeks.has(m.weekOf))weeks.get(m.weekOf).matches++
+    for(const uid of m.players){
+      if(!history.has(uid))history.set(uid,new Set())
+      history.get(uid).add(m.weekOf)
+    }
+  }
+  for(const played of history.values()){
+    for(const [index,week] of [...played].sort().entries()){
+      if(weeks.has(week))weeks.get(week)[index===0?'first':index===1?'second':'regular']++
+    }
+  }
+  return [...weeks.values()]
+}
+
 // An engagement measure by scheduled week, never a points or attendance decision.
 export function weeklyActivity(records,included,now){
   const weeks=new Map(),current=new Set()
