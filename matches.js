@@ -364,6 +364,26 @@ function draftWelcome({target,slots,checked}){
     checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
   book.scrollIntoView()
 }
+function updateCalendar(now){
+  const reminder=$('reminder').value
+  const calendar=upcomingCalendar(records,now,reminder)
+  $('calendarGroup').hidden=!calendar.count
+  const all=$('calendarAll')
+  all.hidden=calendar.count<2
+  const url=content=>'data:text/calendar;charset=utf-8,'+encodeURIComponent(content)
+  if(calendar.count>=2){
+    all.textContent='Save all '+calendar.count+' upcoming bookings (.ics)'
+    all.href=url(calendar.content)
+  }else all.removeAttribute('href')
+  const byId=new Map(records.map(r=>[r.id,r]))
+  for(const link of $('active').querySelectorAll('[data-calendar]')){
+    const record=byId.get(link.dataset.calendar)
+    const m=record?.data()
+    if(!m||m.at.toMillis()<=now){link.removeAttribute('href');continue}
+    link.href=url(fixtureCalendar(record.id,m.at.toMillis(),now,m.prior?.length||0,reminder))
+  }
+}
+$('reminder').onchange=()=>updateCalendar(Date.now())
 function render(){
   if(sessionEnded)return
   clearTimeout(timer)
@@ -381,12 +401,6 @@ function render(){
   }))
   $('history').replaceChildren()
   const series=seriesTable(records)
-  const calendar=upcomingCalendar(records,now)
-  $('calendarGroup').hidden=calendar.count<2
-  if(calendar.count>=2){
-    $('calendarAll').textContent='Save all '+calendar.count+' upcoming bookings (.ics)'
-    $('calendarAll').href='data:text/calendar;charset=utf-8,'+encodeURIComponent(calendar.content)
-  }else $('calendarAll').removeAttribute('href')
   updateRoom(records,series,now,$('continuing'))
   $('series').replaceChildren()
   let next=Infinity
@@ -542,8 +556,8 @@ function render(){
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
         const link=node(card,'a','Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
-        link.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(fixtureCalendar(record.id,at,now,m.prior?.length||0))
-        node(card,'small','Includes a 15-minute reminder and a link to this match. Remove the calendar entry if the match is cancelled.')
+        link.dataset.calendar=record.id
+        node(card,'small','Includes a link to this match. Remove the calendar entry if the match is cancelled.')
       }
     }else{
       const scores=node(card,'div','')
@@ -657,6 +671,7 @@ function render(){
     }
     if(!m.visits.length)button(card,'Cancel match',()=>confirm('Cancel for both players?')&&change({status:'cancelled'}))
   }
+  updateCalendar(now)
   $('record').textContent=recordLine(resultRecords(records,series).map(record=>record.data()),uid)
   const summary=seriesRecord(records,uid,series)
   if(summary)$('record').prepend(summary,document.createElement('br'))

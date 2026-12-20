@@ -3,11 +3,11 @@ function stamp(ms){
 }
 
 // Keep player names, email addresses and account IDs out of calendar exports.
-export function fixtureCalendar(id,start,now=Date.now(),revision=0){
-  return calendar([{id,start,revision}],now)
+export function fixtureCalendar(id,start,now=Date.now(),revision=0,reminder='15'){
+  return calendar([{id,start,revision}],now,reminder)
 }
 
-export function upcomingCalendar(records,now=Date.now()){
+export function upcomingCalendar(records,now=Date.now(),reminder='15'){
   const entries=[]
   for(const record of records){
     const m=record.data()
@@ -16,7 +16,7 @@ export function upcomingCalendar(records,now=Date.now()){
     if(start>now)entries.push({id:record.id,start,revision:m.prior?.length||0})
   }
   entries.sort((a,b)=>a.start-b.start)
-  return {count:entries.length,content:entries.length?calendar(entries,now):''}
+  return {count:entries.length,content:entries.length?calendar(entries,now,reminder):''}
 }
 
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)
@@ -33,14 +33,16 @@ function linkLine(field,url){
   const line=field+url
   return line.length<=75?line:line.slice(0,75)+'\r\n '+line.slice(75)
 }
-function calendar(entries,now){
+function calendar(entries,now,reminder){
+  if(!['15','60','both','none'].includes(reminder))throw Error('Unknown reminder')
+  const minutes=reminder==='both'?[60,15]:reminder==='none'?[]:[Number(reminder)]
   return [
     'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//OcheCrew//County Darts//EN',
-    ...entries.flatMap(entry=>event(entry,now)),
+    ...entries.flatMap(entry=>event(entry,now,minutes)),
     'END:VCALENDAR',''
   ].join('\r\n')
 }
-function event({id,start,revision},now){
+function event({id,start,revision},now,minutes){
   if(!validId(id)||!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid fixture reference')
   const weekly=id.startsWith('wk_')
   const url='https://ochecrew.ie/matches.html#fixture='+id
@@ -51,8 +53,8 @@ function event({id,start,revision},now){
     weekly?'SUMMARY:OcheCrew - Weekly pre-season match':'SUMMARY:OcheCrew - Friendly or welcome match','CLASS:PRIVATE',
     linkLine('DESCRIPTION:Open your match in OcheCrew: ',url),
     linkLine('URL:',url),
-    'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY',
-    'DESCRIPTION:OcheCrew match in 15 minutes','END:VALARM',
+    ...minutes.flatMap(n=>['BEGIN:VALARM','TRIGGER:-PT'+n+'M','ACTION:DISPLAY',
+      'DESCRIPTION:OcheCrew match in '+n+' minutes','END:VALARM']),
     'END:VEVENT'
   ]
 }

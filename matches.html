@@ -79,7 +79,16 @@ article details summary{padding:9px 0;color:#c3fc83;font-weight:600}
 <h2>Invitations and matches</h2>
 <div id="continuing"></div>
 <div id="series"></div>
-<p id="calendarGroup" hidden><a id="calendarAll" download="ochecrew-fixtures.ics">Save all bookings</a><br><small>Includes a 15-minute reminder per match. This file won’t update automatically.</small></p>
+<div id="calendarGroup" hidden>
+<label>Calendar reminders<select id="reminder">
+<option value="15">15 minutes before</option>
+<option value="60">1 hour before</option>
+<option value="both">Two alerts · 1 hour and 15 min</option>
+<option value="none">No added reminders</option>
+</select></label>
+<small>Choose before saving a match. Check alerts in your calendar app. Saved times won’t update automatically.</small>
+<a id="calendarAll" download="ochecrew-fixtures.ics" hidden>Save all bookings</a>
+</div>
 <div id="active"></div>
 <h2>My pre-season record</h2>
 <p id="record"></p>

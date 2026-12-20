@@ -2,6 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from '../calendar.mjs'
 
+test('individual and combined calendars use the same optional display reminders',()=>{
+  const records=['wk_test','friendly'].map(id=>({id,data:()=>({
+    status:'accepted',confirmed:[],at:{toMillis:()=>9000000}
+  })}))
+  const alarms=text=>text.split('\r\n').filter(line=>line.startsWith('TRIGGER:'))
+  for(const [choice,minutes] of [['15',[15]],['60',[60]],['both',[60,15]],['none',[]]]){
+    const expected=minutes.map(n=>'TRIGGER:-PT'+n+'M')
+    assert.deepEqual(alarms(fixtureCalendar('friendly',9000000,0,0,choice)),expected)
+    const {content}=upcomingCalendar(records,0,choice)
+    assert.deepEqual(alarms(content),[...expected,...expected])
+    assert.equal(content.split('BEGIN:VEVENT').length,3)
+  }
+  assert.throws(()=>fixtureCalendar('friendly',9000000,0,0,'15\r\nACTION:EMAIL'))
+})
+
 test('fixture calendar preserves the Irish summer instant and reminder across midnight',()=>{
   const start=Date.parse('2027-07-01T00:00:00+01:00')
   const lines=fixtureCalendar('abc123',start,start-3600000).split('\r\n')
