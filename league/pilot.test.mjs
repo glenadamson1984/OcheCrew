@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {approveReviewedLeg,introduction} from './pool.mjs'
 import {cycle,seedGroups,schedule,introductionDraw} from './season.mjs'
-import {firstMatchStep,personalWeekly,weeklyActivity,weeklyRecords} from './activity.mjs'
+import {firstMatchStep,personalWeekly,weeklyActivity,weeklyRecords,unfinishedWeeks,resultFollowUps,unstartedBookings} from './activity.mjs'
 import {visit} from '../score.mjs'
 import {rearrange} from '../rearrange.mjs'
 import {upcomingCalendar} from '../calendar.mjs'
@@ -17,6 +17,50 @@ function finish(game){
   for(const points of [180,60,180,60,141])Object.assign(game,visit(game,points,true))
   game.confirmed=[game.players[0]]
 }
+
+test('a Sunday match can finish after Irish midnight while the next opponent books independently',()=>{
+  const cutoff=Date.parse('2027-11-01T00:00Z')
+  const included=new Set(['a','b','c'])
+  const pairs=[
+    {id:'oct',weekOf:'2027-10-25',players:['b','a']},
+    {id:'nov',weekOf:'2027-11-01',players:['a','c']}
+  ]
+  const weekly=pairs.map(({id,weekOf,players},index)=>{
+    const record=booking('wk_'+id,players,cutoff+(index?19:-1)*3600000)
+    Object.assign(record.data(),{weeklyId:id,weekOf})
+    return record
+  })
+  const friendly=booking('F'.repeat(20),['a','b'],cutoff-7200000)
+  finish(friendly.data())
+  friendly.data().confirmed.push('b')
+  const docs=[weekly[1],friendly,weekly[0]]
+  const [old,next]=weekly.map(r=>r.data())
+  const stats=time=>personalWeekly(docs,pairs,'a',time)
+  const step=time=>firstMatchStep(docs,'a',true,pairs,time)
+  assert.equal(unstartedBookings(docs,included,cutoff-1)[0].ref,'wk_oct')
+  Object.assign(old,visit(old,180,true))
+  assert.equal(unstartedBookings(docs,included,cutoff).length,0)
+  assert.equal(unfinishedWeeks(docs,included,cutoff)[0].ref,'wk_oct')
+  assert.equal(step(cutoff)[4],'matches.html#fixture=wk_oct')
+  assert.equal(stats(cutoff).played,0)
+  assert.equal(upcomingCalendar(docs,cutoff).count,1)
+  for(const points of [60,180,60,141])Object.assign(old,visit(old,points,true))
+  old.confirmed=['a']
+  assert.deepEqual(resultFollowUps(docs,included,cutoff)[0].missing,['b'])
+  assert.equal(step(cutoff)[4],'matches.html#fixture=wk_nov')
+  assert.equal(stats(cutoff).pending[0].href,'matches.html#fixture=wk_oct')
+  const start=next.at.toMillis()
+  finish(next)
+  next.confirmed.push('c')
+  assert.equal(stats(start).weeks,1)
+  assert.equal(weeklyActivity(docs,included,start).returning,0)
+  old.confirmed.push('b')
+  assert.equal(step(start),null)
+  assert.deepEqual(stats(start).pending,[])
+  assert.deepEqual(stats(start).recent.map(r=>r.week),['2027-11-01','2027-10-25'])
+  assert.equal(weeklyActivity(docs,included,start).returning,1)
+  assert.deepEqual(weeklyRecords(docs,included,start).get('a'),{played:2,won:1,lost:1})
+})
 
 test('pilot journey from reviewed welcome through two different opponents across the Irish clock change',async()=>{
   const hour=3600000
