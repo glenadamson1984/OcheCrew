@@ -97,6 +97,23 @@ test('undo cannot turn a started weekly match into a missed start at Irish midni
       assert.equal(protectsOpeningVisit({...m,...patch},end),false)
   }
 })
+test('the player summary flags invalid sign-offs without prompting play or hiding other games',()=>{
+  const won={...game,at:at(-1),left:[0,501],visits:[180,0,180,0,141],confirmed:['b','a']}
+  const summary=(...docs)=>fixtureSummary(docs,'a',now)
+  assert.deepEqual(summary(won),[])
+  for(const invalid of [{...won,confirmed:['b','b']},{...won,confirmed:['other']},
+    {...game,at:at(-1),visits:[],confirmed:['a']}]){
+    const lines=summary(invalid,invalid,won)
+    assert.equal(lines.length,1)
+    assert.match(lines[0],/Check result confirmations/)
+    assert.match(summary(invalid,{...won,confirmed:['b']})[1],/needs your confirmation/)
+  }
+  assert.match(summary({...won,visits:[501]})[0],/Check the recorded visits/)
+})
+test('closed weekly offers do not prompt a reply even with a stray future alternative',()=>{
+  const offer={...game,status:'invited',weeklyId:'week',weekOf:'2027-05-31',alternatives:[at(2)]}
+  assert.deepEqual(fixtureSummary([offer],'b',now),[])
+})
 test('completed, cancelled and expired fixtures need no response',()=>{
   const active={...game,at:at(-1)}
   assert.deepEqual(fixtureSummary([{...active,visits:[179],left:[322,501]}],'a',now),

@@ -59,15 +59,27 @@ export function bookingReview(m,now,format){
   return lines
 }
 export function fixtureSummary(matches,uid,now){
-  const pending=matches.filter(m=>m.players.includes(uid)&&m.confirmed.length<2)
-  const received=pending.filter(m=>m.status==='invited'&&m.players[1]===uid&&times(m).some(t=>t>now))
-  const bookings=pending.filter(m=>m.status==='accepted'&&!missedStart(m,now))
-  const accepted=bookings.filter(m=>!Array.isArray(m.visits)||!replayLeg(m).error)
+  const mine=matches.filter(m=>m.players.includes(uid))
+  const received=mine.filter(m=>m.status==='invited'&&m.players[1]===uid&&!closedOffer(m,now)&&times(m,now).length)
+  const accepted=[]
+  let badVisits=false,badConfirmations=false
+  for(const m of mine){
+    if(m.status!=='accepted')continue
+    // Two entries alone cannot close a match. Keep legacy summaries without
+    // visit history readable, but check scored legs before hiding them.
+    if(Array.isArray(m.visits)&&replayLeg(m).error){badVisits=true;continue}
+    if(!Array.isArray(m.confirmed)||Array.isArray(m.visits)&&invalidConfirmations(m)){
+      badConfirmations=true
+      continue
+    }
+    if(m.confirmed.length<2&&!missedStart(m,now))accepted.push(m)
+  }
   const results=accepted.filter(m=>m.left.includes(0)&&!m.confirmed.includes(uid))
   const open=accepted.filter(m=>!m.left.includes(0)&&m.at.toMillis()<=now)
   const next=accepted.filter(m=>m.at.toMillis()>now).sort((a,b)=>a.at.toMillis()-b.at.toMillis())[0]
   const lines=[]
-  if(bookings.length>accepted.length)lines.push('Scoring paused. Check the recorded visits in My fixtures.')
+  if(badVisits)lines.push('Scoring paused. Check the recorded visits in My fixtures.')
+  if(badConfirmations)lines.push('Check result confirmations in My fixtures and ask an admin to review them.')
   const requests=accepted.filter(m=>!m.visits?.length&&m.move&&m.move.by!==uid&&m.move.options.some(t=>t.toMillis()>now))
   if(requests.length)lines.push(requests.length===1?'One rearrangement request needs a reply.':requests.length+' rearrangement requests need a reply.')
   if(open.length)lines.push(open.length===1?'Scoring is open for one match.':'Scoring is open for '+open.length+' matches.')
