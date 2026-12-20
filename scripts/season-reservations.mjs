@@ -2,7 +2,7 @@
 // Commit the entire array in ONE Firestore commit. Never split it into batches.
 // Future competitive results must come from a dedicated collection, not fixtures.
 import {randomBytes} from 'node:crypto'
-import {competitionPlan} from '../league/competition.mjs'
+import {competitionPlan,reviewCompetition} from '../league/competition.mjs'
 
 function value(x){
   if(x===null)return {nullValue:null}
@@ -12,8 +12,8 @@ function value(x){
   throw Error('Invalid reservation field.')
 }
 
-export function prepareSeason(project,snapshot){
-  const {seasonId,firstMonday,bestOf,event}=snapshot
+function checkedPlan(project,snapshot){
+  const {seasonId,firstMonday,event}=snapshot
   if(typeof project!=='string'||!/^[-a-z0-9]+$/.test(project)||
     typeof seasonId!=='string'||!/^[-a-zA-Z0-9_]{1,100}$/.test(seasonId)||/^__.*__$/.test(seasonId))
     throw Error('Invalid project or season ID.')
@@ -22,6 +22,12 @@ export function prepareSeason(project,snapshot){
   if(event!==undefined&&event!=='league'&&event!=='county-qualifier')throw Error('Unknown event.')
   const plan=competitionPlan(snapshot)
   if(event==='county-qualifier'&&plan.county===null)throw Error('Choose a qualifying county.')
+  return plan
+}
+
+export function prepareSeason(project,snapshot){
+  const {seasonId,firstMonday,bestOf,event}=snapshot
+  const plan=checkedPlan(project,snapshot)
   const root='projects/'+project+'/databases/(default)/documents/'
   function create(path,data){
     const fields=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,value(v)]))
@@ -36,4 +42,43 @@ export function prepareSeason(project,snapshot){
   }
   if(new Set(writes.map(w=>w.update.name)).size!==writes.length)throw Error('Duplicate reservation.')
   return {writes}
+}
+
+// Consume trusted Firestore REST documents only. A scored leg cannot supply
+// its own start evidence. The publisher must stamp the reservation at first visit.
+function decode(field){
+  if('stringValue' in field)return field.stringValue
+  if('integerValue' in field)return Number(field.integerValue)
+  if('nullValue' in field)return null
+  if('arrayValue' in field)return (field.arrayValue.values??[]).map(decode)
+  if('timestampValue' in field)return Date.parse(field.timestampValue)
+  if('booleanValue' in field)return field.booleanValue
+  throw Error('Unsupported competition field.')
+}
+
+export function reviewReservedSeason(project,seasonId,seasonDoc,reservations,results){
+  const root='projects/'+project+'/databases/(default)/documents/'
+  function read(doc,collection,id){
+    if(typeof id!=='string'||!id||id.includes('/')||doc.name!==root+collection+'/'+id)
+      throw Error('Unexpected competition document.')
+    return Object.fromEntries(Object.entries(doc.fields).map(([key,field])=>[key,decode(field)]))
+  }
+  const snapshot=read(seasonDoc,'competitiveSeasons',seasonId)
+  const plan=checkedPlan(project,snapshot)
+  if(snapshot.seasonId!==seasonId||snapshot.slots!==plan.fixtures.length||reservations.length!==snapshot.slots)
+    throw Error('Incomplete or mismatched season.')
+  const links=reservations.map(doc=>{
+    const link=read(doc,'competitiveReservations',doc.fields.resultId?.stringValue)
+    if(!doc.fields.startedAt?.timestampValue)delete link.startedAt
+    return link
+  })
+  const allowed=new Set(links.map(link=>link.resultId))
+  const records=results.map(doc=>{
+    const id=doc.name.split('/').at(-1)
+    const data=read(doc,'competitiveResults',id)
+    const key=plan.fixtures[0].bestOf===1?id:id.replace(/_[1-7](?:_r[1-9]\d{0,3})?$/,'')
+    if(!allowed.has(key)||data.seasonId!==seasonId||'weeklyId' in data)throw Error('Unexpected result source.')
+    return {id,data:()=>data}
+  })
+  return reviewCompetition(snapshot,links,records)
 }

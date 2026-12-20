@@ -6,7 +6,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import {checkout,visit} from '../score.mjs'
 import {weekBounds} from '../availability.mjs'
-import {prepareSeason} from './season-reservations.mjs'
+import {prepareSeason,reviewReservedSeason} from './season-reservations.mjs'
 
 const project='demo-ochecrew'
 const port='18739'
@@ -61,6 +61,15 @@ try{
     }
   }
   assert.equal((await commit(season(loser===0?'summer':'spring'))).ok,false)
+  const winner=drafts[1-loser]
+  const [header,...links]=await Promise.all(winner.writes.map(async({update})=>{
+    const response=await fetch(base+update.name.split('/documents/')[1],{headers:{Authorization:'Bearer owner'}})
+    assert.equal(response.status,200)
+    return response.json()
+  }))
+  const standings=reviewReservedSeason(project,header.fields.seasonId.stringValue,header,links,[])
+  assert.equal(standings.outstanding,3)
+  assert.ok(standings.rows.every(row=>row.points===0))
   console.log('Passed concurrent season reservations, rollback and duplicate season rejection')
   const now=Date.now(),players=['a','b']
   const game={status:'accepted',at:new Date(now-120000),players,visits:[],left:[501,501],confirmed:[]}
