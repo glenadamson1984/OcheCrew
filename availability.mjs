@@ -80,7 +80,7 @@ export function fixtureSummary(matches,uid,now){
   const lines=[]
   if(badVisits)lines.push('Scoring paused. Check the recorded visits in My fixtures.')
   if(badConfirmations)lines.push('Check result confirmations in My fixtures and ask an admin to review them.')
-  const requests=accepted.filter(m=>!m.visits?.length&&m.move&&m.move.by!==uid&&m.move.options.some(t=>t.toMillis()>now))
+  const requests=accepted.filter(m=>!m.visits?.length&&m.move&&m.move.by!==uid&&moveTimes(m,now).length)
   if(requests.length)lines.push(requests.length===1?'One rearrangement request needs a reply.':requests.length+' rearrangement requests need a reply.')
   if(open.length)lines.push(open.length===1?'Scoring is open for one match.':'Scoring is open for '+open.length+' matches.')
   if(results.length)lines.push(results.length===1?'One result needs your confirmation.':results.length+' results need your confirmation.')
@@ -117,7 +117,7 @@ export function pairingPrompts(pairs,uid,hours,matches,now,highlightedFixture){
     const booking=weeklyBooking(pair,uid,matches,-Infinity)
     if(booking){
       if(booking.status==='invited'){
-        const offers=times(booking,now).filter(at=>inWeek(pair.weekOf,at))
+        const offers=times(booking,now)
         if(offers.length){
           const first=Math.min(...offers),last=Math.max(...offers)
           const reply=booking.players[1]===uid&&last-now<=86400000?
@@ -134,7 +134,7 @@ export function pairingPrompts(pairs,uid,hours,matches,now,highlightedFixture){
         ' · No score yet? You can still play or request an admin review. No automatic forfeit applies.':''
       if(booking.status==='accepted'&&booking.visits?.length===0&&booking.confirmed?.length===0&&
         booking.players.includes(booking.move?.by)&&Array.isArray(booking.move.options)){
-        const proposed=booking.move.options.map(t=>t?.toMillis?.()).filter(at=>at>now&&inWeek(pair.weekOf,at))
+        const proposed=moveTimes(booking,now)
         if(proposed.length)return label+'Still booked for '+time+'Earliest proposed change '+
           startLabel.format(Math.min(...proposed))+' · '+(booking.move.by===uid?'Waiting for a reply':'Review new times')+review
       }
@@ -184,10 +184,7 @@ export function weeklyAction(m,uid,now){
   if(invalidConfirmations(m))return 'Check result confirmations'
   if(m.confirmed.length===2)return 'View confirmed result'
   if(m.left.includes(0))return m.confirmed.includes(uid)?'View pending result':'Review score'
-  if(!m.visits?.length&&m.move&&m.players.includes(m.move.by)&&m.move.by!==uid&&m.move.options?.some(t=>{
-    const at=t?.toMillis?.()
-    return at>now&&(!m.weekOf||inWeek(m.weekOf,at))
-  }))return 'Review new times'
+  if(!m.visits?.length&&m.move&&m.players.includes(m.move.by)&&m.move.by!==uid&&moveTimes(m,now).length)return 'Review new times'
   return m.at.toMillis()>now?'View booking':'Go to scoring'
 }
 // Draft only. Both players must still agree to the invitation.
@@ -230,11 +227,22 @@ export function available(hours,at){
   return hours?.[day*24+hour]==='1'
 }
 
+// A stray alternative outside the assigned Irish week must not reserve another
+// week's slot or surface as an actionable invitation. Keep agreed starts intact.
+function futureOptions(match,choices,now){
+  const starts=choices.map(t=>t?.toMillis?.()).filter(at=>Number.isFinite(at)&&at>now)
+  if(!match.weeklyId||!match.weekOf)return starts
+  const [start,end]=weekBounds(match.weekOf)
+  return starts.filter(at=>at>=start&&at<end)
+}
+export function moveTimes(match,now){
+  return futureOptions(match,match.move?.options||[],now)
+}
 export function times(match,now=-Infinity){
   if(match.status==='cancelled'||match.confirmed?.length===2)return []
-  const choices=match.status==='invited'?match.alternatives||[]:[]
+  if(match.status==='invited')return futureOptions(match,[match.at,...(match.alternatives||[])],now)
   // An accepted match still reserves its hour after kickoff. An expired offer cannot be accepted.
-  return [match.at,...choices].map(t=>t.toMillis()).filter(at=>match.status!=='invited'||at>now)
+  return [match.at.toMillis()]
 }
 
 // Only the proposer has committed to keeping the alternative times free.
@@ -242,7 +250,7 @@ export function times(match,now=-Infinity){
 export function reservedTimes(match,now,uid){
   const starts=times(match,now)
   if(!uid||match.status!=='accepted'||match.visits?.length||match.confirmed?.length||match.move?.by!==uid)return starts
-  return starts.concat(match.move.options.map(t=>t.toMillis()).filter(at=>at>now))
+  return starts.concat(moveTimes(match,now))
 }
 
 export function rankTimes(match,hours,booked,now){

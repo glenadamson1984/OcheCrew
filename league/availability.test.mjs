@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,repeatedIrishHour,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
+import {available,repeatedIrishHour,times,moveTimes,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
@@ -16,6 +16,20 @@ test('welcome offers use both weekly calendars, Irish time and reservations from
   assert.deepEqual(welcomeSlots(all,all,[],earlier),[monday,monday+5*3600000,monday+29*3600000])
 })
 const invite={status:'invited',at:slot(earlier),alternatives:[slot(later),slot(monday)]}
+test('out-of-week choices never appear or block the next week across Irish clock changes',()=>{
+  for(const [weekOf,end] of [['2027-03-22','2027-03-28T23:00Z'],['2027-10-25','2027-11-01T00:00Z']]){
+    const midnight=Date.parse(end),last=midnight-3600000,now=last-7200000
+    const options=[slot(last),slot(midnight),slot(midnight+3600000)]
+    const offer={weeklyId:'weekly',weekOf,status:'invited',at:slot(now),alternatives:options}
+    assert.deepEqual(rankTimes(offer,'1'.repeat(168),[],now).map(t=>t.at),[last])
+    assert.deepEqual(times(offer,last),[])
+    const game={...offer,status:'accepted',move:{by:'a',options}}
+    assert.deepEqual(moveTimes(game,now),[last])
+    assert.deepEqual(reservedTimes(game,now,'a'),[now,last])
+    assert.deepEqual(reservedTimes(game,now,'b'),[now])
+    assert.deepEqual(moveTimes({...game,weeklyId:null},now),[last,midnight,midnight+3600000])
+  }
+})
 test('last new weekly slot follows Irish clock changes without closing existing offers early',()=>{
   for(const [weekOf,last] of [['2027-03-22','2027-03-28T21:59Z'],['2027-10-25','2027-10-31T22:59Z']]){
     const cutoff=Date.parse(last)

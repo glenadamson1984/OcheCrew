@@ -1,5 +1,5 @@
 import {confirmedLeg,replayLeg,visitStats,invalidConfirmations} from '../score.mjs'
-import {weekBounds,inWeek,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
+import {weekBounds,moveTimes,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
 
 const bookingClock=new Intl.DateTimeFormat('en-GB',{
   timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'
@@ -94,7 +94,7 @@ export function firstMatchStep(records,uid,approved,assignments,now){
     const booked=bookingClock.format(game.at.toMillis())+' (Irish time). '
     const reviewAt=reviewAfter(game)
     const changing=!game.visits.length&&game.players.includes(game.move?.by)&&
-      game.move.options?.some(t=>t.toMillis()>now&&inWeek(game.weekOf,t.toMillis()))
+      moveTimes(game,now).length
     if(reviewAt!==null&&now>=reviewAt){
       const reminder=changing?'The time change is still pending. Your original booking stands. ':''
       return ['No score recorded yet',booked+reminder+'You can still play before the weekly deadline. If you’re waiting, open the booking to request an admin review. No automatic forfeit applies.','Open my booking',href]

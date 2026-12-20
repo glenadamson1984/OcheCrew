@@ -7,7 +7,7 @@ import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl,reminderMinu
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
-import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -152,7 +152,7 @@ function movePanel(card,record,m,change,now){
     node(box,'strong',mine?'Your time change request':'Your opponent wants to rearrange')
     node(box,'p','Still booked for '+clock.format(m.at.toMillis())+' unless you both agree.')
     const busy=others().flatMap(other=>reservedTimes(other,now,uid))
-    const options=m.move.options.map(t=>t.toMillis()).filter(t=>t>now)
+    const options=moveTimes(m,now)
     if(!options.length)node(box,'p','These proposed times have passed.')
     else if(mine)node(box,'p','Your proposed times are reserved until they expire, your opponent replies or you withdraw the request.')
     for(const at of options){
@@ -525,7 +525,7 @@ function render(){
     if(reviewAt!==null&&reviewAt>now)next=Math.min(next,reviewAt)
     const choices=m.status==='invited'?rankTimes(m,profile.hours,booked,now):null
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
-    const offered=m.move&&!m.visits.length&&!finished?m.move.options.map(t=>t.toMillis()).filter(t=>t>now):[]
+    const offered=m.move&&!m.visits.length&&!finished?moveTimes(m,now):[]
     if(offered.length)next=Math.min(next,...offered)
     const version=JSON.stringify([m.status,m.visits,m.left,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,offered.length?[...booked]:null,protectedVisit])
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
