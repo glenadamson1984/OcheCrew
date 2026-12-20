@@ -276,6 +276,21 @@ test('the first booking opens the exact weekly fixture and prioritises pending t
   assert.equal(step(move)[4],'matches.html#fixture=wk_island_2027-03-22_1')
   assert.equal(step({...move,options:[{toMillis:()=>now-7200000}]})[1],'Weekly match booked')
 })
+test('a pending time change cannot postpone the original booking review reminder',()=>{
+  const start=now-3600000
+  for(const uid of ['a','b']){
+    const step=(time,offer)=>firstMatchStep([leg('late',undefined,undefined,{
+      at:{toMillis:()=>start},visits:[],left:[501,501],confirmed:[],
+      move:{by:'b',options:[{toMillis:()=>offer}]}
+    })],uid,true,[pair('late')],time)
+    assert.equal(step(start,now)[1],uid==='a'?'Review a time change':'Time change requested')
+    assert.equal(step(start,now+1000)[1],'Play your weekly match')
+    const reminder=step(start+900000,now)
+    assert.equal(reminder[1],'No score recorded yet')
+    assert.match(reminder[2],/original booking stands.*admin review/)
+    assert.doesNotMatch(step(start+900000,start+900000)[2],/pending/)
+  }
+})
 test('both weekly steps offer review after 15 scoreless minutes until the Irish cutoff',()=>{
   const start=now-20*60000
   const booking=leg('late',undefined,undefined,{at:{toMillis:()=>start},visits:[],left:[501,501],confirmed:[]})

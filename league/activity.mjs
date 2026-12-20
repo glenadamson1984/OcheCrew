@@ -1,5 +1,5 @@
 import {confirmedLeg,replayLeg,visitStats,invalidConfirmations} from '../score.mjs'
-import {weekBounds,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
+import {weekBounds,inWeek,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
 
 const bookingClock=new Intl.DateTimeFormat('en-GB',{
   timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'
@@ -92,13 +92,18 @@ export function firstMatchStep(records,uid,approved,assignments,now){
     if(replayLeg(game).error)return ['Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match',href]
     if(invalidConfirmations(game))return ['Check result confirmations','The confirmations don’t match a completed leg signed by its players. Ask a league admin to review the match.','Review my match',href]
     const booked=bookingClock.format(game.at.toMillis())+' (Irish time). '
-    if(!game.visits.length&&game.move?.options.some(t=>t.toMillis()>now)){
+    const reviewAt=reviewAfter(game)
+    const changing=!game.visits.length&&game.players.includes(game.move?.by)&&
+      game.move.options?.some(t=>t.toMillis()>now&&inWeek(game.weekOf,t.toMillis()))
+    if(reviewAt!==null&&now>=reviewAt){
+      const reminder=changing?'The time change is still pending. Your original booking stands. ':''
+      return ['No score recorded yet',booked+reminder+'You can still play before the weekly deadline. If you’re waiting, open the booking to request an admin review. No automatic forfeit applies.','Open my booking',href]
+    }
+    if(changing){
       if(game.move.by===uid)return ['Time change requested',booked+'Your original booking stands until your opponent accepts a new time.','View my request',href]
       return ['Review a time change',booked+'This is your agreed time. Review your opponent’s proposed alternatives before changing it.','Review times',href]
     }
     if(game.at.toMillis()>now)return ['Weekly match booked',booked+'Scoring opens then. Save the booking to your calendar or request a change if you can’t make it.','Open my booking',href]
-    const reviewAt=reviewAfter(game)
-    if(reviewAt!==null&&now>=reviewAt)return ['No score recorded yet',booked+'You can still play before the weekly deadline. If you’re waiting, open the booking to request an admin review. No automatic forfeit applies.','Open my booking',href]
     if(!game.left.includes(0))return ['Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking',href]
     if(game.confirmed.includes(uid))return ['Waiting for your opponent','You’ve confirmed the result. The match counts when your opponent confirms too.','View result',href]
     return ['Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score',href]
