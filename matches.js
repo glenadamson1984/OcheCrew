@@ -364,6 +364,32 @@ function draftWelcome({target,slots,checked}){
     checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
   book.scrollIntoView()
 }
+function phoneCamera(room,id){
+  if(!room||room.querySelector('.phone-camera')||!fixtureFromHash('#fixture='+id))return
+  const panel=node(room,'details','')
+  panel.className='phone-camera'
+  node(panel,'summary','Use your phone as the board camera')
+  node(panel,'p','Scan this code with your phone and sign in with the same OcheCrew account. On the phone, choose Join with camera. Leave this screen open for scoring only.')
+  node(panel,'p','The call and opponent video stay on your phone. Only join the call on one device.')
+  const hint=node(panel,'small','')
+  hint.setAttribute('role','status')
+  panel.ontoggle=async()=>{
+    if(!panel.open||panel.querySelector('canvas'))return
+    hint.textContent='Preparing your match code…'
+    try{
+      const {drawPhoneCode}=await import('./phone-camera.mjs')
+      if(!panel.isConnected||!panel.open||panel.querySelector('canvas'))return
+      const canvas=document.createElement('canvas')
+      canvas.setAttribute('role','img')
+      canvas.setAttribute('aria-label','QR code to open this fixture on your phone')
+      drawPhoneCode(canvas,id)
+      hint.before(canvas)
+      hint.textContent='Can’t scan? Open ochecrew.ie on your phone and select this match in My fixtures.'
+    }catch{
+      hint.textContent='Code unavailable. Open ochecrew.ie on your phone and select this match in My fixtures.'
+    }
+  }
+}
 function updateCalendar(now){
   const reminder=$('reminder').value
   const calendar=upcomingCalendar(records,now,reminder)
@@ -572,6 +598,7 @@ function render(){
       if(!over&&now<at+4*3600000){
         next=Math.min(next,at+4*3600000)
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
+        phoneCamera(card.querySelector('.room'),record.id)
       }
       const review=replayLeg(m)
       if(protectedVisit)node(card,'p','The weekly deadline has passed. Your opening visit keeps this match open. If it’s wrong, pause play and use Report a problem.')
