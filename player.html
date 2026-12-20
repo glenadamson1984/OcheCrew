@@ -122,10 +122,13 @@ details{margin-top:25px}
 <p id="welcomeStatus"></p>
 <div id="welcomeChat"></div>
 <details id="welcomeRequest" hidden>
-<summary>Arrange a welcome leg by email instead</summary>
+<summary>Suggest welcome times by chat or email</summary>
 <p>Choose any times that suit you from your saved hours (Ireland time), or suggest another time in your message.</p>
 <div id="welcomeChoices"></div>
 <label>Message for the league admin<input id="welcomeNote" maxlength="300" placeholder="Could we play after 8 on Thursday?"></label>
+<button id="draftWelcomeChat" type="button">Add to private chat draft</button>
+<p id="welcomeDraftStatus" role="status"></p>
+<p>Review your message in chat before sending. A time is booked once both players agree through My Fixtures.</p>
 <p>Review the draft and press Send in your email app. The admin at info@ochecrew.com will see your email address and can reply there. No phone number needed.</p>
 <a id="welcomeEmail" href="mailto:info@ochecrew.com">Open email draft ↗</a>
 <p>Already invited? <a href="matches.html">Open My Fixtures</a> to accept or suggest another time.</p>
@@ -179,5 +182,5 @@ details{margin-top:25px}
 </main>
 <p><a href="play.html">Privacy, terms and reporting</a></p>
 <link rel="stylesheet" href="chat.css">
-<script type="module" src="player.js?v=chat1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
+<script type="module" src="player.js?v=chat2" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
 </html>

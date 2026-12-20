@@ -246,12 +246,45 @@ function showForm(legs){
   strip.lastElementChild?.click()
 }
 let summaryRequest=0
-function updateWelcomeEmail(){
+function welcomeMessage(){
   const choices=Array.from($('welcomeChoices').querySelectorAll('input:checked'),el=>el.value)
-  const body=['Hi, I’d like to arrange a welcome leg. My player name is '+saved.alias+'.',
+  return ['Hi, I’d like to arrange a welcome leg. My player name is '+saved.alias+'.',
     choices.length?'I can play at these times in Ireland:\n'+choices.join('\n'):'',
     $('welcomeNote').value.trim()||(!choices.length?'When are you free?':'')].filter(Boolean).join('\n\n')
-  $('welcomeEmail').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent(body)
+}
+function updateWelcomeEmail(){
+  if($('welcomeDraftStatus'))$('welcomeDraftStatus').textContent=''
+  $('welcomeEmail').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent(welcomeMessage())
+}
+function checkWelcomeTimes(){
+  const stale=Array.from($('welcomeChoices').querySelectorAll('input:checked')).filter(el=>Number(el.dataset.at)<Date.now()+60000)
+  if(!stale.length)return true
+  for(const el of stale)el.checked=false
+  updateWelcomeEmail()
+  $('welcomeDraftStatus').textContent='A selected time is too close or has passed. Check your remaining choices or refresh the player area for new times.'
+  return false
+}
+if($('draftWelcomeChat'))$('welcomeEmail').onclick=event=>{if(!checkWelcomeTimes())event.preventDefault()}
+if($('draftWelcomeChat'))$('draftWelcomeChat').onclick=()=>{
+  if(!checkWelcomeTimes())return
+  const status=$('welcomeDraftStatus'),input=$('welcomeChat').querySelector('textarea')
+  if(!input||input.disabled){
+    status.textContent='Chat is unavailable. Try again later or open the email draft.'
+    return
+  }
+  const text=welcomeMessage()
+  if(text.length>500){
+    status.textContent='Shorten your message by '+(text.length-500)+' characters to fit in chat.'
+    return
+  }
+  if(!input.value.trim())input.value=text
+  else if(input.value!==text){
+    status.textContent='You already have a chat draft. Review or clear it before adding your times.'
+    return
+  }
+  status.textContent='Draft ready for review. Nothing sent.'
+  input.closest('details').open=true
+  input.focus()
 }
 function welcomeChoices(matches){
   const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
@@ -260,6 +293,7 @@ function welcomeChoices(matches){
     box.type='checkbox'
     box.style.cssText='display:inline;width:auto;margin:0 10px 0 0'
     box.value=clock.format(at)
+    box.dataset.at=String(at)
     label.append(box,box.value)
     $('welcomeChoices').append(label)
   }
