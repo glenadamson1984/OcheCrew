@@ -216,6 +216,12 @@ function counterOffer(card,record,match){
   }
 }
 let weekly=[],weekTimer,weeklyVerified=false
+function hasWeeklyFixture(id){
+  return records.some(r=>{
+    const match=r.data()
+    return match.weeklyId===id&&match.status!=='cancelled'
+  })
+}
 function purposes(selected=''){
   const select=$('purpose')
   if(!select)return
@@ -224,18 +230,24 @@ function purposes(selected=''){
   let newPair=false
   for(const pair of weekly){
     if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now()&&Date.now()<=lastWeeklyOffer(pair.weekOf)){
-      select.add(new Option('Weekly · '+pair.weekOf,pair.id))
+      const linked=hasWeeklyFixture(pair.id)
+      const option=new Option('Weekly · '+pair.weekOf+(linked?' · Existing fixture':''),pair.id)
+      option.disabled=linked
+      select.add(option)
       if(!previous.has(pair.id))newPair=true
     }
   }
   select.value=selected??''
-  if(select.selectedIndex<0||selected===null||(!selected&&newPair)){
+  if(needsPurpose()||selected===null||(!selected&&newPair)){
+    const available=Array.from(select.options).some(o=>o.value&&!o.disabled)
+    const linked=Array.from(select.options).some(o=>o.value&&o.disabled)
     const prompt=new Option('Choose a match type','')
     prompt.disabled=true
     select.prepend(prompt)
     select.selectedIndex=0
-    $('purposeHint').textContent=newPair||select.options.length>2?
-      'You have a weekly pairing with this player. Select its week to play the fixture, or choose a separate friendly.':
+    $('purposeHint').textContent=linked?
+      'Review the existing weekly fixture in My Fixtures.'+(available?' Select another week or a separate friendly.':' Choose Friendly or welcome only for a separate game.'):
+      available?'Select the week to play your fixture, or choose a separate friendly.':
       'This weekly pairing is no longer available. Choose a match type again.'
   }
   $('invite').classList.toggle('choosing',needsPurpose())
@@ -273,7 +285,8 @@ function showWeek(){
   clearTimeout(weekTimer)
   const now=Date.now()
   const purpose=$('purpose')
-  if(purpose&&Array.from(purpose.options).some(o=>o.value&&weekly.some(p=>p.id===o.value&&now>lastWeeklyOffer(p.weekOf))))
+  if(purpose&&Array.from(purpose.options).some(o=>o.value&&
+    (o.disabled!==hasWeeklyFixture(o.value)||weekly.some(p=>p.id===o.value&&now>lastWeeklyOffer(p.weekOf)))))
     purposes(needsPurpose()?null:purpose.value)
   let deadline=Infinity
   for(const pair of weekly){
@@ -856,8 +869,7 @@ async function start(){
     if($('purpose').value&&(!pair||!weeklyVerified))return notice('Waiting for the latest weekly pairing. Check your connection and try again.')
     if(pair){
       if(!pair.players.includes(other)||!proposed.every(t=>inWeek(pair.weekOf,t)))return notice('Choose times within your assigned week.')
-      const previous=records.find(r=>r.data().weeklyId===pair.id)?.data()
-      if(previous&&previous.status!=='cancelled')return notice('This weekly fixture already exists. Review it below or close an expired invitation first.')
+      if(hasWeeklyFixture(pair.id))return notice('This weekly fixture already exists. Review it below or close an expired invitation first.')
     }
     if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
