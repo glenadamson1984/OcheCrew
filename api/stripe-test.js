@@ -6,7 +6,7 @@ export default async function checkout(req,res){
   const end=code=>res.status(code).end()
   if(req.method!=='POST')return end(405)
   const key=process.env.OCHECREW_STRIPE_TEST_KEY
-  if(!/^sk_test_[a-zA-Z0-9]+$/.test(key||''))return end(503)
+  if(!/^(?:rk|sk)_test_[a-zA-Z0-9]+$/.test(key||''))return end(503)
   const {interval,sessionId}=req.body||{}
   if(sessionId!==undefined){
     if(typeof sessionId!=='string'||!/^cs_test_[a-zA-Z0-9]{1,200}$/.test(sessionId))return end(400)

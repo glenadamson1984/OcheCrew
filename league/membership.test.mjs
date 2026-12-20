@@ -64,8 +64,11 @@ test('Stripe rehearsal refuses live keys and non-admins and uses fixed test subs
   })
   const call=interval=>checkout({method:'POST',headers:{authorization:'Bearer mock'},body:{interval,amount:1}},
     {setHeader(){},status:code=>({end:()=>code,json:()=>code})})
-  assert.equal(await call('month'),503)
-  process.env.OCHECREW_STRIPE_TEST_KEY='sk_test_mock'
+  for(const key of ['sk_live_mock','rk_live_mock','pk_test_mock','rk_test_','']){
+    process.env.OCHECREW_STRIPE_TEST_KEY=key
+    assert.equal(await call('month'),503)
+  }
+  process.env.OCHECREW_STRIPE_TEST_KEY='rk_test_mock'
   assert.equal(await call('month'),403)
   assert.equal(amount,undefined)
   admin=true
