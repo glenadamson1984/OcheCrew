@@ -565,6 +565,27 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
   }
   if(!demo)add(box,'h2','Weekly suggestions')
 }
+function previewTimes(box,pairs){
+  // Keep the original draw order for fixture IDs and transaction checks.
+  const options=pair=>pair.startsAt?1+pair.alternatives.length:0
+  const ordered=[...pairs].sort((a,b)=>options(a)-options(b))
+  const counts=[0,0,0]
+  for(const pair of ordered)counts[Math.min(2,options(pair))]++
+  if(!ordered.length)return
+  add(box,'p',counts[0]+' with no shared time · '+counts[1]+' with one time · '+counts[2]+' with backup times')
+  let previous=-1
+  for(const pair of ordered){
+    const band=Math.min(2,options(pair))
+    if(band!==previous){
+      add(box,'h2',['Arrange in weekly chat','One shared time','Backup times available'][band])
+      previous=band
+    }
+    const card=add(box,'article','')
+    add(card,'h3',pair.group+' · '+pair.names.join(' v '))
+    add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':'No shared hour. Players can agree a time in chat, then send and accept an invitation.')
+    if(pair.alternatives.length)add(card,'p','Other shared times · '+pair.alternatives.map(at=>clock.format(new Date(at))).join(' or '))
+  }
+}
 function describe(error){
   $('notice').textContent=error.code?'Check admin access and your connection, then try again.':error.message
 }
@@ -583,12 +604,7 @@ form.onsubmit=async e=>{
     const {pairs,bye,limit,round,ref,key,weekOf}=preview
     const count=pairs.filter(p=>p.startsAt).length
     $('notice').textContent=(preview.mode==='intro'?'Weekly draw':'Round '+round+' of '+limit)+' · '+count+' with shared hours · '+(pairs.length-count)+' to arrange'+(bye?' · Bye for '+bye:'')
-    for(const pair of pairs){
-      const card=add($('preview'),'article','')
-      add(card,'h3',pair.group+' · '+pair.names.join(' v '))
-      add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':'No shared hour. Players can propose a time.')
-      if(pair.alternatives.length)add(card,'p','Other shared times · '+pair.alternatives.map(at=>clock.format(new Date(at))).join(' or '))
-    }
+    previewTimes($('preview'),pairs)
     if(preview.warning){
       $('notice').textContent=preview.warning
       $('publish').hidden=true
