@@ -102,7 +102,7 @@ export function inWeek(monday,at){
   const [start,end]=weekBounds(monday)
   return at>=start&&at<end
 }
-export function pairingPrompts(pairs,uid,hours,matches,now){
+export function pairingPrompts(pairs,uid,hours,matches,now,highlightedFixture){
   const today=Date.parse(dateKey.format(now))
   return pairs.filter(pair=>pair.players.includes(uid)&&Date.parse(pair.weekOf)+7*86400000>today)
     .sort((a,b)=>a.weekOf.localeCompare(b.weekOf)).map(pair=>{
@@ -129,13 +129,16 @@ export function pairingPrompts(pairs,uid,hours,matches,now){
           'Invitation expired · Withdraw it before offering a new time')+reminder
       }
       const time=booking.status==='accepted'?startLabel.format(booking.at.toMillis())+' · ':''
+      const reviewAt=booking.visits?.length===0?reviewAfter(booking):null
+      const review=reviewAt!==null&&now>=reviewAt&&highlightedFixture!=='wk_'+pair.id?
+        ' · No score yet? You can still play or request an admin review. No automatic forfeit applies.':''
       if(booking.status==='accepted'&&booking.visits?.length===0&&booking.confirmed?.length===0&&
         booking.players.includes(booking.move?.by)&&Array.isArray(booking.move.options)){
         const proposed=booking.move.options.map(t=>t?.toMillis?.()).filter(at=>at>now&&inWeek(pair.weekOf,at))
         if(proposed.length)return label+'Still booked for '+time+'Earliest proposed change '+
-          startLabel.format(Math.min(...proposed))+' · '+(booking.move.by===uid?'Waiting for a reply':'Review new times')
+          startLabel.format(Math.min(...proposed))+' · '+(booking.move.by===uid?'Waiting for a reply':'Review new times')+review
       }
-      return label+time+weeklyAction(booking,uid,now)
+      return label+time+weeklyAction(booking,uid,now)+review
     }
     if(now>deadline)return label+'No new start times remain this week'
     const [first]=weeklySlots(pair,hours,matches,now,uid)

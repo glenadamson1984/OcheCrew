@@ -383,8 +383,8 @@ async function showFixtures(approval){
           }
           box.append(history)
         }
-        const prompts=pairingPrompts(assignments,uid,saved.hours,matches,now)
         const step=approved===null?null:firstMatchStep(list.docs,uid,approved,assignments,now)
+        const prompts=pairingPrompts(assignments,uid,saved.hours,matches,now,step?.[4].split('#fixture=')[1])
         const unfinished=stats.unfinished.filter(game=>game.href!==step?.[4])
         if(unfinished.length){
           const panel=document.createElement('div')

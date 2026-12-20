@@ -61,6 +61,20 @@ test('expired weekly invitations prompt the existing players to resolve them bef
     assert.match(prompt('a',patch),/Suggested/)
   assert.equal(weeklyBooked(pair,'a',[offer],monday),false)
 })
+test('returning players see review help from 15 minutes until play or the Irish deadline',()=>{
+  const pair={id:'r1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07'}
+  const game={...pair,weeklyId:pair.id,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}
+  for(const uid of pair.players){
+    for(const move of [undefined,{by:'a',options:[slot(later)]}]){
+      const prompt=(now,patch={})=>pairingPrompts([pair],uid,hours,[{...game,move,...patch}],now)
+      assert.doesNotMatch(prompt(monday+899999)[0],/admin review/)
+      assert.match(prompt(monday+900000)[0],/19:00.*admin review.*No automatic forfeit/)
+      assert.doesNotMatch(pairingPrompts([pair],uid,hours,[game],later,'wk_r1')[0],/admin review/)
+      assert.doesNotMatch(prompt(later,{visits:[0]})[0],/admin review/)
+      assert.deepEqual(prompt(Date.parse('2027-06-13T23:00Z')),[])
+    }
+  }
+})
 test('weekly prompts distinguish offers, agreed times and pending changes in Irish time',()=>{
   const pair={id:'r1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07'}
   const game={...pair,weeklyId:pair.id,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}
