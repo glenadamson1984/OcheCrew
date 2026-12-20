@@ -26,20 +26,27 @@ function leg(id,players=['a','b'],weekOf='2027-03-22',change={}){
 }
 test('welcome review links only open single legs with the signed-in admin',()=>{
   const stamp=offset=>({toMillis:()=>now+offset})
-  const game=(id,patch={})=>({id,data:()=>({...leg('x').data(),weeklyId:null,confirmed:[],...patch})})
+  const ref=id=>id.padEnd(20,'0')
+  const game=(id,patch={})=>({id:ref(id),data:()=>({...leg('x').data(),weeklyId:null,weekOf:null,confirmed:[],...patch})})
   const empty={visits:[],left:[501,501],at:stamp(5000)}
   const offer={...empty,status:'invited',at:stamp(-1)}
   const records=[game('pending',{confirmed:['a']}),game('booked',empty),
     game('reply',{...offer,players:['b','a'],alternatives:[stamp(4000),stamp(2000)]}),
     game('expired',offer),game('closed',{status:'cancelled'}),game('bo3_demo_1'),
-    game('done',{confirmed:['a','b']}),game('other',{players:['b','c']}),leg('weekly')]
+    game('done',{confirmed:['a','b']}),game('other',{players:['b','c']}),leg('weekly'),
+    game('dated',{weekOf:'2027-03-22'}),game('badTime',{at:null}),game('self',{players:['a','a']}),
+    {...game('bad'),id:'not-a-single-leg'}]
   const rows=welcomeBookings(records,'a',now)
   assert.deepEqual([...rows.keys()],['b'])
-  assert.deepEqual(rows.get('b').map(x=>x.id),['pending','reply','booked'])
+  assert.deepEqual(rows.get('b').map(x=>x.id),['pending','reply','booked'].map(ref))
   assert.equal(rows.get('b')[1].at,now+2000)
   assert.match(rows.get('b')[1].label,/Your reply/)
   assert.match(rows.get('b')[0].label,/Waiting for player confirmation/)
   assert.match(welcomeBookings(records,'b',now).get('a')[0].label,/Your result confirmation/)
+  for(const confirmed of [null,['a','a'],['a','c'],['c']]){
+    const review=welcomeBookings([game('issue',{confirmed})],'a',now)
+    assert.equal(review.get('b')[0].label,'Check result confirmations')
+  }
 })
 test('waiting list distinguishes each player’s next action and never assumes a no-show',()=>{
   const empty={left:[501,501],confirmed:[],visits:[]}

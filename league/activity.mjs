@@ -104,10 +104,12 @@ export function welcomeBookings(records,admin,now){
   const byPlayer=new Map()
   for(const record of records){
     const m=record.data()
-    if(m.weeklyId||/^(wk_|bo[357]_)/.test(record.id)||m.players?.length!==2||
-      !m.players.includes(admin)||m.confirmed.length===2)continue
+    if(m.weeklyId!=null||m.weekOf!=null||!/^[A-Za-z0-9]{20}$/.test(record.id)||
+      !Array.isArray(m.players)||m.players.length!==2||m.players[0]===m.players[1]||
+      !m.players.includes(admin)||confirmedLeg(m))continue
     const other=m.players.find(id=>id!==admin)
-    let at=m.at.toMillis(),label
+    let at=m.at?.toMillis?.(),label
+    if(!Number.isFinite(at))continue
     if(m.status==='invited'){
       const options=times(m,now)
       if(!options.length)continue
@@ -115,6 +117,7 @@ export function welcomeBookings(records,admin,now){
       label=m.players[1]===admin?'Your reply needed · Earliest offer':'Waiting for player reply · Earliest offer'
     }else if(m.status==='accepted'){
       if(replayLeg(m).error)label='Check the recorded scores'
+      else if(invalidConfirmations(m))label='Check result confirmations'
       else if(m.left.includes(0))label=m.confirmed.includes(admin)?'Waiting for player confirmation':'Your result confirmation needed'
       else if(m.visits.length)label='Scoring started'
       else if(m.move?.options.some(t=>t.toMillis()>now))
