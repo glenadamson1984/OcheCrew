@@ -1,6 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {launchGroups,welcomeOpponent,welcomeBarrier,divisionMoves,nextDivisions} from './pool.mjs'
+import {launchGroups,welcomeOpponent,welcomeCandidate,approveReviewedLeg,welcomeBarrier,divisionMoves,nextDivisions} from './pool.mjs'
+test('welcome approval rechecks the same standalone leg and existing approval before writing',async()=>{
+  const id='abcdefghijklmnopqrst',approval={},ref={},writes=[]
+  const time=n=>({toMillis:()=>n,isEqual:t=>t.toMillis()===n})
+  const leg=(patch={},key=id)=>({id:key,ref,data:()=>({at:time(100),status:'accepted',players:['a','b'],
+    left:[0,361],visits:[180,60,180,80,141],confirmed:['b','a'],...patch})})
+  const selected=leg()
+  const run=(current,exists=false)=>approveReviewedLeg({
+    get:async key=>key===ref?current:{exists:()=>exists},set:(key,value)=>writes.push([key,value])
+  },approval,selected,'a','b',200)
+  for(const invalid of [leg({},'wk_'+id),leg({},'bo3_'+id+'_1'),leg({weekOf:'2027-03-15'}),
+    leg({at:time(201)}),leg({confirmed:['a']}),{id,data:()=>undefined}]){
+    assert.equal(welcomeCandidate(invalid,'a',200),null)
+    await assert.rejects(run(invalid))
+  }
+  await assert.rejects(run(leg({at:time(110)})))
+  await assert.rejects(run(leg({visits:[180,80,180,60,141]})))
+  await assert.rejects(run(leg({players:['b','a']})))
+  await assert.rejects(run(leg(),true))
+  assert.deepEqual(writes,[])
+  await run(leg())
+  assert.deepEqual(writes,[[approval,{fixture:id,reviewer:'a'}]])
+})
 test('welcome invites require a shared county or both pool opt-ins',()=>{
   for(const host of [true,false])for(const guest of [true,false]){
     assert.equal(welcomeBarrier(0,0,host,guest),'')

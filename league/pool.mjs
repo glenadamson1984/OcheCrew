@@ -39,8 +39,27 @@ export function welcomeBarrier(hostCounty,guestCounty,hostOpted,guestOpted){
 }
 
 export function welcomeOpponent(fixture,reviewer){
-  if(fixture?.weeklyId||!confirmedLeg(fixture)||!fixture.players.includes(reviewer))return null
+  if(fixture?.weeklyId!=null||fixture?.weekOf!=null||!confirmedLeg(fixture)||!fixture.players.includes(reviewer))return null
   return fixture.players.find(id=>id!==reviewer)
+}
+
+export function welcomeCandidate(record,reviewer,now){
+  if(!record||!/^[A-Za-z0-9]{20}$/.test(record.id))return null
+  const match=record.data(),at=match?.at?.toMillis?.()
+  if(!Number.isFinite(at)||at>now)return null
+  return welcomeOpponent(match,reviewer)
+}
+
+// A second reviewer may have approved the player while this panel was open.
+export async function approveReviewedLeg(tx,approval,selected,reviewer,player,now){
+  const current=await tx.get(selected.ref)
+  if(current.id!==selected.id||welcomeCandidate(current,reviewer,now)!==player||
+    !current.data().at.isEqual(selected.data().at)||
+    JSON.stringify(current.data().visits)!==JSON.stringify(selected.data().visits)||
+    JSON.stringify(current.data().players)!==JSON.stringify(selected.data().players))
+    throw Error('Welcome leg changed')
+  if((await tx.get(approval)).exists())throw Error('Already approved')
+  tx.set(approval,{fixture:selected.id,reviewer})
 }
 
 // Read-only, one place each way. A tie elsewhere does not block an exchange.

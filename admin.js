@@ -1,10 +1,9 @@
-import {welcomeOpponent,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
+import {welcomeCandidate,approveReviewedLeg,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
 import {replayLeg,confirmedLeg} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
-import {resultRecords} from './series.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations,verifyDrawRoster} from './league/round.mjs'
 import {weeklyActivity,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
@@ -13,7 +12,7 @@ import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOp
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 // A partial offline roster can look like an empty approval queue or a valid draw.
-import {getFirestore,collection,doc,documentId,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,setDoc,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
+import {getFirestore,collection,doc,documentId,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 const app=initializeApp({
   apiKey:'AIzaSyBo60NLj-UzZ2RlM_Z_YFtUBbGUSm4fUvY',
   authDomain:'ochecrew.firebaseapp.com',projectId:'ochecrew',
@@ -270,9 +269,9 @@ async function dashboard(user){
   }
   const reviewed=new Map()
   const openLegs=welcomeBookings(played.docs,user.uid,Date.now())
-  for(const record of resultRecords(played.docs)){
-    const opponent=welcomeOpponent(record.data(),user.uid)
-    if(!opponent||record.id.startsWith('wk_'))continue
+  for(const record of played.docs){
+    const opponent=welcomeCandidate(record,user.uid,Date.now())
+    if(!opponent)continue
     if(!reviewed.has(opponent))reviewed.set(opponent,[])
     reviewed.get(opponent).push(record)
   }
@@ -343,7 +342,9 @@ async function dashboard(user){
         const lock=value=>{for(const field of [choice,...checks,approve])field.disabled=value}
         lock(true)
         try{
-          await setDoc(doc(db,'approvals',member.id),{fixture:choice.value,reviewer:user.uid})
+          const selected=legs.find(leg=>leg.id===choice.value)
+          const approval=doc(db,'approvals',member.id)
+          await runTransaction(db,tx=>approveReviewedLeg(tx,approval,selected,user.uid,member.id,Date.now()))
           location.reload()
         }catch{lock(false);add(card,'p','Unable to approve. Refresh to check the latest status.')}
       }
