@@ -9,6 +9,7 @@ import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewed
 import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {nextPlace,reservePlace,founderLimit,registrationOrder} from './membership.mjs'
+import {setupTestCheckout} from './stripe-rehearsal.mjs'
 import {serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -137,22 +138,7 @@ async function dashboard(user){
   const opted=new Set(pool.docs.map(d=>d.id))
   let activityRecords,countyFilter=''
   const loadFounders=$('loadFounders')
-  if($('testCheckout'))$('testCheckout').onclick=async()=>{
-    const button=$('testCheckout'),status=$('checkoutStatus')
-    button.disabled=true
-    status.textContent='Checking test checkout…'
-    try{
-      const response=await fetch('/api/stripe-test',{method:'POST',headers:{
-        Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
-        body:JSON.stringify({interval:$('testPlan').value})})
-      if(response.status===503){status.textContent='Stripe test mode is not connected. Payments remain disabled.';return}
-      if(!response.ok)throw Error()
-      const {url}=await response.json()
-      if(new URL(url).origin!=='https://checkout.stripe.com')throw Error()
-      location.assign(url)
-    }catch{status.textContent='Test checkout unavailable. No membership changes made.'}
-    finally{button.disabled=false}
-  }
+  if($('testCheckout'))setupTestCheckout(user)
   if(loadFounders)loadFounders.onclick=async()=>{
     const box=$('founderList'),status=$('founderStatus')
     box.replaceChildren()
