@@ -5,6 +5,20 @@ import {weeklyPlacement} from './season.mjs'
 
 const included=new Set(['a','b','c'])
 const now=Date.parse('2027-03-28T22:59:59Z')
+function pair(id,weekOf='2027-03-22',players=['a','b']){
+  return {id,players,weekOf}
+}
+test('first and second match guidance only advances for an exact published pairing',()=>{
+  const step=(docs,pairs)=>firstMatchStep(docs,'a',true,pairs,now-7200000)
+  const first=leg('first',['b','a'],'2027-03-15')
+  const prior=pair('first','2027-03-15')
+  assert.equal(step([first],[])[0],2)
+  assert.equal(step([first],[pair('first')])[0],2)
+  assert.equal(step([first],[prior])[0],4)
+  const wrong=leg('next',['a','c'])
+  assert.equal(step([first,wrong],[prior,pair('next')])[1],'Arrange your next weekly match')
+  assert.equal(step([first,leg('next')],[prior,pair('next')]),null)
+})
 function leg(id,players=['a','b'],weekOf='2027-03-22',change={}){
   return {id:'wk_'+id,data:()=>({players,weekOf,weeklyId:id,status:'accepted',
     at:{toMillis:()=>Date.parse(weekOf+'T19:00Z')},confirmed:players,
@@ -46,7 +60,7 @@ test('an impossible visit pauses an unfinished match until corrected on both das
   for(const [points,left] of [[179,322],[60,440],[60,441]]){
     const docs=[leg('live',undefined,undefined,{visits:[points],left:[left,501],confirmed:[]})]
     const correct=left===441
-    assert.equal(firstMatchStep(docs,'a',true,[],now)[1],correct?'Play your weekly match':'Check the recorded visits')
+    assert.equal(firstMatchStep(docs,'a',true,[pair('live')],now)[1],correct?'Play your weekly match':'Check the recorded visits')
     const rows=waitingProgress(docs,included,['a','b'],now)
     for(const row of rows.values())assert.equal(row.label,correct?'Scoring started':'Score needs review')
   }
@@ -155,7 +169,7 @@ test('returning player review only shows bookings after each player’s first co
 test('the first booking opens the exact weekly fixture and prioritises pending time changes',()=>{
   const at={toMillis:()=>now-1200000}
   const step=(move,uid='a')=>firstMatchStep([leg('island_2027-03-22_1',undefined,undefined,
-    {visits:[],left:[501,501],confirmed:[],at,move})],uid,true,[],now-3600000)
+    {visits:[],left:[501,501],confirmed:[],at,move})],uid,true,[pair('island_2027-03-22_1')],now-3600000)
   const move={by:'b',options:[{toMillis:()=>now-60000}]}
   assert.equal(step()[1],'Weekly match booked')
   for(const prompt of [step(),step(move),step(move,'b')]){
@@ -171,7 +185,7 @@ test('both weekly steps offer review after 15 scoreless minutes until the Irish 
   const start=now-20*60000
   const booking=leg('late',undefined,undefined,{at:{toMillis:()=>start},visits:[],left:[501,501],confirmed:[]})
   for(const prior of [[],[leg('first',undefined,'2027-03-15')]]){
-    const step=t=>firstMatchStep([...prior,booking],'a',true,[],t)
+    const step=t=>firstMatchStep([...prior,booking],'a',true,[pair('first','2027-03-15'),pair('late')],t)
     assert.equal(step(start+899999)[1],'Play your weekly match')
     const prompt=step(start+900000)
     assert.equal(prompt[0],prior.length?5:3)
@@ -182,10 +196,11 @@ test('both weekly steps offer review after 15 scoreless minutes until the Irish 
 })
 test('waiting on a previous opponent does not hide a new pairing or invitation',()=>{
   const old=leg('old',['a','b'],'2027-03-15',{confirmed:['a']})
-  const pair={players:['c','a'],weekOf:'2027-03-22'}
+  const pair={id:'new',players:['c','a'],weekOf:'2027-03-22'}
   const invite=leg('new',pair.players,pair.weekOf,{status:'invited',confirmed:[],visits:[],
     left:[501,501],at:{toMillis:()=>now+500}})
-  const step=(docs,pairs=[pair])=>firstMatchStep(docs,'a',true,pairs,now-7200000)
+  const past=['old','first'].map((id,i)=>({id,players:['a','b'],weekOf:i?'2027-03-08':'2027-03-15'}))
+  const step=(docs,pairs=[pair])=>firstMatchStep(docs,'a',true,[...past,...pairs],now-7200000)
   assert.equal(step([old],[])[1],'Waiting for your opponent')
   assert.equal(step([old])[1],'Agree a match time')
   assert.equal(step([old,invite])[4],'matches.html#fixture=wk_new')
@@ -194,7 +209,8 @@ test('waiting on a previous opponent does not hide a new pairing or invitation',
 })
 test('weekly invitation guidance distinguishes sender, recipient, alternatives and the Irish cutoff',()=>{
   const invite=patch=>leg('offer',undefined,undefined,{status:'invited',visits:[],confirmed:[],left:[501,501],...patch})
-  const step=(uid,patch={},at=now,extra=[])=>firstMatchStep([...extra,invite(patch)],uid,true,[],at)
+  const step=(uid,patch={},at=now,extra=[])=>firstMatchStep([...extra,invite(patch)],uid,true,
+    [pair('offer'),pair('first','2027-03-15')],at)
   const offers={alternatives:[{toMillis:()=>now+500}]}
   assert.equal(step('a',offers)[1],'Waiting for a reply')
   assert.equal(step('b',offers)[1],'Reply to your weekly invitation')
@@ -204,10 +220,11 @@ test('weekly invitation guidance distinguishes sender, recipient, alternatives a
   assert.match(step('b')[2],/No new start times/)
   assert.equal(step('b',offers,now+1000)[4],'#edit')
   assert.equal(step('a',offers,now,[leg('first',undefined,'2027-03-15')])[0],5)
-  assert.equal(step('b',{status:'cancelled'})[4],'#edit')
+  assert.equal(step('b',{status:'cancelled'})[4],'matches.html#weekly')
+  assert.equal(firstMatchStep([invite({status:'cancelled'})],'b',true,[],now)[4],'#edit')
 })
 test('first match guide separates approval, invitations, play and mutual confirmation',()=>{
-  const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned?[{players:['a','b'],weekOf:'2027-03-22'}]:[],now)
+  const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned?[pair('a'),pair('b','2027-03-15')]:[],now)
   assert.equal(step([],false)[0],1)
   assert.equal(step([],true,false)[4],'#edit')
   assert.equal(step([{...leg('a'),id:'friendly'}])[0],2)
@@ -224,8 +241,9 @@ test('first match guide separates approval, invitations, play and mutual confirm
 })
 test('second-week guidance advances from a fresh pairing to a booking and disappears after confirmation',()=>{
   const first=leg('one',['a','b'],'2027-03-15')
-  const pair={players:['c','a'],weekOf:'2027-03-22'}
-  const step=(more=[],pairs=[pair])=>firstMatchStep([first,...more],'a',true,pairs,now)
+  const pair={id:'two',players:['c','a'],weekOf:'2027-03-22'}
+  const step=(more=[],pairs=[pair])=>firstMatchStep([first,...more],'a',true,
+    [{id:'one',players:['a','b'],weekOf:'2027-03-15'},...pairs],now)
   assert.equal(step([],[])[4],'#edit')
   assert.equal(step([],[{...pair,weekOf:'2027-03-15'},{...pair,players:['c','b']}])[0],4)
   assert.equal(step([{...leg('friend'),id:'friendly'}])[4],'matches.html#weekly')

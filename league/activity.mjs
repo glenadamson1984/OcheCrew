@@ -15,9 +15,20 @@ function weeklyEnd(record,m){
   }catch{return null}
 }
 
+// Counteroffers can reverse the player order but cannot change the assigned opponents.
+function assignedWeekly(records,assignments,uid){
+  const pairs=new Map(assignments.filter(p=>p.id&&p.players?.length===2&&p.players.includes(uid))
+    .map(p=>[p.id,p]))
+  return records.filter(record=>{
+    const m=record.data(),pair=pairs.get(m.weeklyId)
+    return pair&&pair.weekOf===m.weekOf&&m.players?.length===2&&m.players[0]!==m.players[1]&&
+      m.players.every(id=>pair.players.includes(id))
+  })
+}
+
 export function firstMatchStep(records,uid,approved,assignments,now){
   if(!approved)return [1,'Complete your welcome leg','Arrange one short leg with an admin. If you’ve already played, check both confirmations and wait for approval.','Welcome options','#welcomeStatus']
-  const weekly=records.map(record=>{
+  const weekly=assignedWeekly(records,assignments,uid).map(record=>{
     const m=record.data()
     const end=weeklyEnd(record,m)
     if(!end||!m.players?.includes(uid))return null
@@ -203,14 +214,9 @@ export function* completedWeekly(records,included,now){
 
 // Pairing order can change when the invited player proposes another time.
 export function personalWeekly(records,assignments,uid,now){
-  const pairs=new Map(assignments.filter(p=>p.players.length===2&&p.players.includes(uid)).map(p=>[p.id,p]))
-  const players=new Set(Array.from(pairs.values()).flatMap(p=>p.players))
-  function assigned(id,week,opponents){
-    const pair=pairs.get(id)
-    return pair&&pair.weekOf===week&&opponents.every(player=>pair.players.includes(player))
-  }
-  const pending=resultFollowUps(records,players,now)
-    .filter(row=>assigned(row.weeklyId,row.week,row.players))
+  const assigned=assignedWeekly(records,assignments,uid)
+  const players=new Set(assigned.flatMap(record=>record.data().players))
+  const pending=resultFollowUps(assigned,players,now)
     .map(row=>({
       week:row.week,opponent:row.names?.[1-row.players.indexOf(uid)]||'Opponent',
       action:row.error?'Check recorded visits':row.missing.includes(uid)?'Review your score':
@@ -219,8 +225,7 @@ export function personalWeekly(records,assignments,uid,now){
     }))
   const games=[]
   let points=0,visits=0,maximums=0,bestFinish=0
-  for(const {m} of completedWeekly(records,players,now)){
-    if(!assigned(m.weeklyId,m.weekOf,m.players))continue
+  for(const {m} of completedWeekly(assigned,players,now)){
     const side=m.players.indexOf(uid)
     const stats=visitStats(m.visits,side)
     points+=501-m.left[side]
