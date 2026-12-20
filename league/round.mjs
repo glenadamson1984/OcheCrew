@@ -1,5 +1,19 @@
 import {overlaps,reservedTimes} from '../availability.mjs'
 
+export const drawLeadMs=3600000
+
+// Recheck after roster reads on every transaction retry. A valid preview
+// can cross the one-hour lead time before the draw is committed.
+export function verifyDrawTimes(weekOf,pairs,now){
+  const valid=new Set(irishWeek(weekOf).filter(t=>t!==null&&t>=now+drawLeadMs))
+  for(const {startsAt,alternatives} of pairs){
+    if(startsAt===null&&!alternatives.length)continue
+    const slots=[startsAt,...alternatives].map(t=>Date.parse(t))
+    if(slots.length>3||new Set(slots).size!==slots.length||slots.some(t=>!valid.has(t)))
+      throw Error('A suggested time is no longer valid. Preview the draw again.')
+  }
+}
+
 // Run inside the publication transaction so a withdrawal during review
 // invalidates the draw, including players scheduled for a bye.
 export async function verifyDrawRoster(pairs,byes,aliases,read){

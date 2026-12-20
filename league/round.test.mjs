@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {countyRound,fixtureReservations,verifyDrawRoster} from './round.mjs'
+import {countyRound,fixtureReservations,verifyDrawRoster,verifyDrawTimes} from './round.mjs'
+
+test('publication rechecks every suggested time after transaction delays and Irish clock changes',()=>{
+  const start='2027-03-22T19:00:00.000Z',now=Date.parse(start)-3600000
+  const check=(alternatives=[],time=now,startsAt=start)=>verifyDrawTimes('2027-03-22',[{startsAt,alternatives}],time)
+  check(['2027-03-28T21:00:00Z','2027-03-28T22:00:00Z'])
+  check([],now,null)
+  assert.throws(()=>check([],now+1),/Preview/)
+  for(const bad of [start,'invalid','2027-03-22T19:30:00Z','2027-03-28T23:00:00Z'])
+    assert.throws(()=>check([bad]),/Preview/)
+  for(const startsAt of ['2027-10-31T00:00:00Z','2027-10-31T01:00:00Z'])
+    assert.throws(()=>verifyDrawTimes('2027-10-25',[{startsAt,alternatives:[]}],now),/Preview/)
+})
 
 test('publishing rechecks opt-in, name and approval for both opponents and the bye',async()=>{
   const pairs=[{players:['a','b']}],aliases=new Map([['a','Sam'],['b','Sam'],['c','Jo']])

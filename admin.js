@@ -5,7 +5,7 @@ import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
-import {fixtureReservations,verifyDrawRoster} from './league/round.mjs'
+import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs} from './league/round.mjs'
 import {weeklyActivity,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
@@ -455,7 +455,7 @@ async function plan(){
   const opening=reviewOpening(start,round,saved)
   const seeds=opening.fixed?saved.seeds:seedGroups(players,mode==='divisions')
   const {divisions,limit,waiting}=cycle(seeds,players)
-  const options={weekOf,notBefore:Date.now()+3600000,reserved}
+  const options={weekOf,notBefore:Date.now()+drawLeadMs,reserved}
   const rotation=mode==='intro'?introductionDraw(divisions[0],recent,options):round
   const records=Array.from(existing,([id,value])=>({id,data:()=>value}))
   const placement=weeklyPlacement(records,new Set(players.map(p=>p.uid)),Date.now())
@@ -611,6 +611,7 @@ form.onsubmit=async e=>{
           await verifyDrawRoster(pairs,preview.byeIds,preview.aliases,async(kind,id)=>
             (await tx.get(doc(db,kind,id))).data())
           checkDrawTime(weekOf)
+          verifyDrawTimes(weekOf,pairs,Date.now())
           tx.set(ref,{weekOf,round,mode:preview.mode,count:pairs.length,start:preview.start,...(round===1?{seeds:preview.seeds}:{}),
             ...(preview.mode==='intro'?{rotation:preview.rotation,games:pairs.map(({players})=>({players})),byes:preview.byeIds}:{})})
           const [opens,closes]=weekBounds(weekOf).map(t=>Timestamp.fromMillis(t))
