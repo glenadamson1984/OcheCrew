@@ -39,6 +39,23 @@ test('publishing rechecks opt-in, name and approval for both opponents and the b
   await assert.rejects(verify(null,['b']),/twice/)
 })
 
+test('draw retries recheck shared hours for all options without reading bye or unscheduled calendars',async()=>{
+  const aliases=new Map(['a','b','c','d','e'].map(id=>[id,id]))
+  const pairs=[{players:['a','b'],startsAt:'2027-03-22T19:00Z',alternatives:['2027-03-28T22:00Z']},
+    {players:['c','d'],startsAt:null,alternatives:[]}]
+  const verify=(changed,hours)=>verifyDrawRoster(pairs,['e'],aliases,async(kind,id)=>{
+    if(kind!=='players')return {alias:id}
+    assert.ok(['a','b'].includes(id))
+    return id===changed?hours&&{hours}:{hours:'1'.repeat(168)}
+  })
+  await verify()
+  for(const id of ['a','b']){
+    await verify(id,player(id,[19,167]).hours)
+    for(const hours of [undefined,player(id,[19]).hours,player(id,[167]).hours])
+      await assert.rejects(verify(id,hours),/no longer suits/)
+  }
+})
+
 test('dated fixtures use Irish time, skip expired slots and respect clock changes', () => {
   const schedule = (weekOf, slots, notBefore) =>
     countyRound(5, [player('a', slots), player('b', slots)], 1, {weekOf, notBefore}).fixtures[0]

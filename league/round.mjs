@@ -1,4 +1,4 @@
-import {overlaps,reservedTimes} from '../availability.mjs'
+import {available,overlaps,reservedTimes} from '../availability.mjs'
 
 export const drawLeadMs=3600000
 
@@ -27,10 +27,21 @@ export function verifyDrawTimes(weekOf,pairs,now){
 export async function verifyDrawRoster(pairs,byes,aliases,read){
   const ids=[...pairs.flatMap(pair=>pair.players),...byes]
   if(new Set(ids).size!==ids.length)throw Error('A player appears twice. Preview the draw again.')
+  // Recheck both calendars on every retry without copying private hours into the draw.
+  const suggestions=new Map()
+  for(const pair of pairs){
+    if(!pair.startsAt)continue
+    const slots=[pair.startsAt,...pair.alternatives].map(t=>Date.parse(t))
+    for(const id of pair.players)suggestions.set(id,slots)
+  }
   await Promise.all(ids.map(async id=>{
-    const [member,approval]=await Promise.all([read('pool',id),read('approvals',id)])
+    const slots=suggestions.get(id)
+    const [member,approval,profile]=await Promise.all([read('pool',id),read('approvals',id),
+      slots?read('players',id):null])
     if(!member?.alias||member.alias!==aliases.get(id)||!approval)
       throw Error('Pool membership, player name or approval changed. Refresh the roster and preview the draw again.')
+    if(slots?.some(at=>!Number.isFinite(at)||!available(profile?.hours,at)))
+      throw Error('A suggested time no longer suits both players. Preview the draw again.')
   }))
 }
 
