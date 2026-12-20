@@ -302,6 +302,17 @@ test('waiting on a previous opponent does not hide a new pairing or invitation',
   assert.equal(step([invite,old,leg('first',undefined,'2027-03-08')])[0],5)
   assert.equal(step([leg('old',undefined,'2027-03-15',{confirmed:['b']}),invite])[1],'Confirm your result')
 })
+test('weekly invitation summaries show only remaining distinct times in Irish local time',()=>{
+  const timestamp=hour=>({toMillis:()=>Date.parse('2027-03-28T'+hour+':00Z')})
+  const invite=leg('offer',undefined,undefined,{status:'invited',visits:[],confirmed:[],left:[501,501],
+    at:timestamp(17),alternatives:[timestamp(20),timestamp(18)]})
+  for(const uid of ['a','b']){
+    const detail=hour=>firstMatchStep([invite],uid,true,[pair('offer')],timestamp(hour).toMillis())[2]
+    assert.match(detail(17),/2 times offered .*Earliest .*19:00 \(Irish time\)/)
+    assert.match(detail(18),/One time offered .*21:00 \(Irish time\)/)
+    assert.doesNotMatch(detail(20),/Irish time/)
+  }
+})
 test('weekly invitation guidance distinguishes sender, recipient, alternatives and the Irish cutoff',()=>{
   const invite=patch=>leg('offer',undefined,undefined,{status:'invited',visits:[],confirmed:[],left:[501,501],...patch})
   const step=(uid,patch={},at=now,extra=[])=>firstMatchStep([...extra,invite(patch)],uid,true,

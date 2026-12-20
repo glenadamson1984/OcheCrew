@@ -60,16 +60,19 @@ export function firstMatchStep(records,uid,approved,assignments,now){
     const step=firstWeek?5:2
     const incoming=match.players[1]===uid
     const href=fixtureLink(match)
-    if(!times(match,now).length){
+    const options=[...new Set(times(match,now))].sort((a,b)=>a-b)
+    if(!options.length){
       const detail=noWeeklySlotsLeft(match,now)?
         'No new start times remain this week. Contact the league admin if you need help. No automatic forfeit applies.':
         incoming?'Suggest another time within the same week. Your opponent still needs to accept.':
         'Withdraw the expired invitation before offering a new time for this weekly fixture.'
       return [step,'The offered times have passed',detail,'Review invitation',href]
     }
+    const offer=(options.length===1?'One time offered · ':options.length+' times offered · Earliest ')+
+      bookingClock.format(options[0])+' (Irish time). '
     return incoming?
-      [step,'Reply to your weekly invitation','Accept a time or suggest up to three alternatives. Agreeing in chat alone won’t book the match.','Review times',href]:
-      [step,'Waiting for a reply','Your opponent needs to accept a time before this weekly match is booked.','View sent invitation',href]
+      [step,'Reply to your weekly invitation',offer+'Accept a time or suggest up to three alternatives. Agreeing in chat alone won’t book the match.','Review times',href]:
+      [step,'Waiting for a reply',offer+'Your opponent needs to accept a time before this weekly match is booked.','View sent invitation',href]
   }
   if(firstWeek){
     if(match)return [5,...bookingStep(match)]
