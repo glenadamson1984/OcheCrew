@@ -138,6 +138,10 @@ test('private weekly history requires the exact assigned opponents and week, reg
   const docs=[earlier,latest,latest,leg('unassigned'),{...latest,id:'friendly'}]
   const stats=personalWeekly(docs,pairs,'a',now)
   assert.deepEqual([stats.played,stats.won,stats.lost],[2,1,1])
+  assert.deepEqual([stats.winStreak,stats.bestStreak],[0,1])
+  const wins=personalWeekly([earlier,leg('one'),leg('one'),{...latest,id:'friendly'}],pairs,'a',now)
+  assert.deepEqual([wins.winStreak,wins.bestStreak],[2,2])
+  assert.equal(wins.recent[0].opponent,'Opponent')
   assert.deepEqual(stats.recent.map(g=>g.opponent),['Ben','Ciara'])
   assert.deepEqual(stats.recent.map(g=>g.average),['0.0','167.0'])
   assert.deepEqual(stats.recent.map(g=>[g.visits,g.highest,g.checkout,g.remaining]),

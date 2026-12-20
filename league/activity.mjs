@@ -251,11 +251,17 @@ export function personalWeekly(records,assignments,uid,now){
     if(checkout!==null)bestFinish=Math.max(bestFinish,checkout)
     games.push({week:m.weekOf,at:m.at.toMillis(),won:m.left[side]===0,
       average:stats.average,visits:stats.count,highest:stats.high,checkout,remaining:m.left[side],
-      opponent:m.names[1-side],href:'matches.html#fixture='+encodeURIComponent('wk_'+m.weeklyId)})
+      opponent:m.names?.[1-side]||'Opponent',href:'matches.html#fixture='+encodeURIComponent('wk_'+m.weeklyId)})
   }
   games.sort((a,b)=>b.at-a.at)
   const won=games.filter(game=>game.won).length
+  let winStreak=0,bestStreak=0
+  for(const game of [...games].reverse()){
+    winStreak=game.won?winStreak+1:0
+    bestStreak=Math.max(bestStreak,winStreak)
+  }
   return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),pending,
+    winStreak,bestStreak,
     weeks:new Set(games.map(game=>game.week)).size,firstStart:games.at(-1)?.at,
     visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish,highest,tons,bigTons}
 }

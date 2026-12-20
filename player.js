@@ -362,7 +362,14 @@ async function showFixtures(approval){
           highScores.textContent='Visits scoring 100–139 ('+stats.tons+') · 140–179 ('+stats.bigTons+') · 180s ('+stats.maximums+')'
           const recent=document.createElement('strong')
           recent.textContent='Recent weekly results'
-          history.append(summary,scoring,highScores,intro,recent)
+          history.append(summary)
+          if(stats.played>1){
+            const form=document.createElement('p')
+            form.textContent='Last '+stats.recent.length+' results (latest first) · '+stats.recent.map(g=>g.won?'Win':'Loss').join(' · ')+
+              ' — Current winning streak '+stats.winStreak+' · Best streak '+stats.bestStreak
+            history.append(form)
+          }
+          history.append(scoring,highScores,intro,recent)
           for(const game of stats.recent){
             const link=document.createElement('a')
             link.href=game.href
