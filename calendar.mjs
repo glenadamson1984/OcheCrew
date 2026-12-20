@@ -53,7 +53,7 @@ function event({id,start,revision},now,minutes){
     weekly?'SUMMARY:OcheCrew - Weekly pre-season match':'SUMMARY:OcheCrew - Friendly or welcome match','CLASS:PRIVATE',
     linkLine('DESCRIPTION:Open your match in OcheCrew: ',url),
     linkLine('URL:',url),
-    ...minutes.flatMap(n=>['BEGIN:VALARM','TRIGGER:-PT'+n+'M','ACTION:DISPLAY',
+    ...minutes.filter(n=>start-n*60000>now).flatMap(n=>['BEGIN:VALARM','TRIGGER:-PT'+n+'M','ACTION:DISPLAY',
       'DESCRIPTION:OcheCrew match in '+n+' minutes','END:VALARM']),
     'END:VEVENT'
   ]

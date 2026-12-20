@@ -17,6 +17,22 @@ test('individual and combined calendars use the same optional display reminders'
   assert.throws(()=>fixtureCalendar('friendly',9000000,0,0,'15\r\nACTION:EMAIL'))
 })
 
+test('late downloads keep each booking but skip alerts already due for that match',()=>{
+  const now=Date.parse('2027-01-03T20:00:00Z')
+  const records=[15,60,61].map(n=>({id:'wk_'+n,data:()=>({
+    status:'accepted',confirmed:[],at:{toMillis:()=>now+n*60000}
+  })}))
+  const {count,content}=upcomingCalendar(records,now,'both')
+  assert.equal(count,3)
+  const events=content.split('BEGIN:VEVENT').slice(1)
+  for(const [i,n] of [15,60,61].entries()){
+    const single=fixtureCalendar('wk_'+n,now+n*60000,now,0,'both')
+    for(const text of [single,events[i]]){
+      assert.equal(text.includes('TRIGGER:-PT60M'),n>60)
+      assert.equal(text.includes('TRIGGER:-PT15M'),n>15)
+    }
+  }
+})
 test('fixture calendar preserves the Irish summer instant and reminder across midnight',()=>{
   const start=Date.parse('2027-07-01T00:00:00+01:00')
   const lines=fixtureCalendar('abc123',start,start-3600000).split('\r\n')

@@ -410,6 +410,16 @@ function updateCalendar(now){
   }
 }
 $('reminder').onchange=()=>updateCalendar(Date.now())
+// A player may leave the page open past an alert or kick-off time.
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a[data-calendar],a#calendarAll')
+  if(!link)return
+  updateCalendar(Date.now())
+  if(!link.hasAttribute('href')){
+    event.preventDefault()
+    render()
+  }
+})
 function render(){
   if(sessionEnded)return
   clearTimeout(timer)
