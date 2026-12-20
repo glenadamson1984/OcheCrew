@@ -54,6 +54,16 @@ test('expired weekly invitations prompt the existing players to resolve them bef
     assert.match(prompt('a',patch),/Suggested/)
   assert.equal(weeklyBooked(pair,'a',[offer],monday),false)
 })
+test('weekly prompts distinguish offers, agreed times and pending changes in Irish time',()=>{
+  const pair={id:'r1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07'}
+  const game={...pair,weeklyId:pair.id,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}
+  const line=(patch,uid='a')=>pairingPrompts([pair],uid,hours,[{...game,...patch}],earlier)[0]
+  const move={by:'a',options:[slot(later+3600000),slot(earlier),slot(later)]}
+  assert.match(line({move}),/Still booked for .*19:00.*Earliest proposed change .*20:00.*Waiting for a reply/)
+  assert.match(line({move},'b'),/Still booked for .*19:00.*20:00.*Review new times/)
+  assert.match(line({status:'invited',at:slot(later),alternatives:[slot(monday)]},'b'),/Earliest offer .*19:00.*Reply to invitation/)
+  assert.doesNotMatch(line({move:{by:'a',options:[slot(earlier),slot(monday+7*86400000)]}}),/proposed change/)
+})
 test('dashboard keeps the published division and uses only the linked weekly booking',()=>{
   const pair={id:'r1',group:'Cork · Blue',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
   const game={players:['b','a'],weeklyId:pair.id,weekOf:pair.weekOf,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}

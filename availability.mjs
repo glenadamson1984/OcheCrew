@@ -113,12 +113,20 @@ export function pairingPrompts(pairs,uid,hours,matches,now){
     // or countered. Don't suggest a second booking that cannot be submitted.
     const booking=weeklyBooking(pair,uid,matches,-Infinity)
     if(booking){
-      if(booking.status==='invited'&&!times(booking,now).length){
+      if(booking.status==='invited'){
+        const offers=times(booking,now).filter(at=>inWeek(pair.weekOf,at))
+        if(offers.length)return label+'Earliest offer '+startLabel.format(Math.min(...offers))+' · '+weeklyAction(booking,uid,now)
         if(now>lastWeeklyOffer(pair.weekOf))return label+'Invitation expired · No new start times remain this week'
         return label+(booking.players[1]===uid?'Invitation expired · Suggest another time':
           'Invitation expired · Withdraw it before offering a new time')
       }
       const time=booking.status==='accepted'?startLabel.format(booking.at.toMillis())+' · ':''
+      if(booking.status==='accepted'&&booking.visits?.length===0&&booking.confirmed?.length===0&&
+        booking.players.includes(booking.move?.by)&&Array.isArray(booking.move.options)){
+        const proposed=booking.move.options.map(t=>t?.toMillis?.()).filter(at=>at>now&&inWeek(pair.weekOf,at))
+        if(proposed.length)return label+'Still booked for '+time+'Earliest proposed change '+
+          startLabel.format(Math.min(...proposed))+' · '+(booking.move.by===uid?'Waiting for a reply':'Review new times')
+      }
       return label+time+weeklyAction(booking,uid,now)
     }
     if(now>lastWeeklyOffer(pair.weekOf))return label+'No new start times remain this week'
@@ -165,7 +173,10 @@ export function weeklyAction(m,uid,now){
   if(invalidConfirmations(m))return 'Check result confirmations'
   if(m.confirmed.length===2)return 'View confirmed result'
   if(m.left.includes(0))return m.confirmed.includes(uid)?'View pending result':'Review score'
-  if(m.move&&m.move.by!==uid&&m.move.options.some(t=>t.toMillis()>now))return 'Review new times'
+  if(!m.visits?.length&&m.move&&m.players.includes(m.move.by)&&m.move.by!==uid&&m.move.options?.some(t=>{
+    const at=t?.toMillis?.()
+    return at>now&&(!m.weekOf||inWeek(m.weekOf,at))
+  }))return 'Review new times'
   return m.at.toMillis()>now?'View booking':'Go to scoring'
 }
 // Draft only. Both players must still agree to the invitation.
