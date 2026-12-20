@@ -10,6 +10,8 @@ test('round tables count only verified wins through that round and never award p
     for(let round=1;round<=5;round++){
       const table=standingsThrough(review,round)
       assert.equal(table.total,round*3)
+      assert.equal(table.pending.length,table.total-table.counted)
+      assert.ok(table.pending.every(game=>game.round<=round&&game.winner===null))
       assert.equal(table.rows.reduce((n,r)=>n+r.points,0),table.counted*2)
       assert.ok(table.rows.every(r=>r.played<=round&&r.won+r.lost===r.played))
       assert.ok(!('cutoff' in table))
@@ -17,6 +19,19 @@ test('round tables count only verified wins through that round and never award p
     }
     for(const round of [0,1.5,6])assert.throws(()=>standingsThrough(review,round))
   }
+})
+
+test('round review isolates unresolved fixtures and clears them on correction',()=>{
+  const review=sampleReview('duplicate')
+  const [issue]=standingsThrough(review,5).pending
+  assert.equal(issue.status,'Check result confirmations')
+  assert.deepEqual([...issue.players].sort(),['B','D'])
+  if(issue.round>1)assert.deepEqual(standingsThrough(review,issue.round-1).pending,[])
+  assert.deepEqual(standingsThrough(sampleReview('confirmed'),5).pending,[])
+  const game=review.games[0]
+  game.status='Counted'
+  game.winner='outsider'
+  assert.equal(standingsThrough(review,1).pending[0].status,'Check winner')
 })
 
 test('private result examples withhold cutoff until every fixture counts',()=>{

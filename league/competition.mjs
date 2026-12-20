@@ -63,10 +63,12 @@ export function reviewCompetition(snapshot,links,records){
 export function standingsThrough({games,rows,rounds},round){
   if(!Number.isInteger(round)||round<1||round>rounds)throw Error('Invalid round.')
   const fixtures=games.filter(game=>game.round<=round)
-  const picks=new Map()
+  const picks=new Map(),pending=[]
   fixtures.forEach(({players,winner,status},i)=>{
     if(status==='Counted'&&players.includes(winner))picks.set(i,winner)
+    else pending.push({round:fixtures[i].round,players:[...players],winner:null,
+      status:status==='Counted'?'Check winner':status})
   })
   return {rows:projection(rows.map(row=>row.id).sort(),fixtures,picks),
-    counted:picks.size,total:fixtures.length}
+    counted:picks.size,total:fixtures.length,pending}
 }
