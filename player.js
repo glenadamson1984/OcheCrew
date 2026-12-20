@@ -318,7 +318,9 @@ async function showFixtures(approval){
             link.href=game.href
             link.textContent='Week of '+game.week+' · '+(game.won?'Won':'Lost')+' against '+game.opponent+' ↗'
             const row=document.createElement('p')
-            row.append(link,document.createElement('br'),game.average+' points per visit')
+            const finish=game.won?'Checkout '+game.checkout:game.remaining+' left'
+            row.append(link,document.createElement('br'),game.average+' points per visit · '+
+              game.visits+' visits · Highest visit '+game.highest+' · '+finish)
             history.append(row)
           }
           box.append(history)

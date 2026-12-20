@@ -236,9 +236,10 @@ export function personalWeekly(records,assignments,uid,now){
     points+=501-m.left[side]
     visits+=stats.count
     maximums+=stats.maximums
-    if(m.left[side]===0)bestFinish=Math.max(bestFinish,m.visits.at(-1))
+    const checkout=m.left[side]===0?m.visits.at(-1):null
+    if(checkout!==null)bestFinish=Math.max(bestFinish,checkout)
     games.push({week:m.weekOf,at:m.at.toMillis(),won:m.left[side]===0,
-      average:stats.average,
+      average:stats.average,visits:stats.count,highest:stats.high,checkout,remaining:m.left[side],
       opponent:m.names[1-side],href:'matches.html#fixture='+encodeURIComponent('wk_'+m.weeklyId)})
   }
   games.sort((a,b)=>b.at-a.at)

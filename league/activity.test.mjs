@@ -133,6 +133,8 @@ test('private weekly history requires the exact assigned opponents and week, reg
   assert.deepEqual([stats.played,stats.won,stats.lost],[2,1,1])
   assert.deepEqual(stats.recent.map(g=>g.opponent),['Ben','Ciara'])
   assert.deepEqual(stats.recent.map(g=>g.average),['0.0','167.0'])
+  assert.deepEqual(stats.recent.map(g=>[g.visits,g.highest,g.checkout,g.remaining]),
+    [[2,0,null,501],[3,180,141,0]])
   assert.deepEqual([stats.visits,stats.average,stats.maximums,stats.bestFinish],[5,'100.2',2,141])
   const loss=personalWeekly([latest],pairs,'a',now)
   assert.deepEqual([loss.average,loss.maximums,loss.bestFinish],['0.0',0,0])
@@ -146,6 +148,13 @@ test('private weekly history requires the exact assigned opponents and week, reg
     action:'Waiting for opponent confirmation',href:'matches.html#fixture=wk_one'}])
   assert.equal(personalWeekly(unsigned,pairs,'b',now).pending[0].action,'Review your score')
   assert.equal(stats.pending.length,0)
+})
+test('weekly breakdown shows the signed-in player’s finish or remaining score when the second thrower wins',()=>{
+  const match=leg('final',undefined,undefined,{names:['Amy','Ben'],
+    visits:[100,180,0,180,60,141],left:[341,0]})
+  const game=uid=>personalWeekly([match],[pair('final')],uid,now).recent[0]
+  assert.deepEqual([game('a').highest,game('a').checkout,game('a').remaining],[100,null,341])
+  assert.deepEqual([game('b').highest,game('b').checkout,game('b').remaining],[180,141,0])
 })
 test('invalid signatures require review even when the recorded visits are legal',()=>{
   for(const patch of [{confirmed:['a','a']},{confirmed:['other']},{confirmed:['b'],visits:[60],left:[441,501]}]){
