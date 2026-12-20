@@ -17,6 +17,17 @@ test('individual and combined calendars use the same optional display reminders'
   assert.throws(()=>fixtureCalendar('friendly',9000000,0,0,'15\r\nACTION:EMAIL'))
 })
 
+test('calendar notifications distinguish weekly bookings from friendlies without player details',()=>{
+  const records=['wk_island_2027-01-04_0','friendly'].map(id=>({id,data:()=>({
+    status:'accepted',confirmed:[],names:['PrivateAlias','OtherPlayer'],at:{toMillis:()=>9000000}
+  })}))
+  const {content}=upcomingCalendar(records,0,'both')
+  const alerts=content.split('\r\n').filter(s=>s.startsWith('DESCRIPTION:OcheCrew'))
+  assert.deepEqual(alerts,['Weekly pre-season match','Friendly or welcome match'].flatMap(label=>
+    [60,15].map(n=>'DESCRIPTION:OcheCrew - '+label+' in '+n+' minutes')))
+  assert.doesNotMatch(content,/PrivateAlias|OtherPlayer/)
+})
+
 test('late downloads keep each booking but skip alerts already due for that match',()=>{
   const now=Date.parse('2027-01-03T20:00:00Z')
   const records=[15,60,61].map(n=>({id:'wk_'+n,data:()=>({

@@ -665,11 +665,13 @@ function render(){
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
-        const link=node(card,'a','Save to calendar (.ics)')
+        const link=node(card,'a',m.prior?.length?'Save rearranged time (.ics)':'Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
         link.dataset.calendar=record.id
         node(card,'small','').setAttribute('data-alerts','')
-        node(card,'small','Includes a link to this match. Remove the calendar entry if the match is cancelled.')
+        node(card,'small',m.prior?.length?
+          'If you saved the previous booking for '+clock.format(m.prior.at(-1).toMillis())+', remove it from your calendar before saving this time.':
+          'Includes a link to this match. Remove the calendar entry if the match is cancelled.')
       }
     }else{
       const scores=node(card,'div','')
