@@ -49,7 +49,10 @@ export function introductionDraw(group,previous,options){
       repeats.filter(age=>age===0).length,
       repeats.length,
       fixtures.filter(g=>g.suggestedHour===null).length,
-      ...recent.slice(1).map((_,index)=>repeats.filter(age=>age===index+1).length)
+      ...recent.slice(1).map((_,index)=>repeats.filter(age=>age===index+1).length),
+      // Break remaining ties by giving more pairs a backup before adding third choices.
+      -fixtures.filter(g=>g.alternatives?.length>=1).length,
+      -fixtures.filter(g=>g.alternatives?.length>=2).length
     ]
     const difference=lowest?cost.findIndex((value,index)=>value!==lowest[index]):-1
     if(!lowest||(difference>=0&&cost[difference]<lowest[difference])){best=i;lowest=cost}

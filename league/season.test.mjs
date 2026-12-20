@@ -104,6 +104,19 @@ test('a shrinking introduction roster avoids consecutive byes and respects share
   const draw=schedule(group,introductionDraw(group,history))
   assert.ok(!draw.byes.includes('c'))
 })
+test('equally fair introduction draws prefer backup times that are still free for both players',()=>{
+  const roster=players.map(({uid,...rest},i)=>({...rest,uid,
+    hours:(i<2?'110':'101').padEnd(168,'0')}))
+  const [group]=cycle(seedGroups(roster),roster).divisions
+  const options={weekOf:'2027-01-04'}
+  const draw=()=>schedule(group,introductionDraw(group,[],options),options).fixtures
+  assert.deepEqual(draw().map(g=>g.players.join('')).sort(),['ab','cd'])
+  assert.ok(draw().every(g=>g.alternatives.length===1))
+  options.reserved=new Map([['a',new Set([Date.parse('2027-01-04T01:00Z')])],
+    ['c',new Set([Date.parse('2027-01-04T02:00Z')])]])
+  assert.ok(draw().every(g=>g.startsAt&&!g.alternatives.length))
+  assert.equal(introductionDraw(group,[],options),1)
+})
 test('a changed introduction roster avoids immediate rematches and prefers the oldest repeat',()=>{
   const [group]=cycle(seedGroups(players),players).divisions
   const history=[1,2,3].map(rotation=>({
