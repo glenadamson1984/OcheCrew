@@ -9,9 +9,9 @@ export function inFixtureWeek(monday,instant){
   return day>=monday&&day<weekOffset(monday,1)
 }
 
-// Private review only. A future trusted publisher must reserve each result ID
-// atomically across seasons before invitations go out. This browser calculation
-// cannot grant authority, change a schedule or label existing friendlies.
+// Private review only. The trusted publisher must commit the entire reservation
+// set from scripts/season-reservations.mjs before inviting players. This browser
+// calculation cannot grant authority, change a schedule or label friendlies.
 export function competitionPlan({phase,seasonId,ids,county,bestOf,firstMonday,event}){
   if(phase!=='competitive'||typeof seasonId!=='string'||!seasonId.trim())
     throw Error('Choose an explicit competitive season.')

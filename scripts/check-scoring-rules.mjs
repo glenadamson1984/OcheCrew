@@ -6,6 +6,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import {checkout,visit} from '../score.mjs'
 import {weekBounds} from '../availability.mjs'
+import {prepareSeason} from './season-reservations.mjs'
 
 const project='demo-ochecrew'
 const port='18739'
@@ -38,6 +39,29 @@ async function write(path,data,uid,expected=200){
 try{
   for(let i=0;i<150&&!log.includes('Dev App Server is now running')&&child.exitCode===null;i++)await wait(100)
   assert.match(log,/Dev App Server is now running/)
+  const season=seasonId=>prepareSeason(project,{phase:'competitive',seasonId,county:null,
+    ids:['a','b','c'],firstMonday:'2027-03-22',bestOf:1})
+  const commit=payload=>fetch(base.slice(0,-1)+':commit',{method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},body:JSON.stringify(payload)})
+  const drafts=[season('spring'),season('summer')]
+  // Force the last reservation to collide. Neither the losing season nor its
+  // earlier reservations should survive a failed commit.
+  const shared=drafts[0].writes.at(-1).update
+  const collision=drafts[1].writes.at(-1).update
+  collision.name=shared.name
+  collision.fields.resultId=shared.fields.resultId
+  const attempts=await Promise.all(drafts.map(commit))
+  assert.equal(attempts.filter(r=>r.ok).length,1)
+  const loser=attempts.findIndex(r=>!r.ok)
+  assert.equal((await attempts[loser].json()).error.status,'ALREADY_EXISTS')
+  for(const [i,draft] of drafts.entries()){
+    for(const {update} of draft.writes.slice(0,-1)){
+      const res=await fetch(base+update.name.split('/documents/')[1],{headers:{Authorization:'Bearer owner'}})
+      assert.equal(res.status,i===loser?404:200)
+    }
+  }
+  assert.equal((await commit(season(loser===0?'summer':'spring'))).ok,false)
+  console.log('Passed concurrent season reservations, rollback and duplicate season rejection')
   const now=Date.now(),players=['a','b']
   const game={status:'accepted',at:new Date(now-120000),players,visits:[],left:[501,501],confirmed:[]}
   // A cross-county welcome requires both opt-ins and a completed, jointly confirmed leg.
