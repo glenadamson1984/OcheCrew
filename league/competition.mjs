@@ -1,6 +1,6 @@
 import {countyRound} from './round.mjs'
 import {confirmedStandings} from './standings.mjs'
-import {weekOffset} from './season.mjs'
+import {weekOffset,projection} from './season.mjs'
 
 const irishDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'})
 export function inFixtureWeek(monday,instant){
@@ -53,7 +53,20 @@ export function reviewCompetition(snapshot,links,records){
     if(!inFixtureWeek(game.monday,link.startedAt))
       blocked.set(game.resultId,link.startedAt==null?'Start unverified':'Outside fixture week')
   }
-  const {review,...result}=confirmedStandings(plan,records,blocked)
+  const {review,winners,...result}=confirmedStandings(plan,records,blocked)
   return {...result,rounds:plan.rounds,byes:plan.byes,
-    games:plan.fixtures.map(({round,players},i)=>({round,players,status:review[i]}))}
+    games:plan.fixtures.map(({round,players,monday},i)=>({round,players,monday,status:review[i],winner:winners[i]}))}
+}
+
+// Rebuild from currently verified winners, including corrections to earlier rounds.
+// Partial tables deliberately have no qualifying places.
+export function standingsThrough({games,rows,rounds},round){
+  if(!Number.isInteger(round)||round<1||round>rounds)throw Error('Invalid round.')
+  const fixtures=games.filter(game=>game.round<=round)
+  const picks=new Map()
+  fixtures.forEach(({players,winner,status},i)=>{
+    if(status==='Counted'&&players.includes(winner))picks.set(i,winner)
+  })
+  return {rows:projection(rows.map(row=>row.id).sort(),fixtures,picks),
+    counted:picks.size,total:fixtures.length}
 }

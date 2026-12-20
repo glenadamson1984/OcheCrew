@@ -83,5 +83,6 @@ export function confirmedStandings({phase,ids,fixtures,county,event},records,blo
   const outstanding=fixtures.length-picks.size
   const complete=ids.length>=2&&!outstanding&&pairs.size===ids.length*(ids.length-1)/2
   const local=Number.isInteger(county)&&county>=0&&county<32
-  return {rows,outstanding,complete,review,cutoff:event==='county-qualifier'&&local&&complete?countyCutoff(rows):null}
+  const winners=fixtures.map((_,i)=>picks.get(i)??null)
+  return {rows,outstanding,complete,review,winners,cutoff:event==='county-qualifier'&&local&&complete?countyCutoff(rows):null}
 }

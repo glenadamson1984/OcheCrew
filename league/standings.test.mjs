@@ -2,6 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {confirmedStandings} from './standings.mjs'
 import {sampleReview} from './review-demo.mjs'
+import {standingsThrough} from './competition.mjs'
+
+test('round tables count only verified wins through that round and never award places',()=>{
+  for(const mode of ['pending','confirmed','invalid','weekly','tie','unknown','late']){
+    const review=sampleReview(mode)
+    for(let round=1;round<=5;round++){
+      const table=standingsThrough(review,round)
+      assert.equal(table.total,round*3)
+      assert.equal(table.rows.reduce((n,r)=>n+r.points,0),table.counted*2)
+      assert.ok(table.rows.every(r=>r.played<=round&&r.won+r.lost===r.played))
+      assert.ok(!('cutoff' in table))
+      if(round===5)assert.deepEqual(table.rows,review.rows)
+    }
+    for(const round of [0,1.5,6])assert.throws(()=>standingsThrough(review,round))
+  }
+})
 
 test('private result examples withhold cutoff until every fixture counts',()=>{
   assert.equal(sampleReview('late').status,'Outside fixture week')

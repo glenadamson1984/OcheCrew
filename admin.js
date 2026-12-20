@@ -387,7 +387,7 @@ async function dashboard(user){
   }
   $('week').selectedIndex=1
   mentorDemo($('mentorCount'),$('mentorPlan'))
-  showReviewDemo($('reviewScenario'),$('reviewOutcome'),$('reviewRows'),$('reviewSchedule'))
+  showReviewDemo($('reviewScenario'),$('reviewOutcome'),$('reviewRows'),$('reviewSchedule'),$('reviewRound'),$('roundCount'))
   $('example').ontoggle=()=>{
     if(!$('example').open||$('demoCycle').childElementCount)return
     const sample=['A','B','C','D','E','F'].map((uid,i)=>({uid,level:['League player','Pub player','New player'][Math.floor(i/2)],hours:'0'.repeat(168)}))

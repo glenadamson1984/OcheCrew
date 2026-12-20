@@ -1,4 +1,4 @@
-import {competitionPlan,reviewCompetition} from './competition.mjs'
+import {competitionPlan,reviewCompetition,standingsThrough} from './competition.mjs'
 import {weekOffset} from './season.mjs'
 
 // Isolated example. No database reads, player data, or publishing controls.
@@ -26,14 +26,15 @@ export function sampleReview(scenario){
     if(mode==='weekly')result.weeklyId='example-weekly'
     records.push({id:resultId,data:()=>result})
   }
-  const {rows,games,outstanding,cutoff}=reviewCompetition(snapshot,links,records)
-  return {rows,games,status:games[focus].status,accepted:fixtures.length-outstanding,cutoff,
+  const {rows,games,outstanding,cutoff,rounds}=reviewCompetition(snapshot,links,records)
+  return {rows,games,rounds,status:games[focus].status,accepted:fixtures.length-outstanding,cutoff,
     monday:fixtures[focus].monday,start:links.find(link=>link.slot===fixtures[focus].slot)?.startedAt}
 }
 
-export function showReviewDemo(select,summary,list,schedule){
+export function showReviewDemo(select,summary,list,schedule,limit,count){
   function update(){
-    const {rows,status,accepted,cutoff,games,monday,start}=sampleReview(select.value)
+    const review=sampleReview(select.value)
+    const {status,accepted,cutoff,games,monday,start,rounds}=review
     const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
     const calendar=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',month:'short',day:'numeric'})
     const date=value=>calendar.format(Date.parse(value+'T12:00Z'))
@@ -44,26 +45,31 @@ export function showReviewDemo(select,summary,list,schedule){
     const period='Week of '+date(monday)+' · Deadline before '+date(weekOffset(monday,1))+' at 00:00 (Ireland). '
     summary.textContent='B v D · '+status+' · '+accepted+' of 15 results counted. '+period+
       (start?'Started '+clock.format(start)+'. ':'')+outcome
+    const round=Number(limit.value)||rounds
+    const {rows,counted,total}=standingsThrough(review,round)
+    count.textContent=counted+' of '+total+' fixtures counted through round '+round+
+      (round===rounds?'.':' · Interim table only. The qualifying decision above uses all rounds.')
     list.replaceChildren(...rows.map(row=>{
       const item=document.createElement('li')
-      item.textContent='Player '+row.id+' · '+row.played+' played · '+row.won+' won · '+row.points+' points'
+      item.textContent='Player '+row.id+' · '+row.played+' played · '+row.won+' won · '+row.lost+' lost · '+row.points+' points'
       item.value=row.rank
       return item
     }))
     schedule.replaceChildren()
-    for(const {round,players,status} of games){
+    for(const {round,players,status,winner,monday} of games){
       if(schedule.childElementCount<round){
         const group=document.createElement('article')
         const heading=document.createElement('h3')
-        heading.textContent='Round '+round
+        heading.textContent='Round '+round+' · Week of '+date(monday)
         group.append(heading)
         schedule.append(group)
       }
       const line=document.createElement(status==='Counted'?'p':'strong')
-      line.textContent=[...players].sort().join(' v ')+' · '+status
+      line.textContent=[...players].sort().join(' v ')+' · '+(winner?'Player '+winner+' won':status)
       schedule.lastElementChild.append(line)
     }
   }
   select.onchange=update
+  limit.onchange=update
   update()
 }
