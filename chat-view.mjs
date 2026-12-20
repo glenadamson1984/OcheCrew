@@ -106,6 +106,7 @@ export function conversation(store,{title,uid,other,key,closes}){
     unsubscribe?.()
     observer?.disconnect()
     cache.clear()
+    rows=[]
     input.value=''
     list.replaceChildren()
     input.disabled=send.disabled=true
@@ -139,7 +140,11 @@ export function conversation(store,{title,uid,other,key,closes}){
     if(!visible.length){retry.hidden=true;add(list,'p','No messages yet.');return}
     retry.disabled=true
     const results=await Promise.allSettled(visible.map(row=>cache.get(row.id)??store.read(row.id)))
-    if(rev!==revision||stopped||!panel.open||document.hidden||!visibleLog)return
+    if(rev!==revision||stopped)return
+    // A suspended tab can finish its reads before the deadline timer runs.
+    // Recheck both expiry and weekly closure before displaying or marking anything read.
+    if(Date.now()>=wake)return draw()
+    if(!panel.open||document.hidden||!visibleLog)return
     const fragment=document.createDocumentFragment()
     let complete=true
     visible.forEach((row,i)=>{
