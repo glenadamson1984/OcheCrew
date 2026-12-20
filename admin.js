@@ -677,14 +677,16 @@ form.onsubmit=async e=>{
       $('publish').onclick=null
       return
     }
+    if(preview.restart)add($('season'),'p',preview.restart)
     $('publish').hidden=!pairs.length
     $('publish').onclick=async()=>{
-      if(!confirm('Have you excluded test players? Publish '+pairs.length+' '+(preview.mode==='intro'?'Introduction League':'ability division')+' pairings for the week of '+weekOf+'?'))return
+      const reminder=preview.restart?preview.restart+'\n\n':''
+      if(!confirm(reminder+'Have you excluded test players? Publish '+pairs.length+' '+(preview.mode==='intro'?'Introduction League':'ability division')+' pairings for the week of '+weekOf+'?'))return
       lock(true)
       try{
         const fresh=await plan()
         if(fresh.warning)throw Error(fresh.warning)
-        if(fresh.key!==key||fresh.round!==round||fresh.mode!==preview.mode||fresh.rotation!==preview.rotation||
+        if(fresh.restart!==preview.restart||fresh.key!==key||fresh.round!==round||fresh.mode!==preview.mode||fresh.rotation!==preview.rotation||
           JSON.stringify(fresh.pairs)!==JSON.stringify(pairs)||fresh.bye!==bye||
           JSON.stringify(fresh.byeIds)!==JSON.stringify(preview.byeIds)||
           JSON.stringify(fresh.seeds)!==JSON.stringify(preview.seeds))throw Error('Week, roster or availability changed. Preview the round again.')

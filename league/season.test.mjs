@@ -2,6 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening,introductionDraw} from './season.mjs'
 
+test('round one flags a new roster after divisions without warning on introduction draws',()=>{
+  const restart=previous=>reviewOpening('2027-01-04',1,null,previous).restart
+  assert.match(restart({mode:'divisions',round:2}),/new division cycle.*round 3/)
+  assert.doesNotMatch(restart({mode:'divisions',round:999}),/1000/)
+  assert.equal(restart({mode:'intro',round:1}),undefined)
+  assert.equal(restart(null),undefined)
+})
+
 test('division preview retains the roster but blocks skipped rounds and mixed cycles across New Year',()=>{
   const start='2026-12-28'
   const saved={start,weekOf:start,round:1,mode:'divisions',seeds:[{name:'Red',ids:['a','b','c']}]}

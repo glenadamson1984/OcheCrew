@@ -63,6 +63,11 @@ export function introductionDraw(group,previous,options){
 // Later rounds can be explored with today's pool, but publishing must never
 // silently reseed a cycle when its opening week is missing or incomplete.
 export function reviewOpening(start,round,saved,previous){
+  if(round===1&&previous?.mode==='divisions'){
+    const next=Number.isInteger(previous.round)&&previous.round>0&&previous.round<999?
+      ' To continue the previous cycle, check whether round '+(previous.round+1)+' is due.':''
+    return {fixed:false,warning:'',restart:'Round 1 starts a new division cycle using the current roster.'+next}
+  }
   if(round===1)return {fixed:false,warning:''}
   if(saved?.mode==='intro')throw Error('Start the ability divisions with round 1. Introduction weeks have their own draw.')
   if(saved&&(saved.round!==1||saved.weekOf!==start||saved.start!==start))
