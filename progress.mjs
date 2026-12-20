@@ -4,12 +4,13 @@ import {confirmedLeg} from './score.mjs'
 // winning visit may be shorter than three darts. Do not infer dart counts.
 function summarise(legs){
   let visits=0,points=0,high=0,tons=0,big=0,maximums=0,wins=0,bestFinish=0
-  let scoring=0,scoringPoints=0,closing=0
+  let scoring=0,scoringPoints=0,closing=0,bestLeg=null
   for(const {match,side} of legs){
-    let left=501
+    let left=501,turns=0
     for(let i=side;i<match.visits.length;i+=2){
       const n=match.visits[i]
       visits++
+      turns++
       points+=n
       high=Math.max(high,n)
       if(n>=100)tons++
@@ -18,10 +19,14 @@ function summarise(legs){
       if(left>170){scoring++;scoringPoints+=n}
       else closing++
       left-=n
-      if(left===0){wins++;bestFinish=Math.max(bestFinish,n)}
+      if(left===0){
+        wins++
+        bestFinish=Math.max(bestFinish,n)
+        bestLeg=Math.min(bestLeg??turns,turns)
+      }
     }
   }
-  return {legs:legs.length,visits,wins,high,tons,big,maximums,bestFinish,closing,
+  return {legs:legs.length,visits,wins,high,tons,big,maximums,bestFinish,bestLeg,closing,
     average:visits?points/visits:null,scoringAverage:scoring?scoringPoints/scoring:null}
 }
 
@@ -39,13 +44,18 @@ export function progress(matches,uid){
 }
 
 export function renderProgress(box,stats){
-  const {all,latest,previous}=stats
+  const {latest,previous}=stats
+  const selection=box.querySelector('select')?.value
   box.replaceChildren()
   const add=(parent,tag,text)=>{
     const node=document.createElement(tag)
     node.textContent=text
     parent.append(node)
     return node
+  }
+  if(!stats.all.legs){
+    add(box,'p','Confirm a leg with your opponent to see your progress.')
+    return
   }
   const trend=add(box,'p','')
   if(previous){
@@ -54,21 +64,40 @@ export function renderProgress(box,stats){
       (delta===0?'Level with':Math.abs(delta).toFixed(1)+(delta>0?' above':' below'))+
       ' the previous five ('+previous.average.toFixed(1)+').'
   }else{
-    const n=10-all.legs
+    const n=10-stats.all.legs
     trend.textContent='Confirm '+n+' more '+(n===1?'leg':'legs')+' to compare your last five with the previous five.'
   }
+  const label=add(box,'label','Compare your scoring')
+  const period=add(label,'select','')
+  period.add(new Option('All confirmed legs','all'))
+  if(stats.all.legs>5)period.add(new Option('Last five legs','latest'))
+  if(previous)period.add(new Option('Previous five legs','previous'))
+  if(period.length===1)label.hidden=true
+  if([...period.options].some(option=>option.value===selection))period.value=selection
+  const panel=add(box,'div','')
+  panel.setAttribute('aria-live','polite')
+  function update(){
+    panel.replaceChildren()
+    renderBreakdown(panel,stats[period.value],period.selectedOptions[0].text,add)
+  }
+  period.onchange=update
+  update()
+  add(box,'p','A 180 counts towards both 100+ and 140+. These figures are private and don’t award league points.')
+  const link=add(box,'a','Practise two-dart finishes ↗')
+  link.href='/darts-practice.html'
+}
+
+function renderBreakdown(box,group,title,add){
   const grid=add(box,'dl','')
   for(const [title,value] of [
-    ['Legs won',all.wins+' / '+all.legs],['Best checkout',all.bestFinish||'—'],
-    ['100+ visits',all.tons],['140+ visits',all.big],['180s',all.maximums],['Highest visit',all.high]
+    ['Legs won',group.wins+' / '+group.legs],['Best checkout',group.bestFinish||'—'],
+    ['100+ visits',group.tons],['140+ visits',group.big],['180s',group.maximums],['Highest visit',group.high],
+    ['Total visits',group.visits],['Best win',group.bestLeg?group.bestLeg+' visits':'—']
   ]){
     const item=add(grid,'div','')
     add(item,'dt',title)
     add(item,'dd',value)
   }
-  add(box,'p','All confirmed legs · '+all.average.toFixed(1)+' points per visit overall. Visits starting above 170 averaged '+all.scoringAverage.toFixed(1)+'.')
-  if(all.closing)add(box,'p','From 170 or below, you finished on '+all.wins+' of '+all.closing+' visits. This counts visits, including busts. Individual attempts at doubles aren’t recorded.')
-  add(box,'p','A 180 counts towards both 100+ and 140+. These figures are private and don’t award league points.')
-  const link=add(box,'a','Practise two-dart finishes ↗')
-  link.href='/darts-practice.html'
+  add(box,'p',title+' · '+group.average.toFixed(1)+' points per visit overall. Visits starting above 170 averaged '+group.scoringAverage.toFixed(1)+'.')
+  if(group.closing)add(box,'p','From 170 or below, you finished on '+group.wins+' of '+group.closing+' visits. This counts visits, including busts. Individual attempts at doubles aren’t recorded.')
 }

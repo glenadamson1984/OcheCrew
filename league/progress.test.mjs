@@ -12,11 +12,13 @@ test('progress counts closing visits including busts and separates player stats'
   assert.equal(previous,null)
   assert.equal(all.wins,2)
   assert.equal(all.bestFinish,170)
+  assert.equal(all.bestLeg,3)
   assert.equal(all.closing,3)
   assert.equal(all.scoringAverage,691/4)
   assert.equal(all.average,1002/7)
   assert.deepEqual([all.tons,all.big,all.maximums],[6,6,3])
   const other=progress([leg(1),leg(2,false)],'b').all
+  assert.equal(other.bestLeg,null)
   assert.deepEqual([other.tons,other.big,other.maximums,other.closing,other.wins],[5,3,1,0,0])
 })
 test('compare the newest two sets of five by visit, ignoring outsiders and invalid results',()=>{
@@ -24,6 +26,8 @@ test('compare the newest two sets of five by visit, ignoring outsiders and inval
   const {all,latest,previous}=progress([...games,{...leg(12),confirmed:['a']},{...leg(13),left:[0,501]}, {...leg(14),at:null}],'a')
   assert.equal(all.legs,11)
   assert.equal(previous.average,501/4)
+  assert.equal(previous.bestLeg,4)
+  assert.equal(latest.bestLeg,3)
   assert.equal(latest.average,167)
   assert.equal(progress(games.slice(0,9),'a').previous,null)
   assert.equal(progress(games,'outsider').all.legs,0)
