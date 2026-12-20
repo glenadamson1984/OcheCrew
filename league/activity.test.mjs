@@ -125,6 +125,24 @@ test('agreed weekly starts enter review at 15 minutes or Irish close without tre
   assert.equal(unstartedBookings([last],included,now).length,0)
   assert.equal(unstartedBookings([last],included,now+1000)[0].closed,true)
 })
+test('admin waiting progress keeps the agreed review time despite pending or invalid changes',()=>{
+  const stamp=t=>({toMillis:()=>t})
+  const at=now-3600000
+  const progress=(when,by='a',option=now)=>waitingProgress([leg('move',undefined,undefined,{
+    confirmed:[],visits:[],left:[501,501],at:stamp(at),move:{by,options:[stamp(option)]}
+  })],included,['a','b'],when)
+  assert.match(progress(at).get('a').label,/Waiting for a new time/)
+  assert.match(progress(at+899999).get('b').label,/Needs to review/)
+  for(const row of progress(at+900000).values()){
+    assert.match(row.label,/Check with both players .*Time change pending/)
+    assert.equal(row.at,at)
+    assert.equal(row.priority,3)
+  }
+  assert.equal(progress(at,'other').get('b').label,'Start time reached')
+  assert.equal(progress(at,'a',now+1000).get('a').label,'Start time reached')
+  assert.doesNotMatch(progress(now).get('a').label,/pending/)
+  assert.match(progress(now+1000).get('a').label,/Week closed/)
+})
 test('late bookings distinguish future rearrangement offers from the agreed start',()=>{
   const stamp=t=>({toMillis:()=>t})
   const at=now-3600000,check=now-1800000

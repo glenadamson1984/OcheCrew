@@ -153,7 +153,9 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
     if(!end||!['accepted','invited'].includes(m.status)||m.players?.length!==2||
       !m.players.every(id=>included.has(id)))continue
     const invited=m.status==='invited'
-    const options=invited?times(m,now).filter(t=>t<end&&t>=weekBounds(m.weekOf)[0]):[]
+    const options=invited?times(m,now):[]
+    const changing=!invited&&m.players.includes(m.move?.by)&&moveTimes(m,now).length>0
+    const reviewAt=m.visits?.length===0?reviewAfter(m):null
     const at=options.length?Math.min(...options):m.at.toMillis()
     for(const id of m.players){
       const previous=result.get(id)
@@ -175,10 +177,13 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
         label='Scoring started';priority=3
       }else if(now>=end){
         label='Week closed without a score';priority=0
-      }else if(m.move?.options.some(t=>t.toMillis()>now)){
+      }else if(reviewAt!==null&&now>=reviewAt){
+        label='No score after 15 minutes · Check with both players'+(changing?' · Time change pending':'')
+        priority=3
+      }else if(changing){
         label=m.move.by===id?'Waiting for a new time to be accepted':'Needs to review a time change'
       }else if(now>=at){
-        label=now>=reviewAfter(m)?'No score after 15 minutes · Check with both players':'Start time reached'
+        label='Start time reached'
         priority=3
       }else{
         label='Booked';priority=1
@@ -201,8 +206,7 @@ export function unstartedBookings(records,included,now){
       m.players?.length!==2||m.players[0]===m.players[1]||!m.players.every(id=>included.has(id)))continue
     if(now<end&&now<reviewAfter(m))continue
     const at=m.at.toMillis()
-    const options=now<end&&m.players.includes(m.move?.by)&&Array.isArray(m.move?.options)
-      ?m.move.options.map(t=>t?.toMillis?.()).filter(t=>Number.isSafeInteger(t)&&t>now&&t<end):[]
+    const options=now<end&&m.players.includes(m.move?.by)?moveTimes(m,now):[]
     const pending=options.length?{replyBy:m.players.find(id=>id!==m.move.by),earliest:Math.min(...options)}:null
     rows.set(record.id,{ref:record.id,week:m.weekOf,at,players:m.players,closed:now>=end,pending})
   }
