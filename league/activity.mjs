@@ -42,9 +42,11 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   const upcoming=assignments.filter(pair=>pair.players.includes(uid)&&
     (!firstWeek||pair.weekOf>firstWeek)&&weekBounds(pair.weekOf)[1]>now)
   const assigned=upcoming.length>0
-  // A result already signed by this player must not hide a later pairing.
+  // Keep a final Sunday offer actionable until its start, even after new slots close.
   const candidates=weekly.filter(m=>(!firstWeek||m.weekOf>firstWeek)&&!missedStart(m,now))
-  const waitingOnly=m=>m.left.includes(0)&&m.confirmed?.includes(uid)&&!invalidConfirmations(m)
+  const waitingOnly=m=>m.status==='invited'?
+    noWeeklySlotsLeft(m,now)&&!times(m,now).length:
+    m.left.includes(0)&&m.confirmed?.includes(uid)&&!invalidConfirmations(m)
   const latest=candidates.at(-1)
   const newerPair=latest&&upcoming.some(pair=>pair.weekOf>latest.weekOf)
   const match=candidates.find(m=>!waitingOnly(m))??(newerPair?null:latest)

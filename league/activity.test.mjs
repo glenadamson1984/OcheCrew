@@ -254,6 +254,20 @@ test('weekly invitation guidance distinguishes sender, recipient, alternatives a
   assert.equal(step('b',{status:'cancelled'})[4],'matches.html#weekly')
   assert.equal(firstMatchStep([invite({status:'cancelled'})],'b',true,[],now)[4],'#edit')
 })
+test('an exhausted Sunday invitation gives way to the next draw only once its last option expires',()=>{
+  const last=Date.parse('2027-03-28T22:00Z') // 23:00 in Ireland after the clock change
+  const offer={status:'invited',visits:[],confirmed:[],left:[501,501]}
+  const sunday=leg('sun',undefined,undefined,{...offer,alternatives:[{toMillis:()=>last}]})
+  const next=leg('next',undefined,'2027-03-29',offer)
+  const pairs=[pair('sun'),pair('next','2027-03-29'),pair('prior','2027-03-15')]
+  for(const prior of [[],[leg('prior',undefined,'2027-03-15')]]){
+    const step=(time,more=[])=>firstMatchStep([...prior,sunday,...more],'b',true,pairs,time)
+    assert.equal(step(last-1,[next])[4],'matches.html#fixture=wk_sun')
+    assert.equal(step(last)[4],'matches.html#weekly')
+    assert.equal(step(last,[next])[4],'matches.html#fixture=wk_next')
+    assert.equal(step(last,[next])[0],prior.length?5:2)
+  }
+})
 test('first match guide separates approval, invitations, play and mutual confirmation',()=>{
   const step=(docs,approved=true,assigned=true)=>firstMatchStep(docs,'a',approved,assigned?[pair('a'),pair('b','2027-03-15')]:[],now)
   assert.equal(step([],false)[0],1)
