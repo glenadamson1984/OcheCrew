@@ -246,6 +246,8 @@ function showForm(legs){
   strip.lastElementChild?.click()
 }
 let summaryRequest=0
+// Only replace a suggestion while it is still untouched. Never store chat text.
+const suggestedDrafts=new WeakSet()
 function welcomeMessage(){
   const choices=Array.from($('welcomeChoices').querySelectorAll('input:checked'),el=>el.value)
   return ['Hi, I’d like to arrange a welcome leg. My player name is '+saved.alias+'.',
@@ -259,7 +261,10 @@ function updateWelcomeEmail(){
 function checkWelcomeTimes(){
   const stale=Array.from($('welcomeChoices').querySelectorAll('input:checked')).filter(el=>Number(el.dataset.at)<Date.now()+60000)
   if(!stale.length)return true
-  for(const el of stale)el.checked=false
+  for(const el of stale){
+    el.checked=false
+    el.disabled=true
+  }
   updateWelcomeEmail()
   $('welcomeDraftStatus').textContent='A selected time is too close or has passed. Check your remaining choices or refresh the player area for new times.'
   return false
@@ -277,8 +282,13 @@ if($('draftWelcomeChat'))$('draftWelcomeChat').onclick=()=>{
     status.textContent='Shorten your message by '+(text.length-500)+' characters to fit in chat.'
     return
   }
-  if(!input.value.trim())input.value=text
-  else if(input.value!==text){
+  if(!input.value.trim()||suggestedDrafts.has(input)){
+    input.value=text
+    if(!suggestedDrafts.has(input)){
+      suggestedDrafts.add(input)
+      input.addEventListener('input',()=>suggestedDrafts.delete(input),{once:true})
+    }
+  }else if(input.value!==text){
     status.textContent='You already have a chat draft. Review or clear it before adding your times.'
     return
   }
