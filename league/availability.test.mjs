@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {available,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
+import {available,repeatedIrishHour,times,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
@@ -111,6 +111,16 @@ test('alternative suggestions favour distinct Irish dates and never duplicate th
   assert.deepEqual(suggestExtras(monday,[monday,later,midnight,next]),[midnight,next])
   assert.deepEqual(suggestExtras(monday,[later,later,midnight]),[midnight,later])
   assert.deepEqual(suggestExtras(monday,[monday]),[])
+})
+test('new hourly offers skip both repeated Irish hours while existing bookings keep their instant',()=>{
+  const first=Date.parse('2027-10-31T00:00Z'),hour=3600000,now=first-hour
+  const all='1'.repeat(168),second=first+hour,after=second+hour
+  assert.deepEqual([now,first,second,after].map(repeatedIrishHour),[false,true,true,false])
+  assert.equal(welcomeSlots(all,all,[],now)[0],after)
+  const pair={weekOf:'2027-10-25',at:slot(first),alternatives:[slot(second),slot(after)]}
+  assert.deepEqual(weeklySlots(pair,all,[],now),[after])
+  for(const at of [first,second])assert.deepEqual(times({status:'accepted',at:slot(at)},now),[at])
+  assert.equal(repeatedIrishHour(Date.parse('2027-03-28T01:00Z')),false)
 })
 test('Irish saved hours use local time through winter and summer',()=>{
   assert.equal(available(hours,monday),true)

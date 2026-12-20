@@ -131,7 +131,7 @@ export function weeklySlots(pair,hours,matches,now,uid){
   const slots=new Set()
   for(const item of [pair.at,...(pair.alternatives||[])]){
     const at=item?.toMillis?.()
-    if(!Number.isFinite(at)||at<now+60000||at%3600000!==0)continue
+    if(!Number.isFinite(at)||at<now+60000||at%3600000!==0||repeatedIrishHour(at))continue
     const elapsed=Date.parse(dateKey.format(at))-Date.parse(pair.weekOf)
     if(elapsed>=0&&elapsed<7*86400000&&available(hours,at)&&!overlaps(reserved,at))slots.add(at)
   }
@@ -175,7 +175,7 @@ export function welcomeSlots(hostHours,guestHours,fixtures,now,participants=[]){
   const choices=[]
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
-    if(available(hostHours,at)&&available(guestHours,at)&&!overlaps(busy,at))choices.push(at)
+    if(available(hostHours,at)&&available(guestHours,at)&&!overlaps(busy,at)&&!repeatedIrishHour(at))choices.push(at)
   }
   return choices.length?[choices[0],...suggestExtras(choices[0],choices)]:[]
 }
@@ -195,6 +195,12 @@ export function suggestExtras(first,candidates){
 }
 
 const localSlot=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',weekday:'short',hour:'2-digit',hourCycle:'h23'})
+// Skip both occurrences when offering hourly slots during the autumn clock
+// change. Existing bookings keep their original absolute timestamps.
+export function repeatedIrishHour(at){
+  const slot=localSlot.format(at)
+  return localSlot.format(at-3600000)===slot||localSlot.format(at+3600000)===slot
+}
 export function available(hours,at){
   const parts=localSlot.formatToParts(at)
   const day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.find(p=>p.type==='weekday').value)

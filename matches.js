@@ -11,7 +11,7 @@ import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,clos
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {available,times,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
+import {available,repeatedIrishHour,times,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
 
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
@@ -41,7 +41,7 @@ function fillTimes(select,ignoreId,weekOf){
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
     if(at>=end||at>=now+31*24*hour)break
-    if(overlaps(reserved,at))continue
+    if(overlaps(reserved,at)||repeatedIrishHour(at))continue
     const group=available(profile.hours,at)?preferred:other
     group.append(new Option(clock.format(at),String(at)))
   }
