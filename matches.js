@@ -922,6 +922,19 @@ async function start(){
   const mine=query(fixtures,where('players','array-contains',uid))
   let generation=0,unsubscribe,failed=false
   const current=()=>!sessionEnded&&!failed&&auth.currentUser?.uid===uid
+  function openRequestedFixture(){
+    if(!requested||syncWarning||document.querySelector('main').hidden)return
+    const id=requested
+    requested=null
+    if(!focusFixture(id))notice('This booking is unavailable. Check that you’re signed in with the right player account.')
+    else if(!busy)notice('')
+  }
+  // Calendar and phone links can reuse an open tab without reloading the page.
+  window.addEventListener('hashchange',()=>{
+    if(!current())return
+    requested=fixtureFromHash(location.hash)
+    openRequestedFixture()
+  })
   function offline(){
     if(!current())return
     generation++
@@ -966,13 +979,7 @@ async function start(){
       if(section.childElementCount||location.hash==='#weekly')section.scrollIntoView()
     }
     if(!busy)notice('')
-    if(requested){
-      if(focusFixture(requested))requested=null
-      else{
-        requested=null
-        notice('This booking is unavailable. Check that you’re signed in with the right player account.')
-      }
-    }
+    openRequestedFixture()
   }
   window.addEventListener('offline',offline)
   window.addEventListener('online',listen)
