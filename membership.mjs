@@ -91,5 +91,9 @@ export function showMembership(box,stats,grant,now){
   add('p','Payments are off. Friendlies and personal stats are open to everyone during the pilot.')
   const preview=planAccess(state)
   add('p',preview.rankings?'Pro includes county rankings when published.':'County rankings · Planned Pro feature. Rankings haven’t opened yet.')
-  add('a','Compare Free and Pro ↗').href='membership.html'
+  if(state.pro)add('a','Compare Free and Pro ↗').href='membership.html'
+  else{
+    add('p','Pro upgrades available from 1 January 2027.')
+    add('a','View Pro details ↗').href='membership.html#pro'
+  }
 }

@@ -30,6 +30,13 @@ test('discovery files include public pages and exclude account and demo pages',(
   assert.match(read('index.html').split('</head>')[0],/<head>\s*<meta charset="utf-8">\s*<meta name="google-site-verification"/)
   assert.equal(JSON.parse(read('index.html').match(/application\/ld\+json">([\s\S]+?)<\/script>/)[1])['@graph'][0].url,origin)
 })
+test('pilot upgrade opens a dated notice without a payment form or checkout',()=>{
+  const page=read('membership.html')
+  assert.match(page,/<section class="plan" id="pro">/)
+  assert.match(page,/<time datetime="2027-01-01">1 January 2027<\/time>/)
+  assert.doesNotMatch(page,/<form\b|checkout\.stripe|buy\.stripe|api\/stripe/i)
+  assert.ok(read('membership.mjs').includes('membership.html#pro'))
+})
 test('every sitemap page is reachable in two links from home without scripts',()=>{
   const pages=new Set([...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]))
   const reached=new Set([origin])

@@ -19,6 +19,8 @@ h1{max-width:16ch}h1 span{color:#c3fc83}
 .offer p,.plan p{margin:8px 0}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
 .plan:last-child{border:1px solid #86b553}.price{font-size:2rem;font-weight:800;color:#c3fc83}
+.plan .launch{margin:16px 0;padding:14px;border-radius:12px;background:#092923;color:#c3fc83;border:1px solid #86b553}
+.launch p{color:#fbf7e9;margin-bottom:0}
 ul{padding-left:20px}li{margin:10px 0}li::marker{color:#c3fc83}
 .join{display:inline-block;padding:12px 18px;background:#c3fc83;color:#092923;text-decoration:none;border-radius:10px}
 details{border-bottom:1px solid #ffffff36;padding:18px 0}summary{cursor:pointer;font-weight:700}
@@ -44,14 +46,17 @@ footer{margin-top:38px}
 <li>Welcome leg, webcam and live scoring</li>
 <li>Private fixture chat and rearrangements</li>
 <li>Basic results and match history</li></ul></section>
-<section class="plan"><h3>Pro</h3><span class="price">£4.99</span> / month
-<p>Or £49.99 per year · Proposed pricing</p><ul>
+<section class="plan" id="pro"><h3>Pro</h3><span class="price">£4.99</span> / month
+<p>Or £49.99 per year · Proposed pricing</p>
+<details class="launch"><summary>Upgrade to Pro · Available from <time datetime="2027-01-01">1 January 2027</time></summary>
+<p>Upgrades aren’t open yet. Keep playing for free. We won’t ask for card details or start a subscription automatically.</p></details>
+<ul>
 <li>Keep playing weekly league matches beyond ten</li>
 <li>Arrange unlimited friendlies</li>
 <li>Track scoring trends and personal bests</li>
 <li>Access county rankings when published</li></ul>
 <p>Pro covers membership only. It includes no tournament entries, cash prizes or other prizes.</p>
-<strong>Paid upgrades are currently disabled.</strong></section>
+</section>
 </div>
 <h2>How your matches count</h2>
 <details><summary>What if I’m waiting for an opponent?</summary><p>Save your available hours and complete your welcome leg. We’ll include you in the weekly draw once approved and opted in. An odd number of players can mean a week off. You can play across counties.</p></details>
