@@ -23,10 +23,12 @@ export function introductionDraw(group,previous,options){
   const last=same?.seeds?.[0]
   if(last?.name===introduction&&JSON.stringify(last.ids)===JSON.stringify(group.active))
     return (same.rotation%group.rounds)+1
-  const seen=new Set(),rested=new Map(),paired=new Set()
-  for(const record of recent){
+  const lastSeen=new Map(),rested=new Map(),paired=new Set()
+  const pairKey=game=>JSON.stringify([...game.players].sort())
+  for(const [age,record] of recent.entries()){
     for(const game of record.games){
-      seen.add(JSON.stringify([...game.players].sort()))
+      const key=pairKey(game)
+      if(!lastSeen.has(key))lastSeen.set(key,age)
       for(const id of game.players)paired.add(id)
     }
     for(const id of record.byes)rested.set(id,(rested.get(id)||0)+1)
@@ -36,14 +38,18 @@ export function introductionDraw(group,previous,options){
   let best=1,lowest
   for(let i=1;i<=group.rounds;i++){
     const {fixtures,byes}=schedule(group,i,options)
-    const repeats=fixtures.filter(g=>seen.has(JSON.stringify([...g.players].sort()))).length
+    // Newest draw first. Prefer older rematches when equally playable draws
+    // have the same number of repeat opponents.
+    const repeats=fixtures.map(g=>lastSeen.get(pairKey(g))).filter(age=>age!==undefined)
     const bye=byes[0]
     const cost=[
       Number(Boolean(bye&&same?.byes.includes(bye))),
       Number(!!bye&&!paired.has(bye)),
       rested.get(bye)||0,
-      repeats,
-      fixtures.filter(g=>g.suggestedHour===null).length
+      repeats.filter(age=>age===0).length,
+      repeats.length,
+      fixtures.filter(g=>g.suggestedHour===null).length,
+      ...recent.slice(1).map((_,index)=>repeats.filter(age=>age===index+1).length)
     ]
     const difference=lowest?cost.findIndex((value,index)=>value!==lowest[index]):-1
     if(!lowest||(difference>=0&&cost[difference]<lowest[difference])){best=i;lowest=cost}

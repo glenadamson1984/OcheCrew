@@ -77,6 +77,18 @@ test('a shrinking introduction roster avoids consecutive byes and respects share
   const draw=schedule(group,introductionDraw(group,history))
   assert.ok(!draw.byes.includes('c'))
 })
+test('a changed introduction roster avoids immediate rematches and prefers the oldest repeat',()=>{
+  const [group]=cycle(seedGroups(players),players).divisions
+  const history=[1,2,3].map(rotation=>({
+    mode:'intro',rotation,byes:[],
+    games:schedule(group,rotation).fixtures.map(game=>({players:[...game.players].reverse()}))
+  }))
+  assert.equal(introductionDraw(group,history),3)
+  assert.equal(introductionDraw(group,[history[2],history[0],history[1]]),2)
+  assert.equal(introductionDraw(group,[history[0],history[1],history[2],history[0]]),3)
+  // The fixed rotation still takes precedence for an unchanged roster.
+  assert.equal(introductionDraw(group,[{...history[0],seeds:seedGroups(players)},...history.slice(1)]),2)
+})
 test('editing experience does not switch players mid-cycle or expose their profile',()=>{
   const roster=players.map((p,i)=>i<2?{...p,level:'New player'}:p)
   const seeds=seedGroups(roster,true)
