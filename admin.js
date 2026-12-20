@@ -5,7 +5,7 @@ import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
-import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs} from './league/round.mjs'
+import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers} from './league/round.mjs'
 import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
@@ -23,6 +23,7 @@ const $=id=>document.getElementById(id)
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const form=document.querySelector('form'), main=document.querySelector('main')
 const included=new Set()
+const reviewedRoster=new Map()
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text){
   const node=document.createElement(tag)
@@ -257,6 +258,7 @@ async function dashboard(user){
   }
   for(const member of members){
     if(member.id===user.uid||!ready.has(member.id)||!opted.has(member.id))continue
+    reviewedRoster.set(member.id,member.data().alias)
     included.add(member.id)
     const row=add($('introPlayers'),'label','')
     row.style.display='block'
@@ -446,7 +448,7 @@ async function plan(){
   const [roster,profiles,approvals]=await Promise.all(['pool','players','approvals'].map(name=>getDocs(collection(db,name))))
   const eligible=new Set(approvals.docs.map(d=>d.id))
   const aliases=new Map(roster.docs.map(d=>[d.id,d.data().alias]))
-  const players=profiles.docs.filter(d=>included.has(d.id)&&aliases.has(d.id)&&eligible.has(d.id)).map(d=>({uid:d.id,...d.data()}))
+  const players=reviewedPlayers(profiles.docs,aliases,eligible,reviewedRoster,included,sessionUid)
   if(players.length<2)throw Error('At least two approved all-island players are needed.')
   const recent=await Promise.all([1,2,3,4].map(async n=>(await getDoc(doc(db,'rounds','island_'+weekOffset(weekOf,-n)))).data()))
   const running=recent.some(r=>r?.mode==='divisions')

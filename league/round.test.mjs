@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {countyRound,fixtureReservations,verifyDrawRoster,verifyDrawTimes} from './round.mjs'
+import {countyRound,fixtureReservations,verifyDrawRoster,verifyDrawTimes,reviewedPlayers} from './round.mjs'
+
+test('preview detects new arrivals, withdrawals and alias changes without reintroducing excluded accounts',()=>{
+  const profiles=['admin','a','test','new'].map(id=>({id,data:()=>({uid:'wrong'})}))
+  const aliases=new Map(profiles.map(d=>[d.id,d.id]))
+  const reviewed=new Map([['a','a'],['test','test']])
+  const check=ids=>reviewedPlayers(profiles,aliases,new Set(ids),reviewed,new Set(['a','admin']),'admin')
+  assert.deepEqual(check(['admin','a','test']),[{uid:'a'}])
+  for(const ids of [['a'],['a','test','new'],['test','new']])assert.throws(()=>check(ids),/Reload/)
+  aliases.set('a','renamed')
+  assert.throws(()=>check(['a','test']),/Reload/)
+})
 
 test('publication rechecks every suggested time after transaction delays and Irish clock changes',()=>{
   const start='2027-03-22T19:00:00.000Z',now=Date.parse(start)-3600000

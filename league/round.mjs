@@ -2,6 +2,14 @@ import {overlaps,reservedTimes} from '../availability.mjs'
 
 export const drawLeadMs=3600000
 
+// Compare the entire eligible list before applying the admin's exclusions.
+export function reviewedPlayers(profiles,aliases,approved,reviewed,included,admin){
+  const eligible=profiles.filter(d=>d.id!==admin&&aliases.has(d.id)&&approved.has(d.id))
+  if(eligible.length!==reviewed.size||eligible.some(d=>!reviewed.has(d.id)||reviewed.get(d.id)!==aliases.get(d.id)))
+    throw Error('The eligible player list changed. Reload the dashboard, check test accounts and preview again.')
+  return eligible.filter(d=>included.has(d.id)).map(d=>({...d.data(),uid:d.id}))
+}
+
 // Recheck after roster reads on every transaction retry. A valid preview
 // can cross the one-hour lead time before the draw is committed.
 export function verifyDrawTimes(weekOf,pairs,now){
