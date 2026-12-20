@@ -1,5 +1,5 @@
 import {welcomeCandidate,approveReviewedLeg,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
-import {replayLeg,confirmedLeg,visitStats} from './score.mjs'
+import {replayLeg,confirmedLeg,invalidConfirmations,visitStats} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
@@ -62,16 +62,18 @@ async function dashboard(user){
         add(box,'p','Weekly pre-season · '+match.weekOf+' · Start before '+clock.format(weekBounds(match.weekOf)[1]))
       }else add(box,'p','Friendly or welcome match')
       for(const line of bookingReview(match,Date.now(),clock.format))add(box,'p',line)
-      add(box,'p',match.visits.length+' visits recorded · '+match.confirmed.length+' of 2 confirmations')
-      if(match.status==='accepted'&&(match.visits.length||match.confirmed.length)){
+      const invalid=invalidConfirmations(match)
+      add(box,'p',match.visits.length+' visits recorded'+(invalid?'':' · '+match.confirmed.length+' of 2 confirmations'))
+      if(invalid)add(box,'strong','Check result confirmations. This leg cannot count. Verify the score with both players.')
+      if(match.status==='accepted'&&(match.visits.length||invalid||match.confirmed.length)){
         const rows=[],review=replayLeg(match,rows)
         const side=i=>match.names[i]+' (P'+(i+1)+')'
         if(review.error)add(box,'strong',review.error+'. Check with both players.')
-        else if(review.winner<0)add(box,'p',match.confirmed.length?'Unexpected confirmation before checkout.':'Leg still in progress.')
+        else if(review.winner<0)add(box,'p',invalid?'No checkout recorded.':'Leg still in progress.')
         else{
-          add(box,'strong',side(review.winner)+' checked out · '+(confirmedLeg(match)?'Both players confirmed':'Confirmation incomplete'))
+          add(box,'strong',side(review.winner)+' checked out'+(invalid?'':confirmedLeg(match)?' · Both players confirmed':' · Confirmation incomplete'))
           add(box,'p',match.visits.at(-1)+' checkout · '+side(1-review.winner)+' had '+match.left[1-review.winner]+' left')
-          for(const [i,id] of match.players.entries())
+          if(!invalid)for(const [i,id] of match.players.entries())
             add(box,'p',side(i)+(match.confirmed.includes(id)?' confirmed':' has not confirmed'))
         }
         if(rows.length){

@@ -5,7 +5,7 @@ export function quickStart(now){
 }
 // A reminder to ask for help, never evidence of presence or absence.
 export function reviewAfter(m){
-  if(!m.weeklyId||m.status!=='accepted'||m.visits.length||m.confirmed.length)return null
+  if(!m.weeklyId||m.status!=='accepted'||m.visits.length||m.confirmed?.length!==0)return null
   return m.at.toMillis()+15*60000
 }
 export function overlaps(reserved,at){
@@ -27,7 +27,7 @@ export function noWeeklySlotsLeft(m,now){
 }
 export function missedStart(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='accepted'&&!m.visits?.length&&
-    !m.confirmed.length&&now>=weekBounds(m.weekOf)[1]
+    m.confirmed?.length===0&&now>=weekBounds(m.weekOf)[1]
 }
 // Undoing the only visit after midnight would archive a started match as unplayed.
 export function protectsOpeningVisit(m,now){

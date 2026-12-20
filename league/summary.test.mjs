@@ -5,6 +5,11 @@ import {fixtureSummary,reviewAfter,weeklyAction,closedOffer,bookingReview,protec
 const now=Date.parse('2027-06-07T17:00:00Z')
 const at=h=>({toMillis:()=>now+h*3600000})
 const game={players:['a','b'],names:['Anne','Ben'],status:'accepted',at:at(1),left:[501,501],confirmed:[]}
+test('missing confirmation data cannot imply a missed start during admin review',()=>{
+  const match={...game,weeklyId:'week',weekOf:'2027-06-07',visits:[],confirmed:null}
+  assert.equal(reviewAfter(match),null)
+  assert.deepEqual(bookingReview(match,now+8*86400000,String),['Booked · '+match.at.toMillis()])
+})
 test('weekly shortcuts reflect whose reply is needed and never target friendlies',()=>{
   const action=(patch,uid='a')=>weeklyAction({...game,weeklyId:'week',...patch},uid,now)
   assert.equal(action({weeklyId:null}),null)
