@@ -74,7 +74,7 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   }
   if(!match)return assigned?
     [2,'Agree a match time','Open your weekly pairing and send or accept an invitation. A chat message alone doesn’t book the match.','Open weekly fixtures','matches.html#weekly']:
-    [2,'Ready for the weekly draw','Your welcome leg is approved. Check your available hours before the next draw. Friendlies are separate.','Check my hours','#edit']
+    [2,'Ready for the weekly draw','Your welcome leg is approved. Waiting for an opponent uses no free matches or founding time. Check your hours and look here for your pairing.','Check my hours','#edit']
   return [3,...bookingStep(match)]
 
   function fixtureLink(game){
@@ -256,6 +256,7 @@ export function personalWeekly(records,assignments,uid,now){
   games.sort((a,b)=>b.at-a.at)
   const won=games.filter(game=>game.won).length
   return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),pending,
+    weeks:new Set(games.map(game=>game.week)).size,firstStart:games.at(-1)?.at,
     visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish,highest,tons,bigTons}
 }
 

@@ -8,6 +8,8 @@ import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers} from './league/round.mjs'
 import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
+import {nextPlace,reservePlace,founderLimit,registrationOrder} from './membership.mjs'
+import {serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
@@ -134,6 +136,71 @@ async function dashboard(user){
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
   let activityRecords,countyFilter=''
+  const loadFounders=$('loadFounders')
+  if($('testCheckout'))$('testCheckout').onclick=async()=>{
+    const button=$('testCheckout'),status=$('checkoutStatus')
+    button.disabled=true
+    status.textContent='Checking test checkout…'
+    try{
+      const response=await fetch('/api/stripe-test',{method:'POST',headers:{
+        Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
+        body:JSON.stringify({interval:$('testPlan').value})})
+      if(response.status===503){status.textContent='Stripe test mode is not connected. Payments remain disabled.';return}
+      if(!response.ok)throw Error()
+      const {url}=await response.json()
+      if(new URL(url).origin!=='https://checkout.stripe.com')throw Error()
+      location.assign(url)
+    }catch{status.textContent='Test checkout unavailable. No membership changes made.'}
+    finally{button.disabled=false}
+  }
+  if(loadFounders)loadFounders.onclick=async()=>{
+    const box=$('founderList'),status=$('founderStatus')
+    box.replaceChildren()
+    loadFounders.disabled=true
+    status.textContent='Checking reserved places…'
+    try{
+      const selected=new Set(included)
+      const [grants,dates]=await Promise.all([getDocs(collection(db,'founders')),
+        registrationOrder(await user.getIdToken(),selected)])
+      if(auth.currentUser?.uid!==user.uid)return
+      if(selected.size!==included.size||[...selected].some(id=>!included.has(id))){
+        status.textContent='Selection changed. Review founding places again.'
+        return
+      }
+      const reserved=new Map(grants.docs.map(d=>[d.id,d.data()]))
+      const place=nextPlace([...reserved.values()])
+      status.textContent=reserved.size+' of '+founderLimit+' places reserved · '+included.size+' selected players'
+      const ordered=members.filter(m=>selected.has(m.id)).sort((a,b)=>dates.get(a.id)-dates.get(b.id))
+      const next=ordered.find(m=>!reserved.has(m.id))
+      for(const member of ordered){
+        const {alias,county}=member.data()
+        const card=add(box,'article','')
+        const name=alias+' · '+counties[county]
+        add(card,'h3',name)
+        add(card,'p','Registered '+new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'medium',timeStyle:'short'}).format(dates.get(member.id)))
+        if(reserved.has(member.id)){
+          add(card,'p','Founding member · Place '+reserved.get(member.id).place)
+          continue
+        }
+        if(!place){add(card,'p','All founding places taken.');continue}
+        if(member!==next){add(card,'p','Waiting for earlier registrations to be reviewed.');continue}
+        const grant=add(card,'button','Reserve six months of Pro')
+        grant.type='button'
+        grant.onclick=async()=>{
+          if(!included.has(member.id)||!confirm('Reserve founding place '+place+' for '+name+'? Check this is a genuine player. This place cannot be reassigned.'))return
+          box.replaceChildren()
+          loadFounders.disabled=true
+          try{
+            await runTransaction(db,tx=>reservePlace(tx,doc(db,'founders',member.id),
+              doc(db,'foundingPlaces',place),member.id,place,serverTimestamp()))
+            status.textContent='Place '+place+' reserved for '+name+'. Review the list before reserving another.'
+          }catch{status.textContent='Could not confirm this place. Reload the list and check eligibility before trying again.'}
+          finally{loadFounders.disabled=false}
+        }
+      }
+    }catch{status.textContent='Founding places unavailable. Check admin access and refresh.'}
+    finally{loadFounders.disabled=false}
+  }
   function showActivity(){
     if(!activityRecords)return
     const box=$('activity')
@@ -251,6 +318,7 @@ async function dashboard(user){
     finally{button.disabled=false}
   }
   function updateCount(){
+    if(loadFounders){$('founderList').replaceChildren();$('founderStatus').textContent=''}
     showActivity()
     const left=divisionThreshold-included.size
     $('introCount').textContent=included.size+' eligible · '+(left>0?left+' more before division review':'Ready to review the division split')

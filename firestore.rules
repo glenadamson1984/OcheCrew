@@ -80,6 +80,26 @@ service cloud.firestore {
         && request.resource.data == getAfter(/databases/$(db)/documents/members/$(uid)).data;
       allow delete: if owner(uid);
     }
+    match /founders/{uid} {
+      allow get: if (verified() && owner(uid)) || admin();
+      allow list: if admin();
+      allow create: if admin() && uid != request.auth.uid
+        && !exists(/databases/$(db)/documents/admins/$(uid))
+        && pooled(uid) && exists(/databases/$(db)/documents/approvals/$(uid))
+        && request.resource.data.keys().hasOnly(['place','started'])
+        && request.resource.data.started == request.time
+        && request.resource.data.place.matches('([1-9]|[12][0-9]|30)')
+        && !exists(/databases/$(db)/documents/foundingPlaces/$(request.resource.data.place))
+        && getAfter(/databases/$(db)/documents/foundingPlaces/$(request.resource.data.place)).data.uid == uid;
+    }
+    match /foundingPlaces/{place} {
+      allow get: if admin();
+      allow create: if admin() && place.matches('([1-9]|[12][0-9]|30)')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid.matches('[A-Za-z0-9_-]{1,128}')
+        && !exists(/databases/$(db)/documents/founders/$(request.resource.data.uid))
+        && getAfter(/databases/$(db)/documents/founders/$(request.resource.data.uid)).data.place == place;
+    }
     match /approvals/{uid} {
       function reviewed(d) {
         let f = get(/databases/$(db)/documents/fixtures/$(d.fixture)).data;

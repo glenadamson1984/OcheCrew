@@ -1,5 +1,6 @@
 import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
+import {showMembership} from './membership.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -333,9 +334,10 @@ async function showFixtures(approval){
     const results=resultRecords(list.docs,table).map(record=>record.data())
     showForm(recentForm(results,uid))
     if(!$('formCard').hidden)renderProgress($('progressStats'),progress(results,uid))
-    if(pooled){
-      await Promise.all([getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))),approval]).then(([snapshot,approved])=>{
-        if(request!==summaryRequest||auth.currentUser?.uid!==uid||!pooled)return
+    {
+      const grant=getDoc(doc(db,'founders',uid)).then(d=>d.exists()?d.data():null).catch(()=>undefined)
+      await Promise.all([getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))),approval,grant]).then(([snapshot,approved,founder])=>{
+        if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
         if(snapshot.metadata?.fromCache){
           box.append('Reconnect and choose Refresh player area to check your weekly pairing and record.')
           return
@@ -343,9 +345,11 @@ async function showFixtures(approval){
         const assignments=snapshot.docs.map(d=>({...d.data(),id:d.id}))
         const current=assignments.filter(p=>p.group&&p.opens?.toMillis()<=Date.now())
           .sort((a,b)=>b.weekOf.localeCompare(a.weekOf))[0]
-        if(current)$('leagueName').textContent=current.group
+        if(current&&pooled)$('leagueName').textContent=current.group
         const now=Date.now()
         const stats=personalWeekly(list.docs,assignments,uid,now)
+        if($('membership'))showMembership($('membership'),stats,founder,now)
+        if(!pooled)return
         if(stats.played){
           const history=document.createElement('details')
           const summary=document.createElement('summary')

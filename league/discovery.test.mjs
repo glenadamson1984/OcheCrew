@@ -24,8 +24,9 @@ test('discovery files include public pages and exclude account and demo pages',(
       assert.ok(existsSync(file(target)),target)
   }
   assert.equal(titles.size,10)
-  assert.equal(new Set(locations).size,42)
-  assert.equal(locations.length,42)
+  assert.ok(locations.includes(origin+'membership.html'))
+  assert.equal(new Set(locations).size,43)
+  assert.equal(locations.length,43)
   assert.match(read('index.html').split('</head>')[0],/<head>\s*<meta charset="utf-8">\s*<meta name="google-site-verification"/)
   assert.equal(JSON.parse(read('index.html').match(/application\/ld\+json">([\s\S]+?)<\/script>/)[1])['@graph'][0].url,origin)
 })

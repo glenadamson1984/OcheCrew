@@ -57,6 +57,9 @@ details{margin-top:25px}
 .weekly-prompt h2{font-size:1.28rem;margin:8px 0}
 .weekly-prompt a+strong{display:block;border-top:1px solid #497160;margin-top:14px;padding-top:12px}
 #welcomeStatus{scroll-margin-top:60px}
+#membership{background:#092923;border:1px solid #71948a;border-radius:15px;padding:18px;margin:18px 0}
+#membership progress{width:100%;accent-color:#c3fc83;height:18px}
+#membership p{font-size:15px;margin:10px 0}
 #formCard{background:#082922;padding:14px;border-radius:16px;margin:18px 0;overflow-wrap:anywhere}
 #formCard h2{font-size:1.25rem;margin:0 0 6px}
 #formCard p{margin:6px 0;font-size:.93rem}
@@ -109,6 +112,7 @@ details{margin-top:25px}
 <p><strong id="experienceLabel"></strong> · <a href="guide.html#divisions">How divisions work</a></p>
 <nav><a class="go" href="matches.html">My fixtures ↗</a><button type="button" id="edit">Edit profile &amp; hours</button></nav>
 <div id="fixtureSummary" role="status" style="overflow-wrap:anywhere"></div>
+<div id="membership"><a href="membership.html">Free pilot · Membership options ↗</a></div>
 <div id="formCard" hidden>
 <h2>My recent form</h2>
 <p>Up to five confirmed legs, newest on the right. Tap a win or loss for details.</p>
@@ -182,5 +186,5 @@ details{margin-top:25px}
 </main>
 <p><a href="play.html">Privacy, terms and reporting</a></p>
 <link rel="stylesheet" href="chat.css">
-<script type="module" src="player.js?v=chat2" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
+<script type="module" src="player.js?v=membership1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
 </html>

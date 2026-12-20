@@ -107,6 +107,34 @@ try{
   await write('approvals/host',review,'host',403)
   await write('approvals/other',review,'host',403)
   await write('approvals/guest',review,'host')
+  async function grant(uid,place,actor='host'){
+    const name='projects/'+project+'/databases/(default)/documents/'
+    const writes=[
+      {update:{name:name+'founders/'+uid,fields:{place:value(place)}},
+       updateTransforms:[{fieldPath:'started',setToServerValue:'REQUEST_TIME'}]},
+      {update:{name:name+'foundingPlaces/'+place,fields:{uid:value(uid)}}}
+    ]
+    const res=await fetch(base.slice(0,-1)+':commit',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token(actor)},body:JSON.stringify({writes})})
+    return res.status
+  }
+  assert.equal(await grant('guest','1','guest'),403)
+  assert.equal(await grant('guest','31'),403)
+  assert.equal(await grant('host','1'),403)
+  assert.equal(await grant('other','1'),403)
+  await write('foundingPlaces/1',{uid:'guest'},'host',403)
+  assert.equal(await grant('guest','1'),200)
+  assert.equal(await grant('guest','2'),403)
+  await write('pool/other',guest)
+  await write('approvals/other',review)
+  assert.equal(await grant('other','1'),403)
+  assert.equal(await grant('other','30'),200)
+  for(const [path,actor,status] of [['founders/guest','guest',200],['founders/guest','other',403],
+    ['founders','host',200],['founders','guest',403],['foundingPlaces/1','guest',403]]){
+    const response=await fetch(base+path,{headers:{Authorization:'Bearer '+token(actor)}})
+    assert.equal(response.status,status,path)
+  }
+  console.log('Passed private founding grants, slot cap, eligibility and duplicate rejection')
   console.log('Passed cross-county welcome invitation, scoring, joint confirmation and admin approval')
   // Use a future Irish week so the invitation stays valid on every test day.
   const monday=new Date(now)

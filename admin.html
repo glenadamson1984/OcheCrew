@@ -113,6 +113,19 @@ h3{margin:0}
 <details><summary>Check eligible players and exclude test accounts</summary>
 <p>Your admin account is excluded. Untick any other test players before previewing. Check this list on every visit. This does not change approvals.</p>
 <div id="introPlayers"></div></details>
+<details id="founding">
+<summary>Founding members · Six months of Pro</summary>
+<p>Reserve places for the first 30 genuine approved pool members in joining order. Exclude test accounts above first. A reservation uses one of the 30 places permanently. New players can wait for an opponent without losing any of their six months.</p>
+<p>Access starts with the first confirmed weekly match or reservation, whichever comes later. No payment or automatic renewal.</p>
+<button id="loadFounders" type="button">Review founding places</button>
+<p id="founderStatus" role="status"></p>
+<div id="founderList"></div>
+</details>
+<details id="stripeTest"><summary>Stripe · Admin test checkout</summary>
+<p>Only use Stripe test details. This cannot take live payments or grant membership. Returning here does not confirm a subscription.</p>
+<label>Test plan<select id="testPlan"><option value="month">£4.99 per month</option><option value="year">£49.99 per year</option></select></label>
+<button type="button" id="testCheckout">Open Stripe test checkout</button>
+<p id="checkoutStatus" role="status"></p></details>
 <article>
 <h3>First match and returning players</h3>
 <p>Count confirmed weekly matches between players ticked above. Friendlies and welcome legs are excluded. Weeks follow the booking date in Ireland.</p>
