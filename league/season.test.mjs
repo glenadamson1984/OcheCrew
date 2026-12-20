@@ -2,6 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening,introductionDraw} from './season.mjs'
 
+test('division preview retains the roster but blocks skipped rounds and mixed cycles across New Year',()=>{
+  const start='2026-12-28'
+  const saved={start,weekOf:start,round:1,mode:'divisions',seeds:[{name:'Red',ids:['a','b','c']}]}
+  const second={start,weekOf:'2027-01-04',round:2,mode:'divisions'}
+  for(const previous of [second,{...second,mode:undefined}]){
+    assert.deepEqual(reviewOpening(start,3,saved,previous),{fixed:true,warning:''})
+  }
+  for(const previous of [undefined,null,saved,{...second,mode:'intro'},{...second,round:3},
+    {...second,start:'2026-12-21'},{...second,weekOf:'2027-01-11'}]){
+    const review=reviewOpening(start,3,saved,previous)
+    assert.equal(review.fixed,true)
+    assert.match(review.warning,/Preview only.*round 2.*2027-01-04/)
+  }
+})
+
 test('later rounds cannot publish from a replacement pool when opening seeds are absent',()=>{
   const start='2026-12-28'
   const saved={start,weekOf:start,round:1,seeds:[{name:'Newbie',ids:['a','b','c']}]}

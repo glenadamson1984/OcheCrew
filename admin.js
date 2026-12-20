@@ -452,7 +452,7 @@ async function plan(){
   const reserved=fixtureReservations([...existing.values()])
   const first=round===1?null:await getDoc(doc(db,'rounds','island_'+start))
   const saved=first?.exists()?first.data():null
-  const opening=reviewOpening(start,round,saved)
+  const opening=reviewOpening(start,round,saved,recent[0])
   const seeds=opening.fixed?saved.seeds:seedGroups(players,mode==='divisions')
   const {divisions,limit,waiting}=cycle(seeds,players)
   const options={weekOf,notBefore:Date.now()+drawLeadMs,reserved}

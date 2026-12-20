@@ -59,7 +59,7 @@ export function introductionDraw(group,previous,options){
 
 // Later rounds can be explored with today's pool, but publishing must never
 // silently reseed a cycle when its opening week is missing or incomplete.
-export function reviewOpening(start,round,saved){
+export function reviewOpening(start,round,saved,previous){
   if(round===1)return {fixed:false,warning:''}
   if(saved?.mode==='intro')throw Error('Start the ability divisions with round 1. Introduction weeks have their own draw.')
   if(saved&&(saved.round!==1||saved.weekOf!==start||saved.start!==start))
@@ -68,6 +68,15 @@ export function reviewOpening(start,round,saved){
     saved.seeds.some(group=>!group?.name||!Array.isArray(group.ids)||!group.ids.length)){
     return {fixed:false,warning:'Preview only. No saved opening roster for '+start+
       '. Check the week and round, or choose round 1 to begin a new cycle.'}
+  }
+  // For round two the opening record itself is the preceding draw.
+  if(round>2){
+    const expected=weekOffset(start,round-2)
+    if(previous?.weekOf!==expected||previous.start!==start||previous.round!==round-1||
+      (previous.mode!==undefined&&previous.mode!=='divisions')){
+      return {fixed:true,warning:'Preview only. No matching division round '+(round-1)+
+        ' for the week of '+expected+'. Check the selected week and round before publishing.'}
+    }
   }
   return {fixed:true,warning:''}
 }
