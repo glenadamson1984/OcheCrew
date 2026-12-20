@@ -136,6 +136,7 @@ test('private weekly history requires the exact assigned opponents and week, reg
   assert.deepEqual(stats.recent.map(g=>[g.visits,g.highest,g.checkout,g.remaining]),
     [[2,0,null,501],[3,180,141,0]])
   assert.deepEqual([stats.visits,stats.average,stats.maximums,stats.bestFinish],[5,'100.2',2,141])
+  assert.deepEqual([stats.highest,stats.tons,stats.bigTons],[180,0,1])
   const loss=personalWeekly([latest],pairs,'a',now)
   assert.deepEqual([loss.average,loss.maximums,loss.bestFinish],['0.0',0,0])
   assert.equal(stats.recent[0].href,'matches.html#fixture=wk_one')
@@ -148,6 +149,16 @@ test('private weekly history requires the exact assigned opponents and week, reg
     action:'Waiting for opponent confirmation',href:'matches.html#fixture=wk_one'}])
   assert.equal(personalWeekly(unsigned,pairs,'b',now).pending[0].action,'Review your score')
   assert.equal(stats.pending.length,0)
+})
+test('weekly scoring bands count only the player’s own confirmed visits, including checkouts, once',()=>{
+  const match=leg('final',undefined,undefined,{names:['Amy','Ben'],
+    visits:[100,180,139,180,140,141],left:[122,0]})
+  const bands=uid=>{
+    const stats=personalWeekly([match,match],[pair('final')],uid,now)
+    return [stats.highest,stats.tons,stats.bigTons,stats.maximums]
+  }
+  assert.deepEqual(bands('a'),[140,2,1,0])
+  assert.deepEqual(bands('b'),[180,0,1,2])
 })
 test('weekly breakdown shows the signed-in player’s finish or remaining score when the second thrower wins',()=>{
   const match=leg('final',undefined,undefined,{names:['Amy','Ben'],

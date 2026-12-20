@@ -229,13 +229,19 @@ export function personalWeekly(records,assignments,uid,now){
       href:'matches.html#fixture='+encodeURIComponent(row.ref)
     }))
   const games=[]
-  let points=0,visits=0,maximums=0,bestFinish=0
+  let points=0,visits=0,maximums=0,bestFinish=0,highest=0,tons=0,bigTons=0
   for(const {m} of completedWeekly(assigned,players,now)){
     const side=m.players.indexOf(uid)
     const stats=visitStats(m.visits,side)
     points+=501-m.left[side]
     visits+=stats.count
     maximums+=stats.maximums
+    highest=Math.max(highest,stats.high)
+    for(let i=side;i<m.visits.length;i+=2){
+      const score=m.visits[i]
+      if(score>=140&&score<180)bigTons++
+      else if(score>=100&&score<140)tons++
+    }
     const checkout=m.left[side]===0?m.visits.at(-1):null
     if(checkout!==null)bestFinish=Math.max(bestFinish,checkout)
     games.push({week:m.weekOf,at:m.at.toMillis(),won:m.left[side]===0,
@@ -245,7 +251,7 @@ export function personalWeekly(records,assignments,uid,now){
   games.sort((a,b)=>b.at-a.at)
   const won=games.filter(game=>game.won).length
   return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),pending,
-    visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish}
+    visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish,highest,tons,bigTons}
 }
 
 // Filter the table after counting both sides of cross-county matches.
