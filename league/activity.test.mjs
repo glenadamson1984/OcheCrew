@@ -279,6 +279,20 @@ test('weekly invitation guidance distinguishes sender, recipient, alternatives a
   assert.equal(step('b',{status:'cancelled'})[4],'matches.html#weekly')
   assert.equal(firstMatchStep([invite({status:'cancelled'})],'b',true,[],now)[4],'#edit')
 })
+test('a later booking does not hide a first or second fixture with time left to arrange',()=>{
+  const cutoff=Date.parse('2027-03-28T21:59Z')
+  const pairs=[pair('next','2027-03-29'),pair('sun'),pair('prior','2027-03-15')]
+  for(const prior of [[],[leg('prior',undefined,'2027-03-15')]]){
+    for(const status of ['invited','accepted']){
+      const next=leg('next',undefined,'2027-03-29',{status,visits:[],confirmed:[],left:[501,501]})
+      const step=time=>firstMatchStep([next,...prior],'a',true,pairs,time)
+      assert.equal(step(cutoff)[0],prior.length?5:2)
+      assert.equal(step(cutoff)[1],'Arrange your earlier weekly match')
+      assert.equal(step(cutoff)[4],'matches.html#weekly')
+      assert.equal(step(cutoff+1)[4],'matches.html#fixture=wk_next')
+    }
+  }
+})
 test('an exhausted Sunday invitation gives way to the next draw only once its last option expires',()=>{
   const last=Date.parse('2027-03-28T22:00Z') // 23:00 in Ireland after the clock change
   const offer={status:'invited',visits:[],confirmed:[],left:[501,501]}

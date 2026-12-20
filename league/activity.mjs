@@ -50,6 +50,10 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   const latest=candidates.at(-1)
   const newerPair=latest&&upcoming.some(pair=>pair.weekOf>latest.weekOf)
   const match=candidates.find(m=>!waitingOnly(m))??(newerPair?null:latest)
+  // A booking for next week must not hide this week's unarranged fixture.
+  if(match&&upcoming.some(pair=>pair.weekOf<match.weekOf&&now<=lastWeeklyOffer(pair.weekOf)&&
+    !candidates.some(game=>game.weeklyId===pair.id)))
+    return [firstWeek?5:2,'Arrange your earlier weekly match','You still have an earlier pairing to book. Open weekly fixtures and offer a time before that week ends. Your later fixture stays separate.','Open weekly fixtures','matches.html#weekly']
   if(!match&&assigned&&upcoming.every(pair=>now>lastWeeklyOffer(pair.weekOf)))
     return [firstWeek?5:2,'No new start times remain','The last booking slot has passed. Open your weekly pairing for details. No automatic forfeit applies.','Open weekly fixtures','matches.html#weekly']
   if(match?.status==='invited'){
