@@ -21,6 +21,18 @@ test('round tables count only verified wins through that round and never award p
   }
 })
 
+test('interim tables reject duplicate opponents, missing slots and double bookings but allow byes',()=>{
+  const odd={rows:['a','b','c'].map(id=>({id})),rounds:3,games:['ab','ac','bc'].map((pair,i)=>({
+    round:i+1,players:[...pair],status:'Counted',winner:pair[0]
+  }))}
+  assert.equal(standingsThrough(odd,2).counted,2)
+  assert.throws(()=>standingsThrough({...odd,games:odd.games.slice(1)},1),/Incomplete/)
+  for(const [patch,reason] of [[{players:['b','a']},/Repeated/],[{round:1},/twice/],
+    [{round:4},/Invalid/],[{players:['b','z']},/Invalid/],[{players:['c','c']},/twice/]]){
+    const games=odd.games.map((g,i)=>i===2?{...g,...patch}:g)
+    assert.throws(()=>standingsThrough({...odd,games},2),reason)
+  }
+})
 test('round review isolates unresolved fixtures and clears them on correction',()=>{
   const review=sampleReview('duplicate')
   const [issue]=standingsThrough(review,5).pending

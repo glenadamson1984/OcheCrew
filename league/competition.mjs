@@ -62,6 +62,24 @@ export function reviewCompetition(snapshot,links,records){
 // Partial tables deliberately have no qualifying places.
 export function standingsThrough({games,rows,rounds},round){
   if(!Number.isInteger(round)||round<1||round>rounds)throw Error('Invalid round.')
+  const roster=new Set(rows.map(row=>row.id))
+  const size=roster.size
+  if(size<2||size!==rows.length||rounds!==size-1+size%2||games.length!==size*(size-1)/2)
+    throw Error('Incomplete round-robin schedule.')
+  const played=new Set(),booked=new Set()
+  for(const game of games){
+    if(!Number.isInteger(game.round)||game.round<1||game.round>rounds||
+      !Array.isArray(game.players)||game.players.length!==2||!game.players.every(id=>roster.has(id)))
+      throw Error('Invalid scheduled fixture.')
+    const pair=JSON.stringify([...game.players].sort())
+    if(played.has(pair))throw Error('Repeated round-robin pairing.')
+    played.add(pair)
+    for(const id of game.players){
+      const slot=JSON.stringify([game.round,id])
+      if(booked.has(slot))throw Error('Player scheduled twice in one round.')
+      booked.add(slot)
+    }
+  }
   const fixtures=games.filter(game=>game.round<=round)
   const picks=new Map(),pending=[]
   fixtures.forEach(({players,winner,status},i)=>{
