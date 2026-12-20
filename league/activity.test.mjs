@@ -76,6 +76,17 @@ test('admin separates ongoing weekly legs after Irish midnight from missing star
   ])
   assert.deepEqual(unfinishedWeeks([leg('started')],included,now+1000),[])
 })
+test('players can resume the exact prior fixture after two later results without counting it',()=>{
+  const docs=[leg('early',['b','a'],'2027-03-08',{visits:[60,100],left:[441,401],confirmed:[]}),
+    leg('mid',undefined,'2027-03-15'),leg('latest')]
+  const pairs=[pair('early','2027-03-08'),pair('mid','2027-03-15'),pair('latest')]
+  const stats=personalWeekly(docs,pairs,'a',now)
+  assert.deepEqual(stats.unfinished,[{week:'2027-03-08',remaining:401,other:441,href:'matches.html#fixture=wk_early'}])
+  assert.equal(stats.weeks,2)
+  assert.deepEqual(stats.pending,[])
+  assert.deepEqual(personalWeekly(docs,pairs.slice(1),'a',now).unfinished,[])
+  assert.equal(personalWeekly(docs,pairs,'b',now).unfinished[0].remaining,441)
+})
 test('waiting list distinguishes each player’s next action and never assumes a no-show',()=>{
   const empty={left:[501,501],confirmed:[],visits:[]}
   const check=(change,at=now)=>waitingProgress([leg('a',undefined,undefined,change)],included,['a','b','c'],at)

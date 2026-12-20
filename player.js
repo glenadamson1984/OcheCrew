@@ -385,6 +385,22 @@ async function showFixtures(approval){
         }
         const prompts=pairingPrompts(assignments,uid,saved.hours,matches,now)
         const step=approved===null?null:firstMatchStep(list.docs,uid,approved,assignments,now)
+        const unfinished=stats.unfinished.filter(game=>game.href!==step?.[4])
+        if(unfinished.length){
+          const panel=document.createElement('div')
+          const title=document.createElement('strong')
+          title.textContent='Finish an earlier weekly match'
+          panel.append(title)
+          for(const game of unfinished){
+            const link=document.createElement('a')
+            link.href=game.href
+            link.textContent='Resume week of '+game.week+' ↗'
+            const row=document.createElement('p')
+            row.append(link,document.createElement('br'),'You have '+game.remaining+' left · Opponent has '+game.other+' left')
+            panel.append(row)
+          }
+          box.prepend(panel)
+        }
         const pending=stats.pending.filter(game=>game.href!==step?.[4])
         if(pending.length){
           const panel=document.createElement('div')

@@ -248,6 +248,11 @@ export function* completedWeekly(records,included,now){
 export function personalWeekly(records,assignments,uid,now){
   const assigned=assignedWeekly(records,assignments,uid)
   const players=new Set(assigned.flatMap(record=>record.data().players))
+  const unfinished=unfinishedWeeks(assigned,players,now).map(row=>{
+    const side=row.players.indexOf(uid)
+    return {week:row.week,remaining:row.left[side],other:row.left[1-side],
+      href:'matches.html#fixture='+encodeURIComponent(row.ref)}
+  })
   const pending=resultFollowUps(assigned,players,now)
     .map(row=>({
       week:row.week,opponent:row.names?.[1-row.players.indexOf(uid)]||'Opponent',
@@ -283,7 +288,7 @@ export function personalWeekly(records,assignments,uid,now){
     bestStreak=Math.max(bestStreak,winStreak)
   }
   return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),pending,
-    winStreak,bestStreak,
+    winStreak,bestStreak,unfinished,
     weeks:new Set(games.map(game=>game.week)).size,firstStart:games.at(-1)?.at,
     visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish,highest,tons,bigTons}
 }
