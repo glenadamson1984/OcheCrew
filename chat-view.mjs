@@ -46,9 +46,17 @@ export function conversation(store,{title,uid,other,key,closes}){
     panel.dispatchEvent(new Event('chat-count',{bubbles:true}))
   }
   add(panel,'p','Private · Messages expire after 14 days. Agree times using the booking buttons. Chat alone does not change a fixture.')
+  if(closes)add(panel,'small','Weekly chat closes '+clock.format(closes)+' (Irish time).')
   const list=add(panel,'div')
   list.className='chat-log'
   list.setAttribute('role','log')
+  const retry=add(panel,'button','Retry unavailable messages')
+  retry.type='button'
+  retry.hidden=true
+  retry.onclick=()=>{
+    if(!visibleLog)list.scrollIntoView({block:'center'})
+    else draw()
+  }
   const older=add(panel,'button','Show earlier messages')
   older.type='button'
   older.hidden=true
@@ -101,7 +109,7 @@ export function conversation(store,{title,uid,other,key,closes}){
     input.value=''
     list.replaceChildren()
     input.disabled=send.disabled=true
-    older.hidden=help.hidden=true
+    retry.hidden=older.hidden=help.hidden=true
     unreadCount(0)
     label.textContent=title+' · Closed'
     status.textContent=reason
@@ -121,14 +129,15 @@ export function conversation(store,{title,uid,other,key,closes}){
       store.purge(id).catch(()=>purging.delete(id))
     }
     unreadCount(unread)
-    if(!panel.open){list.replaceChildren();cache.clear();return}
+    if(!panel.open){retry.hidden=true;list.replaceChildren();cache.clear();return}
     older.hidden=active.length<=count
     const earlier=earlierUnread(active,count,uid,seen)
     older.textContent=earlier?'Show earlier messages · '+earlier+' unread':'Show earlier messages'
     const visible=active.slice(-count)
     for(const el of [...list.children])if(!visible.some(row=>row.id===el.dataset.id))el.remove()
     if(!visibleLog||document.hidden)return
-    if(!visible.length){add(list,'p','No messages yet.');return}
+    if(!visible.length){retry.hidden=true;add(list,'p','No messages yet.');return}
+    retry.disabled=true
     const results=await Promise.allSettled(visible.map(row=>cache.get(row.id)??store.read(row.id)))
     if(rev!==revision||stopped||!panel.open||document.hidden||!visibleLog)return
     const fragment=document.createDocumentFragment()
@@ -143,10 +152,12 @@ export function conversation(store,{title,uid,other,key,closes}){
       if(results[i].status==='fulfilled'){
         cache.set(row.id,results[i].value)
         add(item,'p',results[i].value)
-      }else{complete=false;add(item,'p','Message unavailable. Reopen to retry.')}
+      }else{complete=false;add(item,'p','Message unavailable. Check your connection and retry below.')}
       if(!mine)add(item,'a','Report').href=reportLink(row.id)
     })
     list.replaceChildren(fragment)
+    retry.disabled=false
+    retry.hidden=complete
     if(count===20)list.scrollTop=list.scrollHeight
     if(complete&&!earlier&&list.getClientRects().length){
       seen=visible.at(-1).sent
