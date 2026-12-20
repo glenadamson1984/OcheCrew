@@ -65,6 +65,20 @@ test('agreed weekly starts enter review at 15 minutes or Irish close without tre
   assert.equal(unstartedBookings([last],included,now).length,0)
   assert.equal(unstartedBookings([last],included,now+1000)[0].closed,true)
 })
+test('late bookings distinguish future rearrangement offers from the agreed start',()=>{
+  const stamp=t=>({toMillis:()=>t})
+  const at=now-3600000,check=now-1800000
+  const row=(by,t=check)=>unstartedBookings([leg('move',undefined,undefined,{
+    confirmed:[],visits:[],left:[501,501],at:stamp(at),
+    move:{by,options:[stamp(now),stamp(check),stamp(check+60000),stamp(now+1000)]}
+  })],included,t)[0]
+  assert.equal(row('b').at,at)
+  assert.deepEqual(row('b').pending,{replyBy:'a',earliest:check+60000})
+  assert.deepEqual(row('a',check+60000).pending,{replyBy:'b',earliest:now})
+  assert.equal(row('other').pending,null)
+  assert.equal(row('a',now).pending,null)
+  assert.equal(row('a',now+1000).pending,null)
+})
 test('weekly result review keeps older unsigned scores and flags invalid visits without listing ongoing play',()=>{
   const old=leg('old',undefined,'2027-03-01',{confirmed:['a']})
   const docs=[leg('bad',undefined,undefined,{visits:[179]}),old,old,leg('done'),leg('other',undefined,'2027-03-15'),

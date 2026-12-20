@@ -164,7 +164,11 @@ export function unstartedBookings(records,included,now){
     if(!end||m.status!=='accepted'||m.visits?.length!==0||m.confirmed?.length!==0||
       m.players?.length!==2||m.players[0]===m.players[1]||!m.players.every(id=>included.has(id)))continue
     if(now<end&&now<reviewAfter(m))continue
-    rows.set(record.id,{ref:record.id,week:m.weekOf,at:m.at.toMillis(),players:m.players,closed:now>=end})
+    const at=m.at.toMillis()
+    const options=now<end&&m.players.includes(m.move?.by)&&Array.isArray(m.move?.options)
+      ?m.move.options.map(t=>t?.toMillis?.()).filter(t=>Number.isSafeInteger(t)&&t>now&&t<end):[]
+    const pending=options.length?{replyBy:m.players.find(id=>id!==m.move.by),earliest:Math.min(...options)}:null
+    rows.set(record.id,{ref:record.id,week:m.weekOf,at,players:m.players,closed:now>=end,pending})
   }
   return [...rows.values()].sort((a,b)=>Number(a.closed)-Number(b.closed)||b.at-a.at)
 }

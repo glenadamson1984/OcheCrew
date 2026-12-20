@@ -203,9 +203,10 @@ async function dashboard(user){
       const panel=add(box,'details','')
       add(panel,'summary','Weekly bookings without a first score ('+late.length+')')
       add(panel,'p','A missing score doesn’t tell you who turned up. Check with both players about delays or connection problems. No automatic forfeit applies.')
-      for(const {players,at,closed,ref,week} of late){
+      for(const {players,at,closed,ref,week,pending} of late){
         const status=closed?'Week closed':'At least 15 minutes past the agreed start'
         const line=add(panel,'p',players.map(name).join(' v ')+' · '+clock.format(at)+' · Irish time · '+status)
+        if(pending)line.append(' · Waiting for '+name(pending.replyBy)+' to review a time change. Earliest offer is '+clock.format(pending.earliest)+' (Irish time). The agreed start still stands.')
         reviewButton(line,ref,week)
       }
     }
