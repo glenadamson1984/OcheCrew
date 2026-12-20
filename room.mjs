@@ -1,6 +1,7 @@
 // One active peer connection per tab. Keep media outside scorecard re-renders.
 import {callStep} from './series.mjs'
 import {prepareCallMedia} from './rtc-media.mjs'
+import {screenAwake} from './screen-awake.mjs'
 let active
 export function closeRoom(){
   active?.leave('Call ended.')
@@ -34,7 +35,9 @@ export function attachRoom(parent,id,first,channel,multi=false){
     <button type="button" hidden>Switch camera (live)</button>
     <button type="button" hidden>Play opponent sound</button>
     <button type="button" hidden>Reconnect</button>
-    <button type="button" hidden>Leave call</button>`
+    <button type="button" hidden>Leave call</button>
+    <p class="screen-awake" hidden><button type="button">Keep screen awake</button>
+    <span role="status"></span></p>`
   parent.append(box)
   const [join,mic,swap,play,retry,end]=box.querySelectorAll('button')
   const [local,remote]=box.querySelectorAll('video')
@@ -49,9 +52,11 @@ export function attachRoom(parent,id,first,channel,multi=false){
     let pc,stream,audio,unwatch,timer,peer,session,refreshRequested,closed=false
     let control,peerOpted=false,pauseTimer,deadline,limitTimer
     const token=crypto.randomUUID()
+    let stopAwake
     function leave(message,restarting=false){
       if(closed)return
       closed=true
+      stopAwake?.()
       active=null
       clearTimeout(timer)
       clearTimeout(pauseTimer)
@@ -143,6 +148,7 @@ export function attachRoom(parent,id,first,channel,multi=false){
       stream.getVideoTracks()[0].onended=disconnected
       local.srcObject=stream
       boards.hidden=mic.hidden=retry.hidden=false
+      stopAwake=screenAwake(box.querySelector('.screen-awake'),navigator.wakeLock)
       say('Camera on · Waiting for your opponent to join…')
       // Only offer other cameras after permission. Never request audio during a switch.
       async function cameras(){
