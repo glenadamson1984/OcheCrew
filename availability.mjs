@@ -1,4 +1,4 @@
-import {replayLeg} from './score.mjs'
+import {replayLeg,invalidConfirmations} from './score.mjs'
 
 export function quickStart(now){
   return Math.ceil((now+3*60000)/60000)*60000
@@ -142,6 +142,7 @@ export function weeklyAction(m,uid,now){
   if(m.status!=='accepted')return null
   if(missedStart(m,now))return 'Review missed start'
   if(Array.isArray(m.visits)&&replayLeg(m).error)return 'Check recorded visits'
+  if(invalidConfirmations(m))return 'Check result confirmations'
   if(m.confirmed.length===2)return 'View confirmed result'
   if(m.left.includes(0))return m.confirmed.includes(uid)?'View pending result':'Review score'
   if(m.move&&m.move.by!==uid&&m.move.options.some(t=>t.toMillis()>now))return 'Review new times'

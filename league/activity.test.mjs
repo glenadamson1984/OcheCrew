@@ -147,6 +147,17 @@ test('private weekly history requires the exact assigned opponents and week, reg
   assert.equal(personalWeekly(unsigned,pairs,'b',now).pending[0].action,'Review your score')
   assert.equal(stats.pending.length,0)
 })
+test('invalid signatures require review even when the recorded visits are legal',()=>{
+  for(const patch of [{confirmed:['a','a']},{confirmed:['other']},{confirmed:['b'],visits:[60],left:[441,501]}]){
+    const docs=[leg('one',undefined,undefined,patch)]
+    assert.equal(firstMatchStep(docs,'a',true,[pair('one')],now)[1],'Check result confirmations')
+    assert.equal(resultFollowUps(docs,included,now)[0].error,'Check result confirmations')
+    const stats=personalWeekly(docs,[pair('one')],'a',now)
+    assert.equal(stats.played,0)
+    assert.equal(stats.pending[0].action,'Check result confirmations')
+    assert.equal(waitingProgress(docs,included,['a'],now).get('a').label,'Check result confirmations')
+  }
+})
 test('weekly participation counts distinct players, repeat weeks and Irish summer midnight',()=>{
   const docs=[leg('a'),leg('a'),leg('b',['a','c']),leg('c',['b','a'],'2027-03-15')]
   const singleWeek=new Map([['c','2027-03-22']])

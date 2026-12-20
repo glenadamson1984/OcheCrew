@@ -19,8 +19,13 @@ test('weekly shortcuts reflect whose reply is needed and never target friendlies
   assert.equal(action({at:at(-1)}),'Go to scoring')
   assert.equal(action({at:at(-1),visits:[179],left:[322,501]}),'Check recorded visits')
   assert.equal(action({left:[0,100]}),'Review score')
-  assert.equal(action({left:[0,100],confirmed:['a']}),'View pending result')
-  assert.equal(action({confirmed:['a','b']}),'View confirmed result')
+  const finish={left:[0,501],visits:[180,0,180,0,141]}
+  assert.equal(action({...finish,confirmed:['a']}),'View pending result')
+  assert.equal(action({...finish,confirmed:['b','a']}),'View confirmed result')
+  for(const patch of [{confirmed:['a','b']},{visits:[],confirmed:['b']},
+    {...finish,confirmed:['a','a']},{...finish,confirmed:['a','other']}]){
+    assert.equal(action(patch),'Check result confirmations')
+  }
 })
 test('weekly review grace period follows the accepted booking and ignores unaccepted changes',()=>{
   const match={...game,weeklyId:'w',visits:[],move:{options:[at(2)]}}

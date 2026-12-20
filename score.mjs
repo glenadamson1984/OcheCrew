@@ -23,6 +23,13 @@ export function confirmedLeg(m){
   return Array.isArray(m?.confirmed)&&m.confirmed.length===2&&validFinish(m)&&
     m.players.every(id=>m.confirmed.includes(id))
 }
+// A signature only makes sense after a valid finish, once per participant.
+export function invalidConfirmations(m){
+  if(!Array.isArray(m.confirmed))return true
+  if(!m.confirmed.length)return false
+  return !validFinish(m)||new Set(m.confirmed).size!==m.confirmed.length||
+    m.confirmed.some(id=>!m.players.includes(id))
+}
 function confirmedSide(match,uid){
   return confirmedLeg(match)?match.players.indexOf(uid):-1
 }

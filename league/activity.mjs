@@ -1,4 +1,4 @@
-import {confirmedLeg,replayLeg,visitStats} from '../score.mjs'
+import {confirmedLeg,replayLeg,visitStats,invalidConfirmations} from '../score.mjs'
 import {weekBounds,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
 
 const bookingClock=new Intl.DateTimeFormat('en-GB',{
@@ -44,7 +44,7 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   const assigned=upcoming.length>0
   // A result already signed by this player must not hide a later pairing.
   const candidates=weekly.filter(m=>(!firstWeek||m.weekOf>firstWeek)&&!missedStart(m,now))
-  const waitingOnly=m=>m.left.includes(0)&&m.confirmed.includes(uid)&&!replayLeg(m).error
+  const waitingOnly=m=>m.left.includes(0)&&m.confirmed?.includes(uid)&&!invalidConfirmations(m)
   const latest=candidates.at(-1)
   const newerPair=latest&&upcoming.some(pair=>pair.weekOf>latest.weekOf)
   const match=candidates.find(m=>!waitingOnly(m))??(newerPair?null:latest)
@@ -81,6 +81,7 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   function bookingStep(game){
     const href=fixtureLink(game)
     if(replayLeg(game).error)return ['Check the recorded visits','The scores need review before this result can count. Open the match to review or report it.','Review my match',href]
+    if(invalidConfirmations(game))return ['Check result confirmations','The confirmations don’t match a completed leg signed by its players. Ask a league admin to review the match.','Review my match',href]
     const booked=bookingClock.format(game.at.toMillis())+' (Irish time). '
     if(!game.visits.length&&game.move?.options.some(t=>t.toMillis()>now)){
       if(game.move.by===uid)return ['Time change requested',booked+'Your original booking stands until your opponent accepts a new time.','View my request',href]
@@ -145,6 +146,9 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
       }else if(replayLeg(m).error){
         priority=4
         label='Score needs review'
+      }else if(invalidConfirmations(m)){
+        priority=4
+        label='Check result confirmations'
       }else if(m.left.includes(0)){
         priority=4
         label=m.confirmed.includes(id)?'Awaiting opponent confirmation':'Needs to confirm result'
@@ -191,7 +195,8 @@ export function resultFollowUps(records,included,now){
     const m=record.data()
     if(!weeklyEnd(record,m)||m.status!=='accepted'||m.at.toMillis()>now||
       m.players?.length!==2||!m.players.every(id=>included.has(id))||confirmedLeg(m))continue
-    const {error,winner}=replayLeg(m)
+    const {error:scoreError,winner}=replayLeg(m)
+    const error=scoreError||(invalidConfirmations(m)?'Check result confirmations':undefined)
     if(!error&&winner<0)continue
     const missing=error?[]:m.players.filter(id=>!m.confirmed?.includes(id))
     rows.set(record.id,{ref:record.id,weeklyId:m.weeklyId,week:m.weekOf,at:m.at.toMillis(),players:m.players,names:m.names,error,missing})
@@ -219,7 +224,7 @@ export function personalWeekly(records,assignments,uid,now){
   const pending=resultFollowUps(assigned,players,now)
     .map(row=>({
       week:row.week,opponent:row.names?.[1-row.players.indexOf(uid)]||'Opponent',
-      action:row.error?'Check recorded visits':row.missing.includes(uid)?'Review your score':
+      action:row.error==='Check result confirmations'?row.error:row.error?'Check recorded visits':row.missing.includes(uid)?'Review your score':
         row.missing.length?'Waiting for opponent confirmation':'Check confirmations',
       href:'matches.html#fixture='+encodeURIComponent(row.ref)
     }))
