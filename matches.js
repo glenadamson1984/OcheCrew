@@ -377,13 +377,19 @@ function draftWelcome({target,slots,checked}){
     checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
   book.scrollIntoView()
 }
-function phoneCamera(room,id){
+function phoneCamera(room,id,previous){
   if(!room||room.querySelector('.phone-camera')||!fixtureFromHash('#fixture='+id))return
+  // Keep the same code visible during scoring updates, never across legs.
+  const open=previous?.querySelector('.phone-camera[open]')
+  if(open&&previous.dataset.fixture===id){
+    room.append(open)
+    return
+  }
   const panel=node(room,'details','')
   panel.className='phone-camera'
   node(panel,'summary','Use your phone as the board camera')
   node(panel,'p','Scan this code with your phone and sign in with the same OcheCrew account. On the phone, choose Join with camera. Leave this screen open for scoring only.')
-  node(panel,'p','The call and opponent video stay on your phone. Only join the call on one device.')
+  node(panel,'p','The call and opponent video stay on your phone. Join on one device only. To show the board, choose Switch camera (live) on your phone if needed. Keep the phone screen awake.')
   const hint=node(panel,'small','')
   hint.setAttribute('role','status')
   const copy=node(panel,'button','Copy match link for my phone')
@@ -678,7 +684,7 @@ function render(){
       if(!over&&now<at+4*3600000){
         next=Math.min(next,at+4*3600000)
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
-        phoneCamera(card.querySelector('.room'),record.id)
+        phoneCamera(card.querySelector('.room'),record.id,previous)
       }
       const review=replayLeg(m)
       if(protectedVisit)node(card,'p','The weekly deadline has passed. Your opening visit keeps this match open. If it’s wrong, pause play and use Report a problem.')
