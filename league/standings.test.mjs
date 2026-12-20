@@ -5,7 +5,7 @@ import {sampleReview} from './review-demo.mjs'
 import {standingsThrough} from './competition.mjs'
 
 test('round tables count only verified wins through that round and never award places',()=>{
-  for(const mode of ['pending','confirmed','invalid','weekly','tie','unknown','late']){
+  for(const mode of ['pending','duplicate','confirmed','invalid','weekly','tie','unknown','late']){
     const review=sampleReview(mode)
     for(let round=1;round<=5;round++){
       const table=standingsThrough(review,round)
@@ -23,7 +23,8 @@ test('private result examples withhold cutoff until every fixture counts',()=>{
   assert.equal(sampleReview('late').status,'Outside fixture week')
   assert.equal(sampleReview('unknown').status,'Start unverified')
   assert.equal(sampleReview('weekly').status,'Weekly fixture excluded')
-  for(const mode of ['pending','invalid','unlinked','late','unknown','weekly']){
+  assert.equal(sampleReview('duplicate').status,'Check result confirmations')
+  for(const mode of ['pending','duplicate','invalid','unlinked','late','unknown','weekly']){
     assert.equal(sampleReview(mode).accepted,14)
     assert.equal(sampleReview(mode).cutoff,null)
   }
@@ -56,7 +57,9 @@ test('each scheduled fixture has a review reason without exposing result IDs',()
     [leg(id,undefined,'a',{visits:[501]}),'Check visit totals'],
     [leg(id,undefined,'a',{left:[322,501],visits:[179],confirmed:[]}),'Check visit totals'],
     [leg(id,undefined,'a',{status:'cancelled'}),'Cancelled'],
-    [leg(id,undefined,'a',{left:[501,501],visits:[]}), 'Not finished']
+    [leg(id,undefined,'a',{confirmed:['a','c']}),'Check result confirmations'],
+    [leg(id,undefined,'a',{left:[501,501],visits:[]}), 'Check result confirmations'],
+    [leg(id,undefined,'a',{left:[501,501],visits:[],confirmed:[]}), 'Not finished']
   ])assert.deepEqual(confirmedStandings(season,[record]).review,[reason])
   const unlinked={...season,fixtures:[{...season.fixtures[0],resultId:null}]}
   assert.deepEqual(confirmedStandings(unlinked,[leg(id)]).review,['No result linked'])
@@ -91,7 +94,8 @@ test('series review identifies the blocking leg regardless of document order',()
     [{confirmed:['b']},'Waiting for confirmation'],
     [{visits:[501]},'Check visit totals'],
     [{status:'cancelled'},'Cancelled'],
-    [{left:[501,501],visits:[]},'Not finished']
+    [{confirmed:['b','b']},'Check result confirmations'],
+    [{left:[501,501],visits:[],confirmed:[]},'Not finished']
   ]){
     for(const records of [[first,second(change)],[second(change),first]]){
       const result=confirmedStandings(draft,records)

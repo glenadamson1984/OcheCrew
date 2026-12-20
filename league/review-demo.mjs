@@ -22,6 +22,7 @@ export function sampleReview(scenario){
       left:reverse?[501,0]:[0,501],
       visits:reverse?[0,180,0,180,0,141]:[180,0,180,0,141]
     }
+    if(mode==='duplicate')result.confirmed=[a,a]
     if(mode==='invalid')result.visits=[180,0,180,0,140]
     if(mode==='weekly')result.weeklyId='example-weekly'
     records.push({id:resultId,data:()=>result})

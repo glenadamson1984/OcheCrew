@@ -1,5 +1,5 @@
 import {seriesTable} from '../series.mjs'
-import {confirmedLeg,validFinish,replayLeg} from '../score.mjs'
+import {confirmedLeg,invalidConfirmations,replayLeg} from '../score.mjs'
 import {projection,countyCutoff} from './season.mjs'
 
 // Read-only calculation for a single round robin. The caller must supply a
@@ -69,8 +69,12 @@ export function confirmedStandings({phase,ids,fixtures,county,event},records,blo
       continue
     }
     if(!confirmedLeg(m)){
-      const reason=m.status==='cancelled'?'Cancelled':validFinish(m)?'Waiting for confirmation':
-        m.left.includes(0)||(m.status==='accepted'&&replayLeg(m).error)?'Check visit totals':'Not finished'
+      const score=replayLeg(m)
+      let reason='Not finished'
+      if(m.status==='cancelled')reason='Cancelled'
+      else if(score.error&&(m.status==='accepted'||m.left.includes(0)))reason='Check visit totals'
+      else if(m.status==='accepted'&&invalidConfirmations(m))reason='Check result confirmations'
+      else if(score.winner>=0)reason='Waiting for confirmation'
       review[i]=series?'Leg '+series.number+' · '+reason:reason
       continue
     }
