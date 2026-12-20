@@ -144,10 +144,27 @@ test('the first booking opens the exact weekly fixture and prioritises pending t
     {visits:[],left:[501,501],confirmed:[],at,move})],uid,true,[],now-3600000)
   const move={by:'b',options:[{toMillis:()=>now-60000}]}
   assert.equal(step()[1],'Weekly match booked')
+  for(const prompt of [step(),step(move),step(move,'b')]){
+    assert.match(prompt[2],/23:39 \(Irish time\)/)
+    assert.doesNotMatch(prompt[2],/23:58/)
+  }
   assert.equal(step(move)[1],'Review a time change')
   assert.equal(step(move,'b')[1],'Time change requested')
   assert.equal(step(move)[4],'matches.html#fixture=wk_island_2027-03-22_1')
   assert.equal(step({...move,options:[{toMillis:()=>now-7200000}]})[1],'Weekly match booked')
+})
+test('both weekly steps offer review after 15 scoreless minutes until the Irish cutoff',()=>{
+  const start=now-20*60000
+  const booking=leg('late',undefined,undefined,{at:{toMillis:()=>start},visits:[],left:[501,501],confirmed:[]})
+  for(const prior of [[],[leg('first',undefined,'2027-03-15')]]){
+    const step=t=>firstMatchStep([...prior,booking],'a',true,[],t)
+    assert.equal(step(start+899999)[1],'Play your weekly match')
+    const prompt=step(start+900000)
+    assert.equal(prompt[0],prior.length?5:3)
+    assert.match(prompt[2],/admin review.*No automatic forfeit/)
+    assert.equal(prompt[4],'matches.html#fixture=wk_late')
+    assert.doesNotMatch(step(now+1000)[2],/still play/)
+  }
 })
 test('waiting on a previous opponent does not hide a new pairing or invitation',()=>{
   const old=leg('old',['a','b'],'2027-03-15',{confirmed:['a']})
