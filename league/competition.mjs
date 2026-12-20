@@ -87,6 +87,13 @@ export function standingsThrough({games,rows,rounds},round){
     else pending.push({round:fixtures[i].round,players:[...players],winner:null,
       status:status==='Counted'?'Check winner':status})
   })
-  return {rows:projection(rows.map(row=>row.id).sort(),fixtures,picks),
-    counted:picks.size,total:fixtures.length,pending}
+  const ids=[...roster].sort()
+  const table=projection(ids,fixtures,picks)
+  let changes=null
+  if(round>1&&!pending.length){
+    const earlier=new Map([...picks].filter(([i])=>fixtures[i].round<round))
+    const previous=new Map(projection(ids,fixtures,earlier).map(row=>[row.id,row.rank]))
+    changes=new Map(table.map(row=>[row.id,previous.get(row.id)-row.rank]))
+  }
+  return {rows:table,changes,counted:picks.size,total:fixtures.length,pending}
 }

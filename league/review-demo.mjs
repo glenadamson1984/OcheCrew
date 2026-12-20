@@ -47,9 +47,11 @@ export function showReviewDemo(select,summary,list,schedule,limit,count){
     summary.textContent='B v D · '+status+' · '+accepted+' of 15 results counted. '+period+
       (start?'Started '+clock.format(start)+'. ':'')+outcome
     const round=Number(limit.value)||rounds
-    const {rows,counted,total,pending}=standingsThrough(review,round)
+    const {rows,counted,total,pending,changes}=standingsThrough(review,round)
     count.textContent=counted+' of '+total+' fixtures counted through round '+round+
       (round===rounds?'.':' · Interim table only. The qualifying decision above uses all rounds.')
+    if(round>1)count.textContent+=changes?' Rank changes since round '+(round-1)+'.':
+      ' Rank changes will appear when all results through this round count.'
     for(const game of pending){
       const issue=document.createElement('strong')
       issue.textContent='Round '+game.round+' · '+[...game.players].sort().join(' v ')+' · '+game.status
@@ -58,6 +60,11 @@ export function showReviewDemo(select,summary,list,schedule,limit,count){
     list.replaceChildren(...rows.map(row=>{
       const item=document.createElement('li')
       item.textContent='Player '+row.id+' · '+row.played+' played · '+row.won+' won · '+row.lost+' lost · '+row.points+' points'
+      if(changes){
+        const delta=changes.get(row.id)
+        item.textContent+=' · '+(delta===0?'Same rank':
+          (delta>0?'Up ':'Down ')+Math.abs(delta)+(Math.abs(delta)===1?' place':' places'))
+      }
       item.value=row.rank
       return item
     }))

@@ -4,6 +4,23 @@ import {confirmedStandings} from './standings.mjs'
 import {sampleReview} from './review-demo.mjs'
 import {standingsThrough} from './competition.mjs'
 
+test('rank changes compare shared ranks only after both tables are complete',()=>{
+  for(const mode of ['confirmed','pending','tie','invalid']){
+    const review=sampleReview(mode)
+    review.games.reverse()
+    let prior
+    for(let round=1;round<=5;round++){
+      const table=standingsThrough(review,round)
+      if(!prior||table.pending.length)assert.equal(table.changes,null)
+      else for(const row of table.rows){
+        const previous=prior.rows.find(r=>r.id===row.id)
+        assert.equal(table.changes.get(row.id),previous.rank-row.rank)
+      }
+      prior=table
+    }
+  }
+})
+
 test('round tables count only verified wins through that round and never award places',()=>{
   for(const mode of ['pending','duplicate','confirmed','invalid','weekly','tie','unknown','late']){
     const review=sampleReview(mode)
