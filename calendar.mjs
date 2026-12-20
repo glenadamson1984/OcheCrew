@@ -37,12 +37,15 @@ function linkLine(field,url){
   const line=field+url
   return line.length<=75?line:line.slice(0,75)+'\r\n '+line.slice(75)
 }
-function calendar(entries,now,reminder){
+export function reminderMinutes(start,now,reminder){
   if(!['15','60','both','none'].includes(reminder))throw Error('Unknown reminder')
   const minutes=reminder==='both'?[60,15]:reminder==='none'?[]:[Number(reminder)]
+  return minutes.filter(n=>start-n*60000>now)
+}
+function calendar(entries,now,reminder){
   return [
     'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//OcheCrew//County Darts//EN',
-    ...entries.flatMap(entry=>event(entry,now,minutes)),
+    ...entries.flatMap(entry=>event(entry,now,reminderMinutes(entry.start,now,reminder))),
     'END:VCALENDAR',''
   ].join('\r\n')
 }
@@ -57,7 +60,7 @@ function event({id,start,revision},now,minutes){
     weekly?'SUMMARY:OcheCrew - Weekly pre-season match':'SUMMARY:OcheCrew - Friendly or welcome match','CLASS:PRIVATE',
     linkLine('DESCRIPTION:Open your match in OcheCrew: ',url),
     linkLine('URL:',url),
-    ...minutes.filter(n=>start-n*60000>now).flatMap(n=>['BEGIN:VALARM','TRIGGER:-PT'+n+'M','ACTION:DISPLAY',
+    ...minutes.flatMap(n=>['BEGIN:VALARM','TRIGGER:-PT'+n+'M','ACTION:DISPLAY',
       'DESCRIPTION:OcheCrew match in '+n+' minutes','END:VALARM']),
     'END:VEVENT'
   ]

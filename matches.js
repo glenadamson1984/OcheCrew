@@ -3,7 +3,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit,invalidConfirmations} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
-import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl} from './calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl,reminderMinutes} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
@@ -421,7 +421,10 @@ function phoneCamera(room,id){
     }
   }
 }
+let reminderTimer
 function updateCalendar(now){
+  clearTimeout(reminderTimer)
+  let nextAlert=Infinity
   const reminder=$('reminder').value
   const calendar=upcomingCalendar(records,now,reminder)
   $('calendarGroup').hidden=!calendar.count
@@ -437,8 +440,15 @@ function updateCalendar(now){
     const record=byId.get(link.dataset.calendar)
     const m=record?.data()
     if(!m||m.at.toMillis()<=now){link.removeAttribute('href');continue}
+    const minutes=reminderMinutes(m.at.toMillis(),now,reminder)
+    const hint=link.nextElementSibling
+    if(hint?.hasAttribute('data-alerts'))hint.textContent=minutes.length?
+      (minutes.length===1?'Calendar alert for ':'Calendar alerts for ')+minutes.map(n=>clock.format(m.at.toMillis()-n*60000)).join(' and ')+' (Ireland).':
+      reminder==='none'?'No reminders selected.':'The selected reminder times have passed. You can still save this booking.'
+    if(minutes.length)nextAlert=Math.min(nextAlert,m.at.toMillis()-minutes[0]*60000)
     link.href=url(fixtureCalendar(record.id,m.at.toMillis(),now,m.prior?.length||0,reminder))
   }
+  if(Number.isFinite(nextAlert))reminderTimer=setTimeout(()=>updateCalendar(Date.now()),Math.min(2147483647,nextAlert-now+50))
 }
 $('reminder').onchange=()=>updateCalendar(Date.now())
 // A player may leave the page open past an alert or kick-off time.
@@ -652,6 +662,7 @@ function render(){
         const link=node(card,'a','Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
         link.dataset.calendar=record.id
+        node(card,'small','').setAttribute('data-alerts','')
         node(card,'small','Includes a link to this match. Remove the calendar entry if the match is cancelled.')
       }
     }else{
@@ -793,6 +804,7 @@ async function start(){
     sessionEnded=true
     clearTimeout(timer)
     clearTimeout(weekTimer)
+    clearTimeout(reminderTimer)
     const main=document.querySelector('main')
     main.hidden=true
     main.replaceChildren()

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from '../calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash,reminderMinutes} from '../calendar.mjs'
 
 test('individual and combined calendars use the same optional display reminders',()=>{
   const records=['wk_test','friendly'].map(id=>({id,data:()=>({
@@ -27,6 +27,7 @@ test('late downloads keep each booking but skip alerts already due for that matc
   const events=content.split('BEGIN:VEVENT').slice(1)
   for(const [i,n] of [15,60,61].entries()){
     const single=fixtureCalendar('wk_'+n,now+n*60000,now,0,'both')
+    assert.deepEqual(reminderMinutes(now+n*60000,now,'both'),[60,15].filter(min=>min<n))
     for(const text of [single,events[i]]){
       assert.equal(text.includes('TRIGGER:-PT60M'),n>60)
       assert.equal(text.includes('TRIGGER:-PT15M'),n>15)
