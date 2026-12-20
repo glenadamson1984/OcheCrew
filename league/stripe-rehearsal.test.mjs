@@ -6,10 +6,11 @@ test('only a matching verified admin can confirm a paid OcheCrew test subscripti
  const env=process.env
  process.env={...env,OCHECREW_STRIPE_TEST_KEY:'sk_test_mock'}
  t.after(()=>{process.env=env})
- let session,body,admin=true
+ let session,body,admin=true,denied
  t.mock.method(globalThis,'fetch',async(url,opts)=>{
    if(url.includes('accounts:lookup'))return Response.json({users:[{localId:'tester',emailVerified:true}]})
    if(url.endsWith('/admins/tester'))return new Response(null,{status:admin?200:403})
+   if(denied)return new Response('sensitive upstream error',{status:denied})
    if(opts.method==='POST'){
      body=opts.body
      return Response.json({id:'cs_test_ref',livemode:false,url:'https://checkout.stripe.com/test'})
@@ -44,6 +45,11 @@ test('only a matching verified admin can confirm a paid OcheCrew test subscripti
    session=data
    price.unit_amount=1
    assert.equal((await verify()).verified,false)
+ }
+ for(const [code,issue] of [[401,'test-key'],[403,'test-permissions']]){
+   denied=code
+   assert.deepEqual(await run({interval:'month'}),{issue})
+   assert.deepEqual(await verify(),{issue})
  }
  admin=false
  assert.equal(await verify(),403)

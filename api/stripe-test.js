@@ -22,9 +22,15 @@ export default async function checkout(req,res){
     const admin=await fetch('https://firestore.googleapis.com/v1/projects/ochecrew/databases/(default)/documents/admins/'+user.localId,{headers:{authorization}})
     if(!admin.ok)return end(403)
     const headers={Authorization:'Bearer '+key}
+    // Return only a fixed diagnostic after admin verification, never Stripe's raw error.
+    const failed=response=>{
+      if(response.status===401||response.status===403)
+        return res.status(502).json({issue:response.status===401?'test-key':'test-permissions'})
+      return end(502)
+    }
     if(sessionId){
       const result=await fetch('https://api.stripe.com/v1/checkout/sessions/'+sessionId+'?expand[]=subscription',{headers,cache:'no-store'})
-      if(!result.ok)return end(502)
+      if(!result.ok)return failed(result)
       const session=await result.json()
       if(session.livemode!==false||session.id!==sessionId||session.mode!=='subscription'||
         session.client_reference_id!==user.localId||session.metadata?.product!=='ochecrew-test')return end(403)
@@ -48,7 +54,7 @@ export default async function checkout(req,res){
       'line_items[0][price_data][product_data][name]':'OcheCrew Pro (test)'})
     const response=await fetch('https://api.stripe.com/v1/checkout/sessions',{
       method:'POST',headers,body})
-    if(!response.ok)return end(502)
+    if(!response.ok)return failed(response)
     const session=await response.json()
     if(session.livemode!==false||!session.id?.startsWith('cs_test_')||
       new URL(session.url).origin!=='https://checkout.stripe.com')return end(502)

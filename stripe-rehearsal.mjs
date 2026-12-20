@@ -13,6 +13,11 @@ export function setupTestCheckout(user){
         Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
         body:JSON.stringify(check?{sessionId:returned}:{interval:plan.value})})
       if(response.status===503){status.textContent='Stripe test mode is not connected. Payments remain disabled.';return}
+      if(response.status===502){
+        const {issue}=await response.json()
+        if(issue==='test-key'){status.textContent='Stripe rejected the sandbox key. Check the test key in Vercel.';return}
+        if(issue==='test-permissions'){status.textContent='Stripe denied sandbox access. Check Checkout Sessions write and Subscriptions read permissions.';return}
+      }
       if(!response.ok)throw Error()
       const result=await response.json()
       if(check){
