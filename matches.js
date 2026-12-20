@@ -3,7 +3,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
-import {fixtureCalendar,upcomingCalendar,fixtureFromHash} from './calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
@@ -373,6 +373,24 @@ function phoneCamera(room,id){
   node(panel,'p','The call and opponent video stay on your phone. Only join the call on one device.')
   const hint=node(panel,'small','')
   hint.setAttribute('role','status')
+  const copy=node(panel,'button','Copy match link for my phone')
+  copy.type='button'
+  const status=node(panel,'small','')
+  status.setAttribute('role','status')
+  copy.onclick=async()=>{
+    const url=fixtureUrl(id)
+    try{
+      await navigator.clipboard.writeText(url)
+      status.textContent='Link copied. Open it on your phone and sign in with the same account.'
+    }catch{
+      status.textContent='Copy this link to your phone manually.'
+      const field=node(status,'input','')
+      field.readOnly=true
+      field.value=url
+      field.setAttribute('aria-label','Match link for your phone')
+      field.select()
+    }
+  }
   panel.ontoggle=async()=>{
     if(!panel.open||panel.querySelector('canvas'))return
     hint.textContent='Preparing your match code…'
@@ -384,9 +402,9 @@ function phoneCamera(room,id){
       canvas.setAttribute('aria-label','QR code to open this fixture on your phone')
       drawPhoneCode(canvas,id)
       hint.before(canvas)
-      hint.textContent='Can’t scan? Open ochecrew.ie on your phone and select this match in My fixtures.'
+      hint.textContent='Can’t scan? Copy the link to your own device.'
     }catch{
-      hint.textContent='Code unavailable. Open ochecrew.ie on your phone and select this match in My fixtures.'
+      hint.textContent='Code unavailable. You can still copy the link.'
     }
   }
 }

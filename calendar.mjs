@@ -20,6 +20,10 @@ export function upcomingCalendar(records,now=Date.now(),reminder='15'){
 }
 
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)
+export function fixtureUrl(id){
+  if(!validId(id))throw Error('Invalid fixture reference')
+  return 'https://ochecrew.ie/matches.html#fixture='+id
+}
 export function fixtureFromHash(hash){
   const prefix='#fixture='
   if(!hash.startsWith(prefix))return null
@@ -45,7 +49,7 @@ function calendar(entries,now,reminder){
 function event({id,start,revision},now,minutes){
   if(!validId(id)||!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid fixture reference')
   const weekly=id.startsWith('wk_')
-  const url='https://ochecrew.ie/matches.html#fixture='+id
+  const url=fixtureUrl(id)
   return [
     'BEGIN:VEVENT','UID:'+id+'@ochecrew.com','DTSTAMP:'+stamp(now),
     'SEQUENCE:'+revision,'STATUS:CONFIRMED',

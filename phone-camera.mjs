@@ -1,11 +1,11 @@
-import {fixtureFromHash} from './calendar.mjs'
+import {fixtureUrl} from './calendar.mjs'
 import {qrcode} from './vendor/qrcode.mjs'
 
 // A navigation shortcut only. Never encode credentials or WebRTC signalling data.
 export function phoneCode(id){
-  if(!id||fixtureFromHash('#fixture='+id)!==id)throw Error('Invalid fixture reference')
+  const url=fixtureUrl(id)
   const qr=qrcode(0,'M')
-  qr.addData('https://ochecrew.ie/matches.html#fixture='+id,'Byte')
+  qr.addData(url,'Byte')
   qr.make()
   return qr
 }
