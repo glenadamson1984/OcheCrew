@@ -4,7 +4,7 @@ import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer
 import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl} from './calendar.mjs'
-import {bookingKey,rearrange,counterTimes} from './rearrange.mjs'
+import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {welcomeSlots,weekBounds,inWeek,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
@@ -497,10 +497,12 @@ function render(){
     const turn=m.visits.length%2, winner=m.left.indexOf(0)
     const name=i=>m.names[i]+(i===me?' (you)':'')
     const change=patch=>runTransaction(db,async tx=>{
-      const current=(await tx.get(record.ref)).data()
+      const snapshot=await tx.get(record.ref)
+      const current=snapshot.data()
       if(!current||bookingKey(current)!==bookingKey(m)||['status','visits','left','confirmed'].some(k=>JSON.stringify(current[k])!==JSON.stringify(m[k])))
         throw Error('The match changed. Review the latest score and try again.')
       const checkedAt=Date.now()
+      checkBookingUpdate(snapshot,patch,uid,records,checkedAt)
       if(missedStart(current,checkedAt))throw Error('The weekly deadline has passed. Start a separate friendly instead.')
       if(patch.visits?.length===0&&protectsOpeningVisit(current,checkedAt))
         throw Error('The weekly deadline passed. Removing the only visit would close scoring. Use Report a problem to request a review.')

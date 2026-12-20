@@ -33,5 +33,15 @@ function validateTimes(m,values,records,now,excluded,uid){
 }
 
 export function bookingKey(m){
-  return JSON.stringify([m.players,m.at.toMillis(),m.alternatives?.map(t=>t.toMillis()),m.move?.by,m.move?.options.map(t=>t.toMillis()),m.prior?.length])
+  return JSON.stringify([m.weeklyId,m.weekOf,m.players,m.names,m.at.toMillis(),
+    m.alternatives?.map(t=>t.toMillis()),m.move?.by,m.move?.options.map(t=>t.toMillis()),
+    m.prior?.map(t=>t.toMillis())])
+}
+
+// A transaction may retry after an offer expires or another booking arrives.
+export function checkBookingUpdate(current,patch,uid,records,now){
+  const proposed=patch.at?[patch.at]:patch.move?.options
+  if(!proposed)return
+  const others=records.filter(record=>record.id!==current.id).map(record=>record.data())
+  validateTimes(current.data(),proposed.map(t=>t.toMillis()),others,now,[],uid)
 }

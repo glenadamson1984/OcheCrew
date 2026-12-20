@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {rearrange,bookingKey,counterTimes} from '../rearrange.mjs'
+import {rearrange,bookingKey,counterTimes,checkBookingUpdate} from '../rearrange.mjs'
 import {weekBounds,reservedTimes,times} from '../availability.mjs'
 import {fixtureReservations} from './round.mjs'
 test('weekly alternatives respect both Irish clock changes and the exclusive end',()=>{
@@ -31,6 +31,24 @@ test('counteroffers replace only the original invitation and stay in its Irish w
 })
 const change=(match,user,action,values=[],others=[])=>rearrange(match,user,action,values,others,0,stamp)
 const proposed={...m,...change(m,'a','propose',[2*hour,3*hour])}
+test('a stale booking cannot cross fixture types, weeks or revised time histories',()=>{
+  const weekly={...m,weeklyId:'one',weekOf:'2027-03-22',prior:[stamp(100)]}
+  for(const patch of [{weeklyId:null},{weeklyId:'two'},{weekOf:'2027-03-29'},{prior:[stamp(101)]}])
+    assert.notEqual(bookingKey(weekly),bookingKey({...weekly,...patch}))
+  assert.equal(bookingKey(weekly),bookingKey({...weekly,prior:[stamp(100)]}))
+})
+test('transaction retries recheck times and other reservations without blocking scoring or dismissal',()=>{
+  const current={id:'one',data:()=>proposed}
+  const clash={id:'two',data:()=>({...m,at:stamp(2*hour+1000)})}
+  const check=(patch,now,others=[])=>checkBookingUpdate(current,patch,'b',[current,...others],now)
+  const accept={at:stamp(2*hour)}
+  check(accept,2*hour-1)
+  assert.throws(()=>check(accept,2*hour),/future/)
+  assert.throws(()=>check(accept,0,[clash]),/free/)
+  assert.throws(()=>check({move:{options:[stamp(2*hour),stamp(3*hour)]}},2*hour),/future/)
+  check({move:null},4*hour,[clash])
+  check({visits:[60]},4*hour,[clash])
+})
 test('only the proposer reserves alternatives and the original time remains booked for both',()=>{
   assert.deepEqual(times(proposed),[hour])
   assert.deepEqual(reservedTimes(proposed,0,'a'),[hour,2*hour,3*hour])
