@@ -170,6 +170,16 @@ test('placement ignores welcome legs, friendlies, duplicates and ineligible week
   assert.deepEqual(stats.get('b'),{legs:1,visits:2,points:0})
   assert.equal(stats.size,2)
 })
+test('fewest winning visits includes older wins outside recent form and excludes unsigned finishes',()=>{
+  const weeks=['2027-02-08','2027-02-15','2027-02-22','2027-03-01','2027-03-08','2027-03-15','2027-03-22']
+  const pairs=weeks.map(week=>pair(week,week))
+  const games=weeks.map((week,i)=>leg(week,undefined,week,i===0?{}:
+    i===6?{confirmed:['a']}:{visits:[0,0,180,0,180,0,141]}))
+  const record=personalWeekly(games,pairs,'a',now)
+  assert.equal(record.played,6)
+  assert.ok(record.recent.every(game=>game.visits===4))
+  assert.deepEqual(record.fewestVisits,{visits:3,count:1,week:weeks[0],href:'matches.html#fixture=wk_'+weeks[0]})
+})
 test('private weekly history requires the exact assigned opponents and week, regardless of throw order',()=>{
   const pairs=[{id:'one',players:['a','b'],weekOf:'2027-03-22'},{id:'two',players:['a','c'],weekOf:'2027-03-15'}]
   const latest=leg('one',['b','a'],undefined,{names:['Ben','Amy']})
@@ -177,9 +187,11 @@ test('private weekly history requires the exact assigned opponents and week, reg
   const docs=[earlier,latest,latest,leg('unassigned'),{...latest,id:'friendly'}]
   const stats=personalWeekly(docs,pairs,'a',now)
   assert.deepEqual([stats.played,stats.won,stats.lost],[2,1,1])
+  assert.deepEqual(stats.fewestVisits,{visits:3,count:1,week:'2027-03-15',href:'matches.html#fixture=wk_two'})
   assert.deepEqual([stats.winStreak,stats.bestStreak],[0,1])
   const wins=personalWeekly([earlier,leg('one'),leg('one'),{...latest,id:'friendly'}],pairs,'a',now)
   assert.deepEqual([wins.winStreak,wins.bestStreak],[2,2])
+  assert.deepEqual(wins.fewestVisits,{visits:3,count:2,week:'2027-03-22',href:'matches.html#fixture=wk_one'})
   assert.equal(wins.recent[0].opponent,'Opponent')
   assert.deepEqual(stats.recent.map(g=>g.opponent),['Ben','Ciara'])
   assert.deepEqual(stats.recent.map(g=>g.average),['0.0','167.0'])
@@ -188,6 +200,7 @@ test('private weekly history requires the exact assigned opponents and week, reg
   assert.deepEqual([stats.visits,stats.average,stats.maximums,stats.bestFinish],[5,'100.2',2,141])
   assert.deepEqual([stats.highest,stats.tons,stats.bigTons],[180,0,1])
   const loss=personalWeekly([latest],pairs,'a',now)
+  assert.equal(loss.fewestVisits,null)
   assert.deepEqual([loss.average,loss.maximums,loss.bestFinish],['0.0',0,0])
   assert.equal(stats.recent[0].href,'matches.html#fixture=wk_one')
   assert.equal(personalWeekly([leg('one',['a','c']),leg('two',['a','c'])],pairs,'a',now).played,0)

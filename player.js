@@ -370,7 +370,17 @@ async function showFixtures(approval){
               ' — Current winning streak '+stats.winStreak+' · Best streak '+stats.bestStreak
             history.append(form)
           }
-          history.append(scoring,highScores,intro,recent)
+          history.append(scoring,highScores)
+          if(stats.fewestVisits){
+            const best=stats.fewestVisits
+            const row=document.createElement('p')
+            const link=document.createElement('a')
+            link.href=best.href
+            link.textContent=(best.count>1?'Latest · ':'')+'Week of '+best.week+' ↗'
+            row.append('Fewest visits to win · '+best.visits+(best.count>1?' (achieved '+best.count+' times)':'')+' · ',link)
+            history.append(row)
+          }
+          history.append(intro,recent)
           for(const game of stats.recent){
             const link=document.createElement('a')
             link.href=game.href

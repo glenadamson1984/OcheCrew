@@ -290,13 +290,18 @@ export function personalWeekly(records,assignments,uid,now){
   }
   games.sort((a,b)=>b.at-a.at)
   const won=games.filter(game=>game.won).length
-  let winStreak=0,bestStreak=0
+  let winStreak=0,bestStreak=0,fewestVisits=null
   for(const game of [...games].reverse()){
     winStreak=game.won?winStreak+1:0
     bestStreak=Math.max(bestStreak,winStreak)
+    // Count the player's own visits. A checkout does not record individual darts.
+    if(game.won&&(!fewestVisits||game.visits<=fewestVisits.visits)){
+      const count=game.visits===fewestVisits?.visits?fewestVisits.count+1:1
+      fewestVisits={visits:game.visits,count,week:game.week,href:game.href}
+    }
   }
   return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),pending,
-    winStreak,bestStreak,unfinished,
+    winStreak,bestStreak,fewestVisits,unfinished,
     weeks:new Set(games.map(game=>game.week)).size,firstStart:games.at(-1)?.at,
     visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish,highest,tons,bigTons}
 }
