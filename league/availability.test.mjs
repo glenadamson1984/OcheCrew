@@ -32,7 +32,7 @@ test('last new weekly slot follows Irish clock changes without closing existing 
 test('player dashboard shows current and upcoming pairings including pending invitations',()=>{
   const pair={id:'round1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
   const old={...pair,weekOf:'2027-05-31'}
-  const fixtures=[{...invite,players:pair.players,weeklyId:pair.id}]
+  const fixtures=[{...invite,players:pair.players,weeklyId:pair.id,weekOf:pair.weekOf}]
   assert.equal(pairingPrompts([pair],'a',hours,[{...fixtures[0],weeklyId:undefined}],earlier).length,1)
   assert.match(pairingPrompts([pair],'a',hours,fixtures,earlier)[0],/View sent invitation/)
   assert.match(pairingPrompts([pair],'b',hours,fixtures,earlier)[0],/Reply to invitation/)
@@ -42,9 +42,21 @@ test('player dashboard shows current and upcoming pairings including pending inv
   assert.match(prompts[0],/Two · Suggested/)
   assert.match(pairingPrompts([pair],'b',hours,[],later)[0],/One · Choose a time/)
 })
+test('expired weekly invitations prompt the existing players to resolve them before rebooking',()=>{
+  const pair={id:'round1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(later)}
+  const offer={players:['b','a'],weeklyId:pair.id,weekOf:pair.weekOf,status:'invited',at:slot(monday)}
+  const prompt=(uid,patch={},now=monday)=>pairingPrompts([pair],uid,'1'.repeat(168),[{...offer,...patch}],now)[0]
+  assert.match(prompt('a'),/Invitation expired · Suggest another time/)
+  assert.match(prompt('b'),/Withdraw it/)
+  assert.match(prompt('a',{alternatives:[slot(later)]}),/Reply to invitation/)
+  assert.match(prompt('a',{},lastWeeklyOffer(pair.weekOf)+1),/No new start times/)
+  for(const patch of [{status:'cancelled'},{weekOf:'2027-05-31'},{players:['b','c']}])
+    assert.match(prompt('a',patch),/Suggested/)
+  assert.equal(weeklyBooked(pair,'a',[offer],monday),false)
+})
 test('dashboard keeps the published division and uses only the linked weekly booking',()=>{
   const pair={id:'r1',group:'Cork · Blue',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
-  const game={players:['b','a'],weeklyId:pair.id,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}
+  const game={players:['b','a'],weeklyId:pair.id,weekOf:pair.weekOf,at:slot(monday),status:'accepted',visits:[],confirmed:[],left:[501,501]}
   const line=change=>pairingPrompts([pair],'a',hours,[{...game,weeklyId:null},{...game,...change}],earlier)[0]
   assert.match(line({}),/^Cork · Blue · Week of 2027-06-07 · Two · .*View booking$/)
   assert.match(line({confirmed:['a','b'],left:[0,30]}),/Check recorded visits$/)

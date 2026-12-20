@@ -109,8 +109,15 @@ export function pairingPrompts(pairs,uid,hours,matches,now){
     const opponent=pair.names[1-pair.players.indexOf(uid)]
     // The published group stays fixed even when a player edits their experience.
     const label=(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+opponent+' · '
-    const booking=weeklyBooking(pair,uid,matches,now)
+    // An expired invitation still occupies the weekly fixture until closed
+    // or countered. Don't suggest a second booking that cannot be submitted.
+    const booking=weeklyBooking(pair,uid,matches,-Infinity)
     if(booking){
+      if(booking.status==='invited'&&!times(booking,now).length){
+        if(now>lastWeeklyOffer(pair.weekOf))return label+'Invitation expired · No new start times remain this week'
+        return label+(booking.players[1]===uid?'Invitation expired · Suggest another time':
+          'Invitation expired · Withdraw it before offering a new time')
+      }
       const time=booking.status==='accepted'?startLabel.format(booking.at.toMillis())+' · ':''
       return label+time+weeklyAction(booking,uid,now)
     }
@@ -137,7 +144,8 @@ function weeklyBooking(pair,uid,matches,now){
   if(!pair.id||!pair.players.includes(uid))return
   const other=pair.players[1-pair.players.indexOf(uid)]
   return matches.find(m=>{
-    if(m.weeklyId!==pair.id||!m.players.includes(uid)||!m.players.includes(other))return false
+    if(m.weeklyId!==pair.id||m.weekOf!==pair.weekOf||m.players.length!==2||
+      !m.players.includes(uid)||!m.players.includes(other))return false
     const starts=m.status==='accepted'?[m.at.toMillis()]:times(m,now)
     return starts.some(at=>{
       const elapsed=Date.parse(dateKey.format(at))-Date.parse(pair.weekOf)
