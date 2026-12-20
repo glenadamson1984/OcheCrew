@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit} from './score.mjs'
+import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit,invalidConfirmations} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
@@ -318,7 +318,7 @@ function showWeek(){
     card.dataset.version=version
     box.insertBefore(card,box.children[index++]||null)
     node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
-    if(pair.closes&&existing?.confirmed.length!==2)
+    if(pair.closes&&existing?.confirmed?.length!==2)
       mountChat(card,db,auth,'weekly',pair.id,'Weekly chat with '+pair.names[side],pair.names[side],pair.closes.toMillis())
     if(action){
       if(existing.status==='accepted')node(card,'p',clock.format(existing.at.toMillis())+' · Ireland')
@@ -451,6 +451,28 @@ document.addEventListener('click',event=>{
     render()
   }
 })
+function showVisits(card,m,name,open){
+  const last=m.visits.length-1
+  node(card,'p','Last visit · '+name(last%2)+' · '+m.visits[last])
+  const log=node(card,'details','')
+  node(log,'summary','Visit history · '+m.visits.length)
+  const list=node(log,'ol','')
+  const remaining=[501,501]
+  log.open=open
+  m.visits.forEach((points,i)=>{
+    const side=i%2
+    remaining[side]-=points
+    const balance=remaining[side]===0?'Checkout':remaining[side]+' left'
+    node(list,'li',name(side)+' · '+points+' · '+balance)
+  })
+}
+function needsResultReview(card,m,name){
+  if(m.status!=='accepted'||!invalidConfirmations(m))return false
+  const reason=replayLeg(m).error||'The confirmations don’t match a completed leg signed by its players'
+  node(card,'p',reason+'. Scoring paused. Use Report a problem to request a review. This leg is excluded from statistics.').setAttribute('role','alert')
+  if(m.visits.length)showVisits(card,m,name,true)
+  return true
+}
 function render(){
   if(sessionEnded)return
   clearTimeout(timer)
@@ -458,7 +480,7 @@ function render(){
   showWeek()
   const active=$('active')
   const existing=new Map(Array.from(active.children,card=>[card.dataset.fixture,card]))
-  const liveIds=new Set(records.filter(r=>r.data().confirmed.length<2&&r.data().status!=='cancelled').map(r=>r.id))
+  const liveIds=new Set(records.filter(r=>r.data().confirmed?.length!==2&&r.data().status!=='cancelled').map(r=>r.id))
   for(const [id,card] of existing)if(!liveIds.has(id))card.remove()
   let position=0
   const now=Date.now()
@@ -473,7 +495,7 @@ function render(){
   let next=Infinity
   for(const record of records){
     const m=record.data(), me=m.players.indexOf(uid), at=m.at.toMillis()
-    const over=m.confirmed.length===2, cancelled=m.status==='cancelled'
+    const over=m.confirmed?.length===2, cancelled=m.status==='cancelled'
     const expired=missedStart(m,now)
     const unanswered=closedOffer(m,now)
     const finished=over||cancelled||expired||unanswered
@@ -546,6 +568,10 @@ function render(){
     node(report,'p','Leave the call if you feel unsafe. Leave disputed scores unconfirmed. Describe what happened without sharing recordings or passwords.')
     node(report,'a','Open email report to info@ochecrew.com ↗').href='mailto:info@ochecrew.com?subject=OcheCrew%20match%20report&body='+encodeURIComponent('Fixture '+record.id+' · '+clock.format(at)+'\nWhat happened?\n')
     node(report,'p','Reference '+record.id+' · Review the email and press Send to submit.')
+    if(needsResultReview(card,m,name)){
+      node(card,'p','Booked · '+clock.format(at)+' · Ireland')
+      continue
+    }
     if(expired||unanswered){
       if(unanswered){
         node(card,'strong','Invitation closed · No time agreed')
@@ -720,19 +746,7 @@ function render(){
         }
       }else node(card,'p','Waiting for '+name(turn)+' to throw.')
       if(m.visits.length){
-        const last=m.visits.length-1
-        node(card,'p','Last visit · '+name(last%2)+' · '+m.visits[last])
-        const log=node(card,'details','')
-        node(log,'summary','Visit history · '+m.visits.length)
-        const list=node(log,'ol','')
-        const remaining=[501,501]
-        log.open=!!review.error
-        m.visits.forEach((points,i)=>{
-          const side=i%2
-          remaining[side]-=points
-          const balance=remaining[side]===0?'Checkout':remaining[side]+' left'
-          node(list,'li',name(side)+' · '+points+' · '+balance)
-        })
+        showVisits(card,m,name,!!review.error)
         if(!over&&!protectedVisit&&turn!==me)button(card,'Undo my last visit',()=>{
           if(m.confirmed.length&&!confirm('Undo the last visit and clear the existing confirmation?'))return
           return change(undo(m))
