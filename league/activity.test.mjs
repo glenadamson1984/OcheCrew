@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {weeklyActivity,participationTrend,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps,unstartedBookings} from './activity.mjs'
+import {weeklyActivity,participationTrend,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks} from './activity.mjs'
 import {weeklyPlacement} from './season.mjs'
 
 const included=new Set(['a','b','c'])
@@ -63,6 +63,18 @@ test('admin follow-up highlights the nearest valid offer or booking in either sn
       assert.equal(waitingProgress(docs,included,['b'],stamp(3).toMillis()).get('b').ref,'wk_later')
     }
   }
+})
+test('admin separates ongoing weekly legs after Irish midnight from missing starts and unsigned finishes',()=>{
+  const partial={visits:[60],left:[441,501],confirmed:[]}
+  const game=leg('started',undefined,undefined,partial)
+  const docs=[game,game,{...game,id:'friendly'},leg('finished',undefined,undefined,{confirmed:['a']}),
+    leg('excluded',['a','test'],undefined,partial),leg('invalid',undefined,undefined,{...partial,left:[440,501]}),
+    leg('empty',undefined,undefined,{visits:[],left:[501,501],confirmed:[]})]
+  assert.deepEqual(unfinishedWeeks(docs,included,now),[])
+  assert.deepEqual(unfinishedWeeks(docs,included,now+1000),[
+    {ref:'wk_started',players:['a','b'],week:'2027-03-22',left:[441,501],visits:1}
+  ])
+  assert.deepEqual(unfinishedWeeks([leg('started')],included,now+1000),[])
 })
 test('waiting list distinguishes each player’s next action and never assumes a no-show',()=>{
   const empty={left:[501,501],confirmed:[],visits:[]}

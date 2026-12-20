@@ -6,7 +6,7 @@ import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers} from './league/round.mjs'
-import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings} from './league/activity.mjs'
+import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {nextPlace,reservePlace,founderLimit,registrationOrder} from './membership.mjs'
 import {setupTestCheckout} from './stripe-rehearsal.mjs'
@@ -258,6 +258,17 @@ async function dashboard(user){
       for(const {players,missing,error,ref,week} of issues){
         const reason=error||(missing.length?'Waiting for confirmation from '+missing.map(name).join(' and '):'Check confirmations')
         const line=add(panel,'p',players.map(name).join(' v ')+' · '+reason)
+        reviewButton(line,ref,week)
+      }
+    }
+    const unfinished=unfinishedWeeks(activityRecords,included,now)
+    if(unfinished.length){
+      const panel=add(box,'details','')
+      add(panel,'summary','Unfinished matches from earlier weeks ('+unfinished.length+')')
+      add(panel,'p','These matches started before the deadline. Players can finish the original fixture and confirm the result. No forfeit applies.')
+      for(const {players,left,visits,ref,week} of unfinished){
+        const line=add(panel,'p',players.map((id,i)=>name(id)+' · '+left[i]+' left').join(' vs ')+
+          ' · '+visits+(visits===1?' visit':' visits'))
         reviewButton(line,ref,week)
       }
     }

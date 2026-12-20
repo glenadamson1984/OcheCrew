@@ -201,6 +201,20 @@ export function unstartedBookings(records,included,now){
   return [...rows.values()].sort((a,b)=>Number(a.closed)-Number(b.closed)||b.at-a.at)
 }
 
+// An unfinished leg can continue after the cutoff. Never infer a forfeit.
+export function unfinishedWeeks(records,included,now){
+  const rows=new Map()
+  for(const record of records){
+    const m=record.data(),end=weeklyEnd(record,m)
+    if(!end||now<end||m.status!=='accepted'||!m.visits?.length||m.confirmed?.length!==0||
+      !Array.isArray(m.players)||!m.players.every(id=>included.has(id)))continue
+    const score=replayLeg(m)
+    if(score.error||score.winner!==-1)continue
+    rows.set(record.id,{ref:record.id,week:m.weekOf,players:m.players,left:m.left,visits:m.visits.length})
+  }
+  return [...rows.values()].sort((a,b)=>a.week.localeCompare(b.week))
+}
+
 // Review individual results even after both players have returned for later weeks.
 export function resultFollowUps(records,included,now){
   const rows=new Map()
