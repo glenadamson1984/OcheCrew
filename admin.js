@@ -1,5 +1,5 @@
 import {welcomeCandidate,approveReviewedLeg,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
-import {replayLeg,confirmedLeg} from './score.mjs'
+import {replayLeg,confirmedLeg,visitStats} from './score.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
@@ -319,7 +319,18 @@ async function dashboard(user){
       const inspect=add(card,'a','Review selected fixture ↗')
       inspect.target='_blank'
       inspect.rel='noopener'
-      inspect.href='matches.html#fixture='+encodeURIComponent(choice.value)
+      const details=add(card,'p','')
+      details.setAttribute('role','status')
+      function showSelectedLeg(){
+        const match=legs[choice.selectedIndex].data()
+        const guest=match.players.indexOf(member.id)
+        const visits=visitStats(match.visits,guest).count
+        const winner=match.left[guest]===0?alias:'You'
+        details.textContent=alias+' took '+visits+(visits===1?' visit':' visits')+
+          ' · '+winner+' won · Checkout '+match.visits.at(-1)
+        inspect.href='matches.html#fixture='+encodeURIComponent(choice.value)
+      }
+      showSelectedLeg()
       add(card,'p','Both players confirmed the score. Check the selected leg before approving '+alias+'.')
       const checks=['I could see the board clearly','We could hear each other and record scores'].map(text=>{
         const row=add(card,'label',text)
@@ -330,9 +341,12 @@ async function dashboard(user){
         return box
       })
       const approve=add(card,'button','Approve welcome match')
+      const feedback=add(card,'p','')
+      feedback.setAttribute('role','alert')
       approve.disabled=true
       choice.onchange=()=>{
-        inspect.href='matches.html#fixture='+encodeURIComponent(choice.value)
+        showSelectedLeg()
+        feedback.textContent=''
         for(const box of checks)box.checked=false
         approve.disabled=true
       }
@@ -346,7 +360,14 @@ async function dashboard(user){
           const approval=doc(db,'approvals',member.id)
           await runTransaction(db,tx=>approveReviewedLeg(tx,approval,selected,user.uid,member.id,Date.now()))
           location.reload()
-        }catch{lock(false);add(card,'p','Unable to approve. Refresh to check the latest status.')}
+        }catch(error){
+          lock(error.message==='Already approved'||error.message==='Welcome leg changed')
+          for(const box of checks)box.checked=false
+          approve.disabled=true
+          feedback.textContent=error.message==='Already approved'?'This player is already approved. Refresh the player list.':
+            error.message==='Welcome leg changed'?'The selected leg has changed. Refresh and review it again.':
+            'Unable to confirm approval. Refresh to check the latest status.'
+        }
       }
     }else if(openLegs.has(member.id)){
       add(card,'p','Friendly or welcome leg with you · Check the existing fixture before arranging another.')
