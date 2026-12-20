@@ -109,16 +109,24 @@ export function pairingPrompts(pairs,uid,hours,matches,now){
     const opponent=pair.names[1-pair.players.indexOf(uid)]
     // The published group stays fixed even when a player edits their experience.
     const label=(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+opponent+' · '
+    const deadline=lastWeeklyOffer(pair.weekOf)
+    const reminder=now<=deadline&&deadline-now<=86400000?
+      ' · Send new offers by '+startLabel.format(deadline):''
     // An expired invitation still occupies the weekly fixture until closed
     // or countered. Don't suggest a second booking that cannot be submitted.
     const booking=weeklyBooking(pair,uid,matches,-Infinity)
     if(booking){
       if(booking.status==='invited'){
         const offers=times(booking,now).filter(at=>inWeek(pair.weekOf,at))
-        if(offers.length)return label+'Earliest offer '+startLabel.format(Math.min(...offers))+' · '+weeklyAction(booking,uid,now)
-        if(now>lastWeeklyOffer(pair.weekOf))return label+'Invitation expired · No new start times remain this week'
+        if(offers.length){
+          const first=Math.min(...offers),last=Math.max(...offers)
+          const reply=booking.players[1]===uid&&last-now<=86400000?
+            ' · '+(last===first?'Accept before this time':'Last option expires at '+startLabel.format(last)):''
+          return label+'Earliest offer '+startLabel.format(first)+' · '+weeklyAction(booking,uid,now)+reply
+        }
+        if(now>deadline)return label+'Invitation expired · No new start times remain this week'
         return label+(booking.players[1]===uid?'Invitation expired · Suggest another time':
-          'Invitation expired · Withdraw it before offering a new time')
+          'Invitation expired · Withdraw it before offering a new time')+reminder
       }
       const time=booking.status==='accepted'?startLabel.format(booking.at.toMillis())+' · ':''
       if(booking.status==='accepted'&&booking.visits?.length===0&&booking.confirmed?.length===0&&
@@ -129,9 +137,9 @@ export function pairingPrompts(pairs,uid,hours,matches,now){
       }
       return label+time+weeklyAction(booking,uid,now)
     }
-    if(now>lastWeeklyOffer(pair.weekOf))return label+'No new start times remain this week'
+    if(now>deadline)return label+'No new start times remain this week'
     const [first]=weeklySlots(pair,hours,matches,now,uid)
-    return label+(first?'Suggested '+startLabel.format(first):'Choose a time together')
+    return label+(first?'Suggested '+startLabel.format(first):'Choose a time together')+reminder
   })
 }
 export function weeklySlots(pair,hours,matches,now,uid){

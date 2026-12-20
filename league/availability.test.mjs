@@ -24,7 +24,14 @@ test('last new weekly slot follows Irish clock changes without closing existing 
     assert.deepEqual(weeklySlots(pair,'1'.repeat(168),[],cutoff),[cutoff+60000])
     assert.deepEqual(weeklySlots(pair,'1'.repeat(168),[],cutoff+1),[])
     const prompt=(now,fixtures=[])=>pairingPrompts([pair],'b',hours,fixtures,now)[0]
-    assert.match(prompt(cutoff),/Choose a time/)
+    assert.match(prompt(cutoff),/Choose a time.*Send new offers by .*22:59/)
+    assert.doesNotMatch(prompt(cutoff-86400001),/Send new offers/)
+    const offer={...pair,status:'invited',weeklyId:'round'}
+    assert.match(prompt(cutoff+1,[offer]),/Accept before this time/)
+    assert.doesNotMatch(prompt(cutoff+1,[offer]),/Send new offers/)
+    assert.doesNotMatch(pairingPrompts([pair],'a',hours,[offer],cutoff)[0],/Accept before/)
+    assert.match(prompt(cutoff-7200000,[{...offer,alternatives:[slot(cutoff-3540000)]}]),
+      /Earliest offer .*22:00.*Last option expires at .*23:00/)
     assert.match(prompt(cutoff+1),/No new start times/)
     assert.match(prompt(cutoff+1,[{...pair,status:'invited',weeklyId:'round'}]),/Reply to invitation/)
   }
