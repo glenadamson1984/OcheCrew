@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {membership,planAccess,nextPlace,reservePlace,sixMonths,registrationOrder} from '../membership.mjs'
+import {membership,planAccess,nextPlace,reservePlace,sixMonths,registrationOrder,founderSnapshot} from '../membership.mjs'
 import checkout from '../api/stripe-test.js'
+
+test('only server-confirmed membership snapshots distinguish founders from free players',()=>{
+  for(const exists of [false,true]){
+    const doc={exists:()=>exists,data:()=>({place:'3'})}
+    assert.equal(founderSnapshot({...doc,metadata:{fromCache:true}}),undefined)
+    assert.equal(founderSnapshot({...doc,metadata:{hasPendingWrites:true}}),undefined)
+    assert.deepEqual(founderSnapshot({...doc,metadata:{fromCache:false}}),exists?{place:'3'}:null)
+  }
+})
 
 test('founding list uses registration dates across pages and fails closed on missing records',async t=>{
   const doc=(uid,day)=>({name:'members/'+uid,createTime:'2027-01-0'+day+'T10:00:00Z'})

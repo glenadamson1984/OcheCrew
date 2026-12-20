@@ -1,6 +1,6 @@
 import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
-import {showMembership} from './membership.mjs'
+import {founderSnapshot,showMembership} from './membership.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -317,6 +317,7 @@ function refreshDashboard(){
 async function showFixtures(approval){
   const request=++summaryRequest, uid=auth.currentUser.uid
   const box=$('fixtureSummary')
+  if($('membership'))showMembership($('membership'))
   $('welcomeChoices').replaceChildren()
   updateWelcomeEmail()
   box.replaceChildren()
@@ -335,7 +336,7 @@ async function showFixtures(approval){
     showForm(recentForm(results,uid))
     if(!$('formCard').hidden)renderProgress($('progressStats'),progress(results,uid))
     {
-      const grant=getDoc(doc(db,'founders',uid)).then(d=>d.exists()?d.data():null).catch(()=>undefined)
+      const grant=getDoc(doc(db,'founders',uid)).then(founderSnapshot).catch(()=>undefined)
       await Promise.all([getDocs(query(collection(db,'weekly'),where('players','array-contains',uid))),approval,grant]).then(([snapshot,approved,founder])=>{
         if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
         if(snapshot.metadata?.fromCache){

@@ -57,8 +57,11 @@ export async function reservePlace(tx,member,slot,uid,place,stamp){
   tx.set(member,{place,started:stamp})
   tx.set(slot,{uid})
 }
+export function founderSnapshot(doc){
+  if(doc.metadata?.fromCache||doc.metadata?.hasPendingWrites)return undefined
+  return doc.exists()?doc.data():null
+}
 export function showMembership(box,stats,grant,now){
-  const state=membership(stats,grant,now)
   box.replaceChildren()
   const add=(tag,text)=>{
     const el=document.createElement(tag)
@@ -66,6 +69,12 @@ export function showMembership(box,stats,grant,now){
     box.append(el)
     return el
   }
+  if(!stats||grant===undefined){
+    if(stats)add('p','Founding status unavailable. Choose Refresh player area to check again. Payments are off.')
+    add('a','Free pilot · Membership options ↗').href='membership.html'
+    return
+  }
+  const state=membership(stats,grant,now)
   const date=t=>new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'long'}).format(t)
   add('small',state.pro?'Founding member · Pro':'Free pilot')
   if(state.pro){
@@ -79,7 +88,6 @@ export function showMembership(box,stats,grant,now){
     bar.setAttribute('aria-label','Confirmed weekly matches towards the free allowance')
     add('p',state.remaining?'One match per week counts when both players confirm. Welcome legs and friendlies stay separate.':'You’ve reached the planned free allowance. Keep playing while the pilot is free.')
   }
-  if(grant===undefined)add('p','Founding status unavailable. Refresh the player area to check again.')
   add('p','Payments are off. Friendlies and personal stats are open to everyone during the pilot.')
   const preview=planAccess(state)
   add('p',preview.rankings?'Pro includes county rankings when published.':'County rankings · Planned Pro feature. Rankings haven’t opened yet.')
