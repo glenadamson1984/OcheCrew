@@ -597,6 +597,12 @@ function render(){
       continue
     }
     const round=series.get(record.id)
+    // Players can have a weekly match and a separate friendly with the same opponent.
+    const confirmFixture=question=>{
+      const kind=m.weeklyId?'Weekly pre-season · Week of '+m.weekOf:
+        round?'Friendly · Best of '+round.bestOf+' · Leg '+round.number:'Friendly or welcome leg'
+      return confirm(kind+'\nAgainst '+name(1-me)+' · '+clock.format(at)+' (Irish time)\n\n'+question)
+    }
     if(round){
       const line='Best of '+round.bestOf+' · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
       node(card,'p',line+(round.champion?' · '+round.champion+' won the match':''))
@@ -708,7 +714,7 @@ function render(){
           node(result,'p',mine?'You confirmed. Waiting for '+name(1-me)+'.':
             theirs?name(1-me)+' confirmed. Your confirmation will lock the result.':'Both players need to confirm this score.')
           if(!mine)button(result,'Confirm result',()=>{
-            if(confirm(outcome+'\n\nConfirm this score? Once both players confirm, the result is locked.'))
+            if(confirmFixture(outcome+'\n\nConfirm this score? Once both players confirm, the result is locked.'))
               return change({confirmed:[...m.confirmed,uid]})
           },true)
           node(result,'p','Score wrong? Check Visit history below. The player who checked out can undo the final visit until both players confirm.')
@@ -760,20 +766,20 @@ function render(){
           e.preventDefault()
           const draft=checkVisit()
           if(!draft)return
-          if(draft.finish&&!confirm('Did you finish on a double or bull? If not, cancel and use Bust.'))return
-          if(draft.bust&&!confirm(draft.label+'\n\nRecord this visit as zero?'))return
+          if(draft.finish&&!confirmFixture(m.left[me]+' checkout · Did you finish on a double or bull? If not, cancel and use Bust.'))return
+          if(draft.bust&&!confirmFixture(draft.label+'\n\nRecord this visit as zero?'))return
           act(()=>change(draft.patch))
         }
       }else node(card,'p','Waiting for '+name(turn)+' to throw.')
       if(m.visits.length){
         showVisits(card,m,name,!!review.error)
         if(!over&&!protectedVisit&&turn!==me)button(card,'Undo my last visit',()=>{
-          if(m.confirmed.length&&!confirm('Undo the last visit and clear the existing confirmation?'))return
+          if(m.confirmed.length&&!confirmFixture('Undo the last visit of '+m.visits.at(-1)+' and clear the existing confirmation?'))return
           return change(undo(m))
         })
       }
     }
-    if(!m.visits.length)button(card,'Cancel match',()=>confirm('Cancel for both players?')&&change({status:'cancelled'}))
+    if(!m.visits.length)button(card,'Cancel match',()=>confirmFixture('Cancel for both players?')&&change({status:'cancelled'}))
   }
   updateCalendar(now)
   $('record').textContent=recordLine(resultRecords(records,series).map(record=>record.data()),uid)
