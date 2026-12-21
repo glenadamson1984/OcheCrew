@@ -127,7 +127,7 @@ export function welcomeBookings(records,admin,now){
       !Array.isArray(m.players)||m.players.length!==2||m.players[0]===m.players[1]||
       !m.players.includes(admin)||confirmedLeg(m))continue
     const other=m.players.find(id=>id!==admin)
-    let at=m.at?.toMillis?.(),label
+    let at=m.at?.toMillis?.(),label,proposed
     if(!Number.isFinite(at))continue
     if(m.status==='invited'){
       const options=times(m,now)
@@ -139,14 +139,18 @@ export function welcomeBookings(records,admin,now){
       else if(invalidConfirmations(m))label='Check result confirmations'
       else if(m.left.includes(0))label=m.confirmed.includes(admin)?'Waiting for player confirmation':'Your result confirmation needed'
       else if(m.visits.length)label='Scoring started'
-      else if(m.move?.options.some(t=>t.toMillis()>now))
-        label=m.move.by===admin?'Time change requested · Still booked':'Review new times · Still booked'
-      else if(now<at)label='Booked'
-      else if(now<at+4*3600000)label='Start time reached'
-      else continue
+      else{
+        const changes=m.players.includes(m.move?.by)&&Array.isArray(m.move?.options)?moveTimes(m,now):[]
+        if(changes.length){
+          proposed=Math.min(...changes)
+          label=m.move.by===admin?'Time change requested · Still booked':'Review new times · Still booked'
+        }else if(now<at)label='Booked'
+        else if(now<at+4*3600000)label='Start time reached'
+        else continue
+      }
     }else continue
     if(!byPlayer.has(other))byPlayer.set(other,[])
-    byPlayer.get(other).push({at,label,id:record.id})
+    byPlayer.get(other).push({at,label,id:record.id,proposed})
   }
   for(const rows of byPlayer.values())rows.sort((a,b)=>a.at-b.at)
   return byPlayer

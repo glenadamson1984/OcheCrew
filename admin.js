@@ -451,6 +451,7 @@ async function dashboard(user){
       add(card,'p','Friendly or welcome leg with you · Check the existing fixture before arranging another.')
       for(const leg of openLegs.get(member.id)){
         const line=add(card,'p',leg.label+' · '+clock.format(leg.at)+' · Ireland ')
+        if(leg.proposed)add(line,'strong','· Earliest proposed change '+clock.format(leg.proposed)+' · Ireland ')
         add(line,'a','Open fixture ↗').href='matches.html#fixture='+encodeURIComponent(leg.id)
       }
     }else if(barrier){

@@ -48,6 +48,19 @@ test('welcome review links only open single legs with the signed-in admin',()=>{
     assert.equal(review.get('b')[0].label,'Check result confirmations')
   }
 })
+test('welcome review keeps the agreed booking separate from the earliest pending change',()=>{
+  const stamp=n=>({toMillis:()=>now+n*60000})
+  const row=(by,at=now)=>welcomeBookings([{id:'W'.repeat(20),data:()=>({
+    players:['b','a'],status:'accepted',confirmed:[],visits:[],left:[501,501],at:stamp(60),
+    move:{by,options:[stamp(180),stamp(0),stamp(120)]}
+  })}],'a',at).get('b')[0]
+  assert.equal(row('b').at,stamp(60).toMillis())
+  assert.equal(row('b').proposed,stamp(120).toMillis())
+  assert.match(row('b').label,/Review new times/)
+  assert.match(row('a').label,/Time change requested/)
+  assert.equal(row('c').proposed,undefined)
+  assert.equal(row('b',stamp(180).toMillis()).proposed,undefined)
+})
 test('admin follow-up highlights the nearest valid offer or booking in either snapshot order',()=>{
   const start=Date.parse('2027-03-28T20:00Z')
   const stamp=n=>({toMillis:()=>start+n*3600000})
