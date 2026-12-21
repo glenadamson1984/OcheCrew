@@ -48,6 +48,18 @@ function fillTimes(select,ignoreId,weekOf){
   select.replaceChildren(...[preferred,other].filter(g=>g.childElementCount))
   return preferred.childElementCount
 }
+function distinctTimes(fields){
+  const chosen=new Set(fields.map(field=>field.value).filter(Boolean))
+  for(const field of fields)for(const option of field.options)
+    option.disabled=option.value!==field.value&&chosen.has(option.value)
+}
+function updateInvitationTimes(){
+  const extras=[$('second'),$('third')]
+  distinctTimes([$('time'),...extras])
+  const count=extras.filter(field=>field.value).length
+  $('moreTimes').querySelector('summary').textContent=count?
+    count+(count===1?' additional time selected':' additional times selected'):'Offer up to two other times'
+}
 function offerTimes(pair=null){
   const select=$('time')
   const preferredCount=fillTimes(select,null,pair?.weekOf)
@@ -58,6 +70,7 @@ function offerTimes(pair=null){
   if(pair){$('format').value='one';$('formatHint').hidden=true}
   for(const id of ['second','third']){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
+    $(id).onchange=updateInvitationTimes
   }
   $('moreTimes').open=false
   $('suggestion').textContent=''
@@ -87,12 +100,14 @@ function offerTimes(pair=null){
     }
     $('second').value=String(extras[0])
     $('third').value=extras[1]?String(extras[1]):''
+    updateInvitationTimes()
     $('suggestion').textContent='Review the suggested times below before sending your invitation.'
   }
   const normalHint=preferredCount
     ? 'Your saved hours appear first. Existing fixtures and invitations are excluded. Your opponent still needs to accept.'
     : 'No free slots in your saved hours over the next fortnight. Choose another time or edit your hours in the player area.'
   select.onchange=()=>{
+    updateInvitationTimes()
     $('hoursHint').textContent=select.selectedOptions[0]?.hasAttribute('data-quick')
       ? 'Send the invitation now. Your opponent must accept in My Fixtures before '+clock.format(Number(select.value))+'.'
       : normalHint
@@ -176,11 +191,7 @@ function movePanel(card,record,m,change,now){
 function timeChoices(panel,form,record,m,selected=[]){
   const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
   fields[0].required=true
-  const updateOptions=()=>{
-    const chosen=new Set(fields.map(field=>field.value).filter(Boolean))
-    for(const field of fields)for(const option of field.options)
-      option.disabled=option.value!==field.value&&chosen.has(option.value)
-  }
+  const updateOptions=()=>distinctTimes(fields)
   for(const field of fields)field.onchange=updateOptions
   let firstOpen=true
   const empty=node(form,'p',m.weeklyId?'No other free start times remain in this week. Contact the league admin for help.':'No other times are available in the next fortnight.')
@@ -282,6 +293,7 @@ function choosePurpose(){
   const allowed=new Set(Array.from($('time').options,o=>Number(o.value)))
   const [first,second,third]=weeklySlots(pair,profile.hours,records.map(r=>r.data()),Date.now(),uid).filter(t=>allowed.has(t))
   for(const [id,at] of [['time',first],['second',second],['third',third]])$(id).value=at?String(at):''
+  updateInvitationTimes()
   $('moreTimes').open=!!second
   $('hoursHint').textContent=first?'These times matched both players when paired. Check them before sending.':'Choose an available time in this week. If none remain, play a separate friendly.'
 }
@@ -389,7 +401,7 @@ function draftWelcome({target,slots,checked}){
   $('second').value=second?String(second):''
   $('third').value=third?String(third):''
   $('moreTimes').open=!!second
-  for(const id of ['second','third'])$(id).onchange=$('time').onchange
+  updateInvitationTimes()
   $('hoursHint').textContent=first?'Welcome leg · These times fit both saved calendars. Check them before sending. The player can accept or suggest a different time.':
     checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
   book.scrollIntoView()
