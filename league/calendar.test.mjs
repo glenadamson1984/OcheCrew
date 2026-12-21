@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureCalendar,upcomingCalendar,fixtureFromHash,reminderMinutes} from '../calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash,reminderMinutes,bookingReference,fixtureUrl} from '../calendar.mjs'
+
+test('admin booking lookup accepts exact references and links without mistaking pairings for bookings',()=>{
+  for(const id of ['wk_island_2027-01-04_0','bo3_abcdefghijklmnopqrst_2_r1','x'.repeat(48)]){
+    assert.equal(bookingReference(' '+id+' '),id)
+    assert.equal(bookingReference(fixtureUrl(id)),id)
+    assert.equal(bookingReference(fixtureUrl(id).replace('.ie/','.com/')),id)
+  }
+  for(const bad of ['x'.repeat(49),null,'https://ochecrew.ie/matches.html#pair=one',
+    'https://ochecrew.ie.example.org/matches.html#fixture=abc',fixtureUrl('abc')+'&token=extra',
+    'https://ochecrew.ie/admin.html#fixture=abc','https://ochecrew.ie/matches.html#fixture=a%2Fb'])
+    assert.equal(bookingReference(bad),null)
+})
 
 test('individual and combined calendars use the same optional display reminders',()=>{
   const records=['wk_test','friendly'].map(id=>({id,data:()=>({

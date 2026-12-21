@@ -30,6 +30,14 @@ export function fixtureFromHash(hash){
   const id=hash.slice(prefix.length)
   return validId(id)?id:null
 }
+// Accept copied booking links without visiting them or resolving redirects.
+export function bookingReference(input){
+  if(typeof input!=='string')return null
+  const value=input.trim()
+  if(validId(value))return value
+  const link=/^https:\/\/ochecrew\.(?:ie|com)\/matches\.html(#fixture=.+)$/.exec(value)
+  return link?fixtureFromHash(link[1]):null
+}
 
 export function pairFromHash(hash){
   return /^#pair=([A-Za-z0-9_-]{1,45})$/.exec(hash)?.[1]??null

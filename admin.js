@@ -4,6 +4,7 @@ import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
+import {bookingReference} from './calendar.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers,previewDeadline,bookingGaps} from './league/round.mjs'
 import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks,currentIrishWeek,drawFollowUp} from './league/activity.mjs'
@@ -51,20 +52,28 @@ function lock(value){
 async function dashboard(user){
   if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists())throw Error()
   cleanExpired(db).catch(()=>add(main,'p','Expired chat cleanup could not finish. Reopen the dashboard to retry.'))
+  const bookingInput=$('bookingRef')
+  bookingInput.oninput=()=>{$('bookingResult').replaceChildren()}
+  bookingInput.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('lookupBooking').click()}
+  }
   $('lookupBooking').onclick=async()=>{
-    const ref=$('bookingRef').value.trim(),box=$('bookingResult')
-    if(!/^[a-zA-Z0-9_-]{1,48}$/.test(ref)){
-      box.textContent='Enter the fixture reference from the report.'
+    const ref=bookingReference(bookingInput.value),box=$('bookingResult')
+    if(!ref){
+      box.textContent='Enter the fixture reference or paste the OcheCrew match link. A weekly pairing link is not a booking.'
       return
     }
     $('lookupBooking').disabled=true
+    bookingInput.readOnly=true
     box.textContent='Checking booking…'
     try{
       const result=await getDocs(query(collection(db,'fixtures'),where(documentId(),'==',ref)))
+      if(auth.currentUser?.uid!==user.uid||bookingReference(bookingInput.value)!==ref)return
       const match=result.docs[0]?.data()
       if(!match){box.textContent='No fixture found for this reference.';return}
       const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'medium',timeStyle:'short'})
       box.textContent=match.names.join(' v ')+' · '+match.status+' · Ireland time'
+      add(box,'p','Fixture reference · '+ref)
       if(match.weeklyId){
         add(box,'p','Weekly pre-season · '+match.weekOf+' · Start before '+clock.format(weekBounds(match.weekOf)[1]))
       }else add(box,'p','Friendly or welcome match')
@@ -92,7 +101,7 @@ async function dashboard(user){
         }
       }
     }catch{box.textContent='Booking unavailable. Check your admin sign-in and try again.'}
-    finally{$('lookupBooking').disabled=false}
+    finally{$('lookupBooking').disabled=false;bookingInput.readOnly=false}
   }
   fetch('/api/new-member',{method:'HEAD',cache:'no-store'}).then(response=>{
     $('checkMail').hidden=$('testWelcome').hidden=response.status!==204
