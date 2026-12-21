@@ -21,6 +21,14 @@ test('progress counts closing visits including busts and separates player stats'
   assert.equal(other.bestLeg,null)
   assert.deepEqual([other.tons,other.big,other.maximums,other.closing,other.wins],[5,3,1,0,0])
 })
+test('checkout opportunities exclude 169 and include a zero from a finishable score for either player',()=>{
+  const game={...leg(1),visits:[180,180,152,152,69,69,0,0,100],left:[0,100]}
+  for(const [uid,expected] of [['a',[3,2,1]],['b',[2,1,0]]]){
+    const {all}=progress([game],uid)
+    assert.deepEqual([all.closing,all.finishable,all.wins],expected)
+  }
+  assert.equal(progress([leg(1)],'b').all.finishable,0)
+})
 test('opening statistics count three personal visits including zeros and skip truncated starts',()=>{
   const games=[leg(1),leg(2,false),{...leg(3),confirmed:['a']}]
   const a=progress(games,'a').all,b=progress(games,'b').all

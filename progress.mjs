@@ -1,10 +1,10 @@
-import {confirmedLeg} from './score.mjs'
+import {confirmedLeg,checkout} from './score.mjs'
 
 // The scorer records whole visits. A zero can be a miss or a bust, and the
 // winning visit may be shorter than three darts. Do not infer dart counts.
 function summarise(legs){
   let visits=0,points=0,high=0,tons=0,big=0,maximums=0,wins=0,bestFinish=0
-  let scoring=0,scoringPoints=0,closing=0,bestLeg=null
+  let scoring=0,scoringPoints=0,closing=0,finishable=0,bestLeg=null
   let openings=0,openingPoints=0,bestOpening=null
   for(const {match,side} of legs){
     let left=501,turns=0
@@ -18,7 +18,10 @@ function summarise(legs){
       if(n>=140)big++
       if(n===180)maximums++
       if(left>170){scoring++;scoringPoints+=n}
-      else closing++
+      else{
+        closing++
+        if(checkout(left))finishable++
+      }
       left-=n
       // Sometimes the second player only gets two visits before the winning double.
       if(turns===3){
@@ -34,7 +37,7 @@ function summarise(legs){
       }
     }
   }
-  return {legs:legs.length,visits,wins,high,tons,big,maximums,bestFinish,bestLeg,closing,
+  return {legs:legs.length,visits,wins,high,tons,big,maximums,bestFinish,bestLeg,closing,finishable,
     openings,bestOpening,openingAverage:openings?openingPoints/(3*openings):null,
     average:visits?points/visits:null,scoringAverage:scoring?scoringPoints/scoring:null}
 }
@@ -112,5 +115,9 @@ function renderBreakdown(box,group,title,add){
     ' points per visit across '+group.openings+(group.openings===1?' leg':' legs')+
     '. Best three-visit start · '+group.bestOpening+' points.'+
     (group.openings<group.legs?' Legs where you had fewer than three visits are excluded.':''))
-  if(group.closing)add(box,'p','From 170 or below, you finished on '+group.wins+' of '+group.closing+' visits. This counts visits, including busts. Individual attempts at doubles aren’t recorded.')
+  if(group.finishable)add(box,'p','Checkout rate per visit · '+Math.round(100*group.wins/group.finishable)+
+    '% ('+group.wins+' of '+group.finishable+'). Counts visits that started on a possible finish, including busts. Individual attempts at doubles aren’t recorded.')
+  const excluded=group.closing-group.finishable
+  if(excluded)add(box,'p',excluded+(excluded===1?' visit began':' visits began')+
+    ' on a score of 170 or below that can’t be finished in three darts. These scores are excluded from the checkout rate.')
 }
