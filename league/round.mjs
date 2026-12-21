@@ -2,6 +2,27 @@ import {available,overlaps,reservedTimes,lastWeeklyOffer} from '../availability.
 
 export const drawLeadMs=3600000
 
+// Private preview only. Never attach calendar details to a published pair.
+export function bookingGaps(pairs,players,{weekOf,notBefore,reserved}){
+  const gaps=new Map()
+  if(!pairs.some(p=>!p.startsAt))return gaps
+  const starts=irishWeek(weekOf)
+  const hours=new Map(players.map(p=>[p.uid,p.hours]))
+  for(const pair of pairs){
+    if(pair.startsAt)continue
+    const [a,b]=pair.players.map(id=>hours.get(id))
+    const shared=starts.filter((_,i)=>a?.[i]==='1'&&b?.[i]==='1')
+    const usable=shared.filter(at=>at!==null)
+    const future=usable.filter(at=>at>=notBefore)
+    if(!shared.length)gaps.set(pair,'Saved weekly hours do not overlap.')
+    else if(!usable.length)gaps.set(pair,'The only shared hours fall on the Irish clock change.')
+    else if(!future.length)gaps.set(pair,'All shared times have passed or leave less than an hour’s notice.')
+    else if(future.every(at=>pair.players.some(id=>overlaps(reserved.get(id)||[],at))))
+      gaps.set(pair,'Other bookings or pending offers cover the remaining shared hours.')
+  }
+  return gaps
+}
+
 export function previewDeadline(weekOf,pairs){
   let deadline=lastWeeklyOffer(weekOf)
   for(const {startsAt,alternatives} of pairs){

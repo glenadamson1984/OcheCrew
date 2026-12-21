@@ -5,7 +5,7 @@ import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
-import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers,previewDeadline} from './league/round.mjs'
+import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers,previewDeadline,bookingGaps} from './league/round.mjs'
 import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks,currentIrishWeek,drawFollowUp} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {nextPlace,reservePlace,founderLimit,registrationOrder} from './membership.mjs'
@@ -601,7 +601,8 @@ async function plan(){
     byes.push(...result.byes.map(id=>aliases.get(id)))
     for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt,alternatives:f.alternatives})
   }
-  return {ref,key,weekOf,mode,rotation,byeIds,round,pairs,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,...opening}
+  const gaps=bookingGaps(pairs,players,options)
+  return {ref,key,weekOf,mode,rotation,byeIds,round,pairs,gaps,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,...opening}
 }
 function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,limit},box=$('season')){
   const demo=box===$('demoCycle')
@@ -714,7 +715,7 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
   }
   if(!demo)add(box,'h2','Weekly suggestions')
 }
-function previewTimes(box,pairs){
+function previewTimes(box,pairs,gaps){
   // Keep the original draw order for fixture IDs and transaction checks.
   const options=pair=>pair.startsAt?1+pair.alternatives.length:0
   const ordered=[...pairs].sort((a,b)=>options(a)-options(b))
@@ -731,7 +732,8 @@ function previewTimes(box,pairs){
     }
     const card=add(box,'article','')
     add(card,'h3',pair.group+' · '+pair.names.join(' v '))
-    add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':'No shared hour. Players can agree a time in chat, then send and accept an invitation.')
+    add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':
+      (gaps.get(pair)||'No shared hour.')+' Players can agree a time in chat, then send and accept an invitation.')
     if(pair.alternatives.length)add(card,'p','Other shared times · '+pair.alternatives.map(at=>clock.format(new Date(at))).join(' or '))
   }
 }
@@ -753,7 +755,7 @@ form.onsubmit=async e=>{
     const {pairs,bye,limit,round,ref,key,weekOf}=preview
     const count=pairs.filter(p=>p.startsAt).length
     $('notice').textContent=(preview.mode==='intro'?'Weekly draw':'Round '+round+' of '+limit)+' · '+count+' with shared hours · '+(pairs.length-count)+' to arrange'+(bye?' · Bye for '+bye:'')
-    previewTimes($('preview'),pairs)
+    previewTimes($('preview'),pairs,preview.gaps)
     if(preview.warning){
       $('notice').textContent=preview.warning
       $('publish').hidden=true

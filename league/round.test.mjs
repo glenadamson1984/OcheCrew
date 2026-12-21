@@ -2,6 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {countyRound,fixtureReservations,verifyDrawRoster,verifyDrawTimes,reviewedPlayers,previewDeadline} from './round.mjs'
 import {lastWeeklyOffer} from '../availability.mjs'
+import {bookingGaps} from './round.mjs'
+
+test('private draw explanations distinguish calendar gaps without changing published pair data',()=>{
+  const pair={players:['a','b'],startsAt:null,alternatives:[]}
+  const hours=i=>'0'.repeat(i)+'1'+'0'.repeat(167-i)
+  const reason=(a,b,notBefore=0,reserved=new Map())=>bookingGaps([pair],
+    [{uid:'a',hours:hours(a)},{uid:'b',hours:hours(b)}],
+    {weekOf:'2027-03-22',notBefore,reserved}).get(pair)
+  const at=Date.parse('2027-03-22T18:00Z')
+  assert.match(reason(18,19),/do not overlap/)
+  assert.match(reason(145,145),/clock change/)
+  assert.match(reason(18,18,at+1),/notice/)
+  assert.match(reason(18,18,at,new Map([['b',new Set([at+1800000])]])),/pending offers/)
+  assert.equal(reason(18,18,at),undefined)
+  assert.deepEqual(pair,{players:['a','b'],startsAt:null,alternatives:[]})
+})
 
 test('draw preview expires at the earliest lead time or the final Irish offer deadline',()=>{
   const week='2027-03-22'
