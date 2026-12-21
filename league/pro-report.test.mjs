@@ -4,7 +4,15 @@ import Stripe from 'stripe'
 import {receive} from '../server/pro-events.mjs'
 import {report,subscriptions} from '../server/pro-report.mjs'
 import proReport from '../api/pro-report.js'
-import {overlappingPlans} from '../pro-dashboard.mjs'
+import {overlappingPlans,invoiceFollowUp} from '../pro-dashboard.mjs'
+test('invoice follow-up counts retries once and pairs out-of-order payments only to the same invoice',()=>{
+  const fail=(object,created)=>({object,created,type:'invoice.payment_failed',customer:'cus_a'})
+  const pay=(id,time)=>({...fail(id,time),type:'invoice.paid'})
+  const rows=[pay('in_A',30),fail('in_B',20),fail('in_A',20),fail('in_A',10),pay('in_C',40),
+    pay('in_B',15),fail('in_B',10),fail(undefined,15),fail('in_../',5)]
+  assert.deepEqual(invoiceFollowUp(rows),new Map([['in_A',30],['in_B',null]]))
+  assert.deepEqual(invoiceFollowUp([...rows].reverse()),invoiceFollowUp(rows))
+})
 const now=Date.now()
 const sub=(id,status='active',year=false)=>({id,livemode:true,status,metadata:{ochecrew_uid:id},customer:'cus_'+id,
   items:{data:[{quantity:1,current_period_end:Math.floor(now/1000)+3600,price:{

@@ -21,6 +21,15 @@ export function overlappingPlans(rows){
   }
   return [...active.values()].filter(group=>group.size>1).map(group=>[...group.values()])
 }
+export function invoiceFollowUp(events){
+  const failed=new Map(),paid=new Map()
+  for(const e of events){
+    if(!/^in_[A-Za-z0-9]+$/.test(e.object)||!Number.isSafeInteger(e.created))continue
+    const target=e.type==='invoice.payment_failed'?failed:e.type==='invoice.paid'?paid:null
+    if(target&&(!target.has(e.object)||target.get(e.object)<e.created))target.set(e.object,e.created)
+  }
+  return new Map([...failed].map(([id,time])=>[id,paid.get(id)>=time?paid.get(id):null]))
+}
 export function displayReport(box,{plans,history,connected,now},names){
   box.replaceChildren()
   const namesByCustomer=new Map()
@@ -70,6 +79,12 @@ export function displayReport(box,{plans,history,connected,now},names){
   if(!connected)return add(box,'p','Webhook setup pending. The subscription report checks Stripe directly.')
   if(!history)return add(box,'p','Payment activity unavailable. Refresh to retry.')
   add(box,'p','Up to 50 latest deliveries from the past 30 days, starting when the webhook was connected. Events can include several updates for one payment.')
+  if(history.limited)add(box,'p','Older deliveries may be missing. Check Stripe for the full invoice history.')
+  const invoices=invoiceFollowUp(history.events)
+  if(invoices.size){
+    const paid=[...invoices.values()].filter(time=>time!==null).length
+    add(box,'p','Invoices with failed attempts · '+invoices.size+' distinct · '+paid+' later marked paid · '+(invoices.size-paid)+' to check in Stripe.')
+  }
   if(!history.events.length)add(box,'p','No recent events recorded. Delivery has not been confirmed in this view.')
   for(const [title,prefix] of [['Failed payments','invoice.payment_failed'],['Refunds','refund.'],['Disputes','charge.dispute.'],['Paid invoices','invoice.paid'],['Subscription changes','customer.subscription.']]){
     const rows=history.events.filter(e=>e.type.startsWith(prefix))
@@ -79,7 +94,11 @@ export function displayReport(box,{plans,history,connected,now},names){
       const row=add(group,'article')
       add(row,'h3',e.label+(e.amount===null?'':' · '+money(e.amount)))
       add(row,'p',[namesByCustomer.get(e.customer),when(e.created*1000),e.status?.replaceAll('_',' ')].filter(Boolean).join(' · '))
-      stripeLink(row,'events',e.id)
+      if(e.type==='invoice.payment_failed'&&invoices.has(e.object)){
+        const paid=invoices.get(e.object)
+        add(row,'p',paid===null?'No later payment shown here. Check the invoice before contacting the player.':'Invoice marked paid · '+when(paid*1000))
+        stripeLink(row,'invoices',e.object)
+      }else stripeLink(row,'events',e.id)
     }
   }
 }
