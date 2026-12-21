@@ -169,8 +169,9 @@ function pairingText(pair,booking,uid,hours,matches,now,highlightedFixture){
         ' · No score yet? You can still play or request an admin review. No automatic forfeit applies.':''
       if(booking.status==='accepted'&&booking.visits?.length===0&&booking.confirmed?.length===0&&
         booking.players.includes(booking.move?.by)&&Array.isArray(booking.move.options)){
-        const proposed=moveTimes(booking,now)
-        if(proposed.length)return label+'Still booked for '+time+'Earliest proposed change '+
+        const {options:proposed,clashes}=invitationOptions(booking,uid,matches,now)
+        if(clashes&&!proposed.length)return label+'Still booked for '+time+'All proposed changes clash · Review times'+review
+        if(proposed.length)return label+'Still booked for '+time+(clashes?'Earliest free change ':'Earliest proposed change ')+
           startLabel.format(Math.min(...proposed))+' · '+(booking.move.by===uid?'Waiting for a reply':'Review new times')+review
       }
       return label+time+weeklyAction(booking,uid,now)+review
@@ -301,9 +302,12 @@ export function blocksAcceptance(match,uid){
 }
 
 export function invitationOptions(match,uid,matches,now){
-  const offered=[...new Set(times(match,now))].sort((a,b)=>a-b)
-  if(match.players[1]!==uid||!offered.length)return {options:offered,clashes:0}
-  const busy=matches.filter(m=>m.players?.includes(uid)&&blocksAcceptance(m,uid))
+  const moving=match.status==='accepted'
+  const offered=[...new Set(moving?moveTimes(match,now):times(match,now))].sort((a,b)=>a-b)
+  const incoming=moving?match.move?.by!==uid:match.players[1]===uid
+  if(!incoming||!offered.length)return {options:offered,clashes:0}
+  // The replacement can overlap the booking it would replace.
+  const busy=matches.filter(m=>m!==match&&m.players?.includes(uid)&&blocksAcceptance(m,uid))
     .flatMap(m=>reservedTimes(m,now,uid))
   const options=offered.filter(at=>!overlaps(busy,at))
   return {options,clashes:offered.length-options.length}

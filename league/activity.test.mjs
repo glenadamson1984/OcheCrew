@@ -400,6 +400,24 @@ test('weekly dashboard and pairing card agree on clashes with a friendly and a p
   for(const text of show({move:{by:'b',options:[stamp(20)]}}))assert.match(text,/All offered times clash/)
   for(const text of show({status:'invited',players:['c','b']}))assert.match(text,/18:00/)
 })
+test('replacement times can overlap their original booking but must respect other fixtures',()=>{
+  const stamp=hm=>({toMillis:()=>Date.parse('2027-03-23T'+hm+'Z')})
+  const time=stamp('16:00').toMillis()
+  const assignment={...pair('one'),names:['One','Two']}
+  const show=(options,uid='a')=>{
+    const weekly=leg('one',undefined,undefined,{visits:[],confirmed:[],left:[501,501],
+      at:stamp('18:00'),move:{by:'b',options:options.map(stamp)}})
+    const friendly={players:['a','c'],status:'accepted',visits:[],confirmed:[],at:stamp('20:00')}
+    const docs=[weekly,{id:'friendly',data:()=>friendly}]
+    const step=firstMatchStep(docs,uid,true,[assignment],time)
+    const card=pairingCards([assignment],uid,[],docs.map(d=>d.data()),time)[0]
+    return [step[1]+' '+step[2],card.text]
+  }
+  for(const line of show(['20:00']))assert.match(line,/All proposed changes clash/)
+  assert.match(show(['18:30'])[0],/Review a time change/)
+  assert.match(show(['20:00','21:00'])[1],/Still booked for .*18:00.*Earliest free change .*21:00/)
+  assert.match(show(['20:00'],'b')[0],/Time change requested/)
+})
 test('weekly invitation summaries show only remaining distinct times in Irish local time',()=>{
   const timestamp=hour=>({toMillis:()=>Date.parse('2027-03-28T'+hour+':00Z')})
   const invite=leg('offer',undefined,undefined,{status:'invited',visits:[],confirmed:[],left:[501,501],

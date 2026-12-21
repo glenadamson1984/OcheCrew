@@ -107,6 +107,9 @@ export function firstMatchStep(records,uid,approved,assignments,now){
     }
     if(changing){
       if(game.move.by===uid)return ['Time change requested',booked+'Your original booking stands until your opponent accepts a new time.','View my request',href]
+      const others=records.filter(r=>r.id!=='wk_'+game.weeklyId).map(r=>r.data())
+      if(!invitationOptions(game,uid,others,now).options.length)
+        return ['All proposed changes clash',booked+'Your original booking stands. Review your other bookings before replying.','Review times',href]
       return ['Review a time change',booked+'This is your agreed time. Review your opponent’s proposed alternatives before changing it.','Review times',href]
     }
     if(game.at.toMillis()>now)return ['Weekly match booked',booked+'Scoring opens then. Save the booking to your calendar or request a change if you can’t make it.','Open my booking',href]
