@@ -1,4 +1,4 @@
-import {overlaps,times,inWeek,reservedTimes} from './availability.mjs'
+import {overlaps,times,inWeek,reservedTimes,blocksAcceptance} from './availability.mjs'
 
 // Patch only an existing booking. Requests never become standalone invitations.
 export function rearrange(m,uid,action,values,records,now,stamp){
@@ -43,5 +43,8 @@ export function checkBookingUpdate(current,patch,uid,records,now){
   const proposed=patch.at?[patch.at]:patch.move?.options
   if(!proposed)return
   const others=records.filter(record=>record.id!==current.id).map(record=>record.data())
-  validateTimes(current.data(),proposed.map(t=>t.toMillis()),others,now,[],uid)
+  const game=current.data()
+  const accepting=game.status==='invited'&&patch.status==='accepted'&&game.players[1]===uid
+  const reservations=accepting?others.filter(m=>blocksAcceptance(m,uid)):others
+  validateTimes(game,proposed.map(t=>t.toMillis()),reservations,now,[],uid)
 }

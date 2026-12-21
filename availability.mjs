@@ -292,6 +292,12 @@ export function reservedTimes(match,now,uid){
   return starts.concat(moveTimes(match,now))
 }
 
+// Two opponents can invite the same player for the same time. The recipient
+// chooses one, then that accepted booking blocks the overlapping invitation.
+export function blocksAcceptance(match,uid){
+  return match.status==='accepted'||match.players?.[0]===uid
+}
+
 export function rankTimes(match,hours,booked,now){
   return times(match,now).filter(t=>t>now).map(at=>({
     at, fits:available(hours,at)&&available(hours,at+3599999), busy:overlaps(booked,at)

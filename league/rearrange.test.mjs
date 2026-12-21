@@ -37,6 +37,16 @@ test('a stale booking cannot cross fixture types, weeks or revised time historie
     assert.notEqual(bookingKey(weekly),bookingKey({...weekly,...patch}))
   assert.equal(bookingKey(weekly),bookingKey({...weekly,prior:[stamp(100)]}))
 })
+test('a competing incoming friendly cannot deadlock weekly acceptance, but booked or sent offers still block it',()=>{
+  const weekOf='2027-03-22',[start]=weekBounds(weekOf)
+  const at=stamp(start+hour)
+  const weekly={id:'wk_one',data:()=>({...m,status:'invited',weeklyId:'one',weekOf,at})}
+  const accept=(status,players)=>checkBookingUpdate(weekly,{status:'accepted',at},'b',
+    [weekly,{id:'friend',data:()=>({...m,status,players,at:stamp(start+hour+1000)})}],start)
+  assert.doesNotThrow(()=>accept('invited',['c','b']))
+  assert.throws(()=>accept('accepted',['c','b']),/free/)
+  assert.throws(()=>accept('invited',['b','c']),/free/)
+})
 test('transaction retries recheck times and other reservations without blocking scoring or dismissal',()=>{
   const current={id:'one',data:()=>proposed}
   const clash={id:'two',data:()=>({...m,at:stamp(2*hour+1000)})}

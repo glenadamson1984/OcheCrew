@@ -11,7 +11,7 @@ import {welcomeSlots,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,weekly
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {available,repeatedIrishHour,times,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
+import {available,repeatedIrishHour,times,reservedTimes,blocksAcceptance,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
 
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
@@ -594,7 +594,7 @@ function render(){
   const now=Date.now()
   const booked=new Set(records.flatMap(r=>{
     const m=r.data()
-    return m.status==='accepted'||m.players[0]===uid ? reservedTimes(m,now,uid) : []
+    return blocksAcceptance(m,uid)?reservedTimes(m,now,uid):[]
   }))
   $('history').replaceChildren()
   const series=seriesTable(records)
