@@ -122,7 +122,9 @@ export function pairingCards(pairs,uid,hours,matches,now,highlightedFixture){
     const booking=weeklyBooking(pair,uid,matches,-Infinity)
     const id='wk_'+pair.id
     const href=booking?.fixtureId===id&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)?'matches.html#fixture='+id:null
-    return {href,text:pairingText(pair,booking,uid,hours,matches,now,highlightedFixture)}
+      const pairHref=!booking&&typeof pair.id==='string'&&/^[a-zA-Z0-9_-]{1,45}$/.test(pair.id)?
+        'matches.html#pair='+pair.id:null
+      return {href,pairHref,text:pairingText(pair,booking,uid,hours,matches,now,highlightedFixture)}
   })
 }
 function pairingText(pair,booking,uid,hours,matches,now,highlightedFixture){

@@ -926,12 +926,25 @@ async function start(){
       }catch{ /* A failed check must not leave a default time selected. */ }
     }else $('weekly').before(document.createTextNode('Welcome opponent unavailable. Both players must share a county or join the all-island pool.'))
   }
+  let requestedPair=location.hash
+  function focusPair(){
+    if(!weeklyVerified||syncWarning||document.querySelector('main').hidden)return
+    const id=/^#pair=([A-Za-z0-9_-]{1,45})$/.exec(requestedPair)?.[1]
+    if(!id)return
+    requestedPair=''
+    const card=Array.from($('weekly').children).find(el=>el.dataset.pair===id)
+    if(!card)return notice('This pairing is unavailable. Check the week and your player account.')
+    card.tabIndex=-1
+    card.focus({preventScroll:true})
+    card.scrollIntoView({block:'start'})
+  }
   onSnapshot(query(collection(db,'weekly'),where('players','array-contains',uid)),{includeMetadataChanges:true},snapshot=>{
     if(sessionEnded||auth.currentUser?.uid!==uid)return
     weeklyVerified=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites
     weekly=snapshot.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))
     if($('purpose'))purposes(needsPurpose()?null:$('purpose').value)
     showWeek()
+    focusPair()
   },()=>{
     weeklyVerified=false
     $('weekly').textContent='Weekly pairings unavailable. Refresh to check your fixtures. You can still arrange a friendly or welcome leg.'
@@ -984,6 +997,8 @@ async function start(){
   window.addEventListener('hashchange',()=>{
     if(!current())return
     requested=fixtureFromHash(location.hash)
+    requestedPair=location.hash
+    focusPair()
     openRequestedFixture()
   })
   function offline(){
@@ -1030,6 +1045,7 @@ async function start(){
       if(section.childElementCount||location.hash==='#weekly')section.scrollIntoView()
     }
     if(!busy)notice('')
+    focusPair()
     openRequestedFixture()
   }
   window.addEventListener('offline',offline)

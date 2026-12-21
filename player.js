@@ -491,11 +491,12 @@ async function showFixtures(approval){
         const heading=document.createElement('strong')
         heading.textContent='Your weekly pairings · Pre-season'
         group.append(heading)
-        for(const {text,href} of prompts){
+        for(const {text,href,pairHref} of prompts){
+          const target=href||pairHref
           const line=document.createElement('p')
-          if(href&&href!==step?.[4]){
+          if(target&&target!==step?.[4]){
             const direct=document.createElement('a')
-            direct.href=href
+            direct.href=target
             direct.textContent=text+' ↗'
             line.append(direct)
           }else line.textContent=text

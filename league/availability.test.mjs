@@ -69,6 +69,10 @@ test('dashboard links only the matching weekly document, including reversed coun
   const booking={...invite,players:['b','a'],fixtureId:'wk_round1',weeklyId:pair.id,weekOf:pair.weekOf}
   const card=patch=>pairingCards([pair],'a',hours,[{...booking,...patch}],earlier)[0]
   assert.equal(card({}).href,'matches.html#fixture=wk_round1')
+  assert.equal(card({}).pairHref,null)
+  const unbooked=id=>pairingCards([{...pair,id}],'a',hours,[],earlier)[0]
+  assert.equal(unbooked(pair.id).pairHref,'matches.html#pair=round1')
+  for(const id of ['','a#fixture=other','a&b','x'.repeat(46)])assert.equal(unbooked(id).pairHref,null)
   assert.match(card({}).text,/Reply to invitation/)
   for(const patch of [{fixtureId:'friendly'},{weeklyId:undefined},{players:['a','c']},{weekOf:'2027-05-31'},{status:'cancelled'}])
     assert.equal(card(patch).href,null)
