@@ -12,6 +12,15 @@ function stripeLink(parent,path,id){
   a.target='_blank'
   a.rel='noopener noreferrer'
 }
+export function overlappingPlans(rows){
+  const active=new Map()
+  for(const row of rows){
+    if(!['renewing','ending'].includes(row.status))continue
+    if(!active.has(row.uid))active.set(row.uid,new Map())
+    active.get(row.uid).set(row.id,row)
+  }
+  return [...active.values()].filter(group=>group.size>1).map(group=>[...group.values()])
+}
 export function displayReport(box,{plans,history,connected,now},names){
   box.replaceChildren()
   const namesByCustomer=new Map()
@@ -31,6 +40,16 @@ export function displayReport(box,{plans,history,connected,now},names){
     }
     add(box,'p','Monthly recurring revenue uses list prices including tax and one twelfth of annual plans. It excludes scheduled cancellations and overdue plans. Fees, discounts and refunds are not deducted.')
     if(plans.review)add(box,'p',plans.review+' unexpected plans excluded. Check Stripe.')
+    for(const group of overlappingPlans(plans.rows)){
+      const alert=add(box,'article')
+      add(alert,'h3','Check overlapping plans · '+(names.get(group[0].uid)||'Former or unknown player'))
+      add(alert,'p','This player has '+group.length+' active subscriptions. Review each in Stripe for possible duplicate billing. No plans have been changed.')
+      for(const plan of group){
+        const line=add(alert,'p',(plan.interval==='month'?'Monthly':'Annual')+
+          (plan.status==='ending'?' access ends ':' renews ')+when(plan.end)+' · ')
+        stripeLink(line,'subscriptions',plan.id)
+      }
+    }
     for(const [title,...states] of groups){
       const rows=plans.rows.filter(r=>states.includes(r.status))
       if(states.includes('canceled'))rows.reverse()

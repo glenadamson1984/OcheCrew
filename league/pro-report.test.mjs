@@ -4,6 +4,7 @@ import Stripe from 'stripe'
 import {receive} from '../server/pro-events.mjs'
 import {report,subscriptions} from '../server/pro-report.mjs'
 import proReport from '../api/pro-report.js'
+import {overlappingPlans} from '../pro-dashboard.mjs'
 const now=Date.now()
 const sub=(id,status='active',year=false)=>({id,livemode:true,status,metadata:{ochecrew_uid:id},customer:'cus_'+id,
   items:{data:[{quantity:1,current_period_end:Math.floor(now/1000)+3600,price:{
@@ -18,6 +19,16 @@ test('billing report separates scheduled cancellations, failed renewals and expi
   assert.deepEqual([data.active,data.mrr,data.review,data.rows.length],[3,916,1,6])
   assert.equal(data.rows.find(r=>r.uid==='c').status,'ending')
   assert.equal(report([first],now+3700000).active,0)
+})
+test('admin sees overlapping live plans across customers without flagging repeated rows or old cancellations',()=>{
+  const first=sub('a')
+  const samePlayer=s=>({...s,metadata:first.metadata})
+  const rows=report([first,sub('other'),samePlayer(sub('old','canceled')),samePlayer(sub('late','past_due'))],now).rows
+  assert.deepEqual(overlappingPlans([...rows,...rows]),[])
+  const second=samePlayer({...sub('year','active',true),cancel_at_period_end:true})
+  const plans=report([first,second,sub('other')],now)
+  assert.equal(plans.active,2)
+  assert.deepEqual(overlappingPlans(plans.rows).map(group=>group.map(r=>r.id)),[['a','year']])
 })
 test('paginated subscriptions use read-only requests',async t=>{
   const calls=[]
