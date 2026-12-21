@@ -112,5 +112,12 @@ export function standingsThrough({games,rows,rounds},round){
       next.set(b,a)
     }
   }
-  return {rows:table,changes,counted:picks.size,total:fixtures.length,pending,form,next}
+  // Each opponent is worth at most two points. A bye is never an opportunity
+  // to earn points, while a result awaiting confirmation remains undecided.
+  const remaining=new Map(table.map(row=>{
+    const unresolved=form.get(row.id).filter(result=>result==='Pending').length
+    const gamesLeft=size-1-row.played
+    return [row.id,{unresolved,scheduled:gamesLeft-unresolved,maximum:row.points+gamesLeft*2}]
+  }))
+  return {rows:table,changes,counted:picks.size,total:fixtures.length,pending,form,next,remaining}
 }

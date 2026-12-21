@@ -60,11 +60,15 @@ test('round form separates byes and pending results without revealing later resu
     {round:1,players:['a','b'],status:'Counted',winner:'a'},
     {round:2,players:['a','c'],status:'Counted',winner:'outsider'}
   ]}
-  const {form}=standingsThrough(review,2)
+  const {form,remaining}=standingsThrough(review,2)
+  assert.deepEqual(remaining.get('a'),{unresolved:1,scheduled:0,maximum:4})
+  assert.deepEqual(remaining.get('b'),{unresolved:0,scheduled:1,maximum:2})
+  assert.deepEqual(remaining.get('c'),{unresolved:1,scheduled:1,maximum:4})
   assert.deepEqual(form.get('a'),['Win','Pending'])
   assert.deepEqual(form.get('b'),['Loss','Bye'])
   assert.deepEqual(form.get('c'),['Bye','Pending'])
   review.games[2].winner='c'
+  assert.deepEqual(standingsThrough(review,3).remaining.get('a'),{unresolved:0,scheduled:0,maximum:2})
   assert.deepEqual(standingsThrough(review,3).form.get('c'),['Bye','Win','Loss'])
   assert.deepEqual(form.get('c'),['Bye','Pending'])
 })

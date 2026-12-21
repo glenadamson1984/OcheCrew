@@ -60,7 +60,7 @@ export function showReviewDemo(select,summary,list,schedule,limit,count){
     summary.textContent='B v D · '+format+status+' · '+accepted+' of 15 results counted. '+period+
       (start?'Started '+clock.format(start)+'. ':'')+outcome
     const round=Number(limit.value)||rounds
-    const {rows,counted,total,pending,changes,form,next}=standingsThrough(review,round)
+    const {rows,counted,total,pending,changes,form,next,remaining}=standingsThrough(review,round)
     count.textContent=counted+' of '+total+' fixtures counted through round '+round+
       (round===rounds?'.':' · Interim table only. The qualifying decision above uses all rounds.')
     if(round>1)count.textContent+=changes?' Rank changes since round '+(round-1)+'.':
@@ -81,6 +81,13 @@ export function showReviewDemo(select,summary,list,schedule,limit,count){
       const history=document.createElement('small')
       history.textContent='From round 1 · '+form.get(row.id).join(' · ')
       item.append(document.createElement('br'),history)
+      const {scheduled,unresolved,maximum}=remaining.get(row.id)
+      if(scheduled||unresolved){
+        const outlook=document.createElement('small')
+        outlook.textContent=[scheduled?scheduled+' in later rounds':'',unresolved?unresolved+' pending':'',
+          'Maximum '+maximum+' points'].filter(Boolean).join(' · ')
+        item.append(document.createElement('br'),outlook)
+      }
       if(next.has(row.id)){
         const opponent=document.createElement('small')
         opponent.textContent='Round '+(round+1)+' · '+(next.get(row.id)===null?'Bye':'Against player '+next.get(row.id))
