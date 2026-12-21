@@ -176,9 +176,20 @@ function movePanel(card,record,m,change,now){
 function timeChoices(panel,form,record,m,selected=[]){
   const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
   fields[0].required=true
+  const updateOptions=()=>{
+    const chosen=new Set(fields.map(field=>field.value).filter(Boolean))
+    for(const field of fields)for(const option of field.options)
+      option.disabled=option.value!==field.value&&chosen.has(option.value)
+  }
+  for(const field of fields)field.onchange=updateOptions
+  let firstOpen=true
   const empty=node(form,'p',m.weeklyId?'No other free start times remain in this week. Contact the league admin for help.':'No other times are available in the next fortnight.')
+  const warning=node(form,'small','')
+  warning.setAttribute('role','status')
   panel.ontoggle=()=>{
     if(!panel.open)return
+    const draft=firstOpen?selected.map(t=>String(t.toMillis())):fields.map(field=>field.value)
+    firstOpen=false
     fillTimes(fields[0],record.id,m.weekOf)
     const excluded=times(m)
     for(const o of Array.from(fields[0].options))if(excluded.includes(Number(o.value)))o.remove()
@@ -186,7 +197,13 @@ function timeChoices(panel,form,record,m,selected=[]){
     form.querySelector('button').disabled=!empty.hidden
     for(const field of fields.slice(1))field.replaceChildren(new Option('Optional',''),...Array.from(fields[0].children,g=>g.cloneNode(true)))
     fields[0].prepend(new Option('Choose a time',''))
-    fields.forEach((field,i)=>field.value=selected[i]?String(selected[i].toMillis()):'')
+    fields.forEach((field,i)=>{
+      field.value=draft[i]||''
+      if(field.selectedIndex<0)field.value=''
+    })
+    warning.textContent=draft.some((value,i)=>value&&value!==fields[i]?.value)?
+      'A previous choice is no longer available. Check your remaining times before sending.':''
+    updateOptions()
   }
   return ()=>fields.map(f=>f.value).filter(Boolean).map(Number)
 }
