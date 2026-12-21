@@ -508,19 +508,35 @@ document.addEventListener('click',event=>{
     render()
   }
 })
+function openVisitLogs(...sections){
+  const ids=new Set()
+  for(const section of sections){
+    for(const log of section.querySelectorAll('details[data-visits][open]')){
+      const id=log.closest('[data-fixture]')?.dataset.fixture
+      if(id)ids.add(id)
+    }
+  }
+  return ids
+}
 function showVisits(card,m,name,open){
   const last=m.visits.length-1
   node(card,'p','Last visit · '+name(last%2)+' · '+m.visits[last])
   const log=node(card,'details','')
+  log.dataset.visits=''
   node(log,'summary','Visit history · '+m.visits.length)
   const list=node(log,'ol','')
   const remaining=[501,501]
+  const checked=[]
+  const invalid=replayLeg(m,checked).error
   log.open=open
   m.visits.forEach((points,i)=>{
     const side=i%2
     remaining[side]-=points
     const balance=remaining[side]===0?'Checkout':remaining[side]+' left'
-    node(list,'li',name(side)+' · '+points+' · '+balance)
+    const issue=invalid&&i===checked.length
+    const detail=issue?'Check this visit':invalid&&i>checked.length?'Balance unverified':balance
+    const row=node(list,'li',name(side)+' · '+points+' · '+detail)
+    if(issue)row.style.color='#ffcca7'
   })
 }
 function needsResultReview(card,m,name){
@@ -536,6 +552,7 @@ function render(){
   // Keep the focused score field mounted across unrelated Firestore updates.
   showWeek()
   const active=$('active')
+  const expandedLogs=openVisitLogs(active,$('history'))
   const existing=new Map(Array.from(active.children,card=>[card.dataset.fixture,card]))
   const liveIds=new Set(records.filter(r=>r.data().confirmed?.length!==2&&r.data().status!=='cancelled').map(r=>r.id))
   for(const [id,card] of existing)if(!liveIds.has(id))card.remove()
@@ -816,7 +833,7 @@ function render(){
         }
       }else node(card,'p','Waiting for '+name(turn)+' to throw.')
       if(m.visits.length){
-        showVisits(card,m,name,!!review.error)
+        showVisits(card,m,name,!!review.error||expandedLogs.has(record.id))
         if(!over&&!protectedVisit&&turn!==me)button(card,'Undo my last visit',()=>{
           if(m.confirmed.length&&!confirmFixture('Undo the last visit of '+m.visits.at(-1)+' and clear the existing confirmation?'))return
           return change(undo(m))
