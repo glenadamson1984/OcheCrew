@@ -16,6 +16,28 @@ export function seedGroups(players,divided=false){
   return launchGroups(players,divided).map(g=>({name:g.name,ids:g.players.map(p=>p.uid)}))
 }
 
+// Draw history describes assignments only. It cannot establish attendance or results.
+export function recentPairings(weekOf,pairs,byes,history){
+  const weeks=new Set([1,2,3,4].map(n=>weekOffset(weekOf,-n)))
+  const key=players=>JSON.stringify([...players].sort())
+  const paired=new Map(),rested=new Map()
+  for(const record of history){
+    if(record?.mode!=='intro'||!weeks.has(record.weekOf))continue
+    for(const {players} of record.games){
+      const id=key(players)
+      if(!paired.has(id)||paired.get(id)<record.weekOf)paired.set(id,record.weekOf)
+    }
+    for(const id of record.byes)
+      if(!rested.has(id)||rested.get(id)<record.weekOf)rested.set(id,record.weekOf)
+  }
+  const repeats=new Map()
+  for(const pair of pairs){
+    const last=paired.get(key(pair.players))
+    if(last)repeats.set(pair,last)
+  }
+  return {repeats,rests:byes.filter(id=>rested.has(id)).map(id=>({id,last:rested.get(id)}))}
+}
+
 // Rebuild the introduction draw every week so new arrivals need not wait for a season.
 export function introductionDraw(group,previous,options){
   const recent=previous.filter(r=>r?.mode==='intro')

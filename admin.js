@@ -11,7 +11,7 @@ import {mentorDemo} from './league/mentors.mjs'
 import {nextPlace,reservePlace,founderLimit,registrationOrder} from './membership.mjs'
 import {setupTestCheckout} from './stripe-rehearsal.mjs'
 import {serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw} from './league/season.mjs'
+import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw,recentPairings} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 // A partial offline roster can look like an empty approval queue or a valid draw.
@@ -602,7 +602,8 @@ async function plan(){
     for(const f of result.fixtures)pairs.push({group:name,players:f.players,names:f.players.map(id=>aliases.get(id)),startsAt:f.startsAt,alternatives:f.alternatives})
   }
   const gaps=bookingGaps(pairs,players,options)
-  return {ref,key,weekOf,mode,rotation,byeIds,round,pairs,gaps,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,...opening}
+  const history=mode==='intro'?recentPairings(weekOf,pairs,byeIds,recent):null
+  return {ref,key,weekOf,mode,rotation,byeIds,round,pairs,gaps,history,bye:byes.join(', '),limit,start,seeds,divisions,waiting,aliases,placement,...opening}
 }
 function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,limit},box=$('season')){
   const demo=box===$('demoCycle')
@@ -715,13 +716,19 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
   }
   if(!demo)add(box,'h2','Weekly suggestions')
 }
-function previewTimes(box,pairs,gaps){
+function previewTimes(box,pairs,gaps,history,aliases){
   // Keep the original draw order for fixture IDs and transaction checks.
   const options=pair=>pair.startsAt?1+pair.alternatives.length:0
   const ordered=[...pairs].sort((a,b)=>options(a)-options(b))
   const counts=[0,0,0]
   for(const pair of ordered)counts[Math.min(2,options(pair))]++
   if(!ordered.length)return
+  if(history){
+    const n=history.repeats.size
+    add(box,'p',n+(n===1?' pairing also appeared':' pairings also appeared')+' in the previous four weeks. This tracks draws only, regardless of whether the match was played.')
+    for(const {id,last} of history.rests)
+      add(box,'p',aliases.get(id)+' has a bye again. Previous bye in the week of '+last+'.')
+  }
   add(box,'p',counts[0]+' with no shared time · '+counts[1]+' with one time · '+counts[2]+' with backup times')
   let previous=-1
   for(const pair of ordered){
@@ -732,6 +739,7 @@ function previewTimes(box,pairs,gaps){
     }
     const card=add(box,'article','')
     add(card,'h3',pair.group+' · '+pair.names.join(' v '))
+    if(history?.repeats.has(pair))add(card,'p','Last paired in the week of '+history.repeats.get(pair)+'.')
     add(card,'p',pair.startsAt?clock.format(new Date(pair.startsAt))+' · Ireland':
       (gaps.get(pair)||'No shared hour.')+' Players can agree a time in chat, then send and accept an invitation.')
     if(pair.alternatives.length)add(card,'p','Other shared times · '+pair.alternatives.map(at=>clock.format(new Date(at))).join(' or '))
@@ -755,7 +763,7 @@ form.onsubmit=async e=>{
     const {pairs,bye,limit,round,ref,key,weekOf}=preview
     const count=pairs.filter(p=>p.startsAt).length
     $('notice').textContent=(preview.mode==='intro'?'Weekly draw':'Round '+round+' of '+limit)+' · '+count+' with shared hours · '+(pairs.length-count)+' to arrange'+(bye?' · Bye for '+bye:'')
-    previewTimes($('preview'),pairs,preview.gaps)
+    previewTimes($('preview'),pairs,preview.gaps,preview.history,preview.aliases)
     if(preview.warning){
       $('notice').textContent=preview.warning
       $('publish').hidden=true

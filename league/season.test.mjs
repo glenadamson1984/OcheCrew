@@ -1,4 +1,17 @@
 import test from 'node:test'
+import {recentPairings} from './season.mjs'
+
+test('preview finds the latest shared draw and bye by identity within four preceding weeks',()=>{
+  const one={players:['a','b']},two={players:['c','d']}
+  const old=(weekOf,players,mode='intro')=>({mode,weekOf,games:[{players}],byes:['e','f']})
+  const records=[old('2026-12-07',['a','b']),old('2026-12-28',['b','a']),
+    old('2026-12-14',['a','b']),old('2026-11-30',['c','d']),old('2027-01-04',['c','d']),
+    old('2026-12-21',['c','d'],'divisions'),null]
+  const {repeats,rests}=recentPairings('2027-01-04',[one,two],['e'],records)
+  assert.deepEqual([...repeats],[[one,'2026-12-28']])
+  assert.deepEqual(rests,[{id:'e',last:'2026-12-28'}])
+  assert.deepEqual(one,{players:['a','b']})
+})
 import assert from 'node:assert/strict'
 import {weekOffset,seedGroups,cycle,schedule,placementStats,projection,countyCutoff,reviewOpening,introductionDraw} from './season.mjs'
 
