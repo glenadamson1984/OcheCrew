@@ -88,6 +88,13 @@ export function standingsThrough({games,rows,rounds},round){
       status:status==='Counted'?'Check winner':status})
   })
   const ids=[...roster].sort()
+  // Preserve round positions even for missing results and odd-sized divisions.
+  const form=new Map(ids.map(id=>[id,Array(round).fill('Bye')]))
+  fixtures.forEach((game,i)=>{
+    for(const id of game.players){
+      form.get(id)[game.round-1]=!picks.has(i)?'Pending':picks.get(i)===id?'Win':'Loss'
+    }
+  })
   const table=projection(ids,fixtures,picks)
   let changes=null
   if(round>1&&!pending.length){
@@ -95,5 +102,5 @@ export function standingsThrough({games,rows,rounds},round){
     const previous=new Map(projection(ids,fixtures,earlier).map(row=>[row.id,row.rank]))
     changes=new Map(table.map(row=>[row.id,previous.get(row.id)-row.rank]))
   }
-  return {rows:table,changes,counted:picks.size,total:fixtures.length,pending}
+  return {rows:table,changes,counted:picks.size,total:fixtures.length,pending,form}
 }

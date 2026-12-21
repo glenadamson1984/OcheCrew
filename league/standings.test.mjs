@@ -50,6 +50,20 @@ test('interim tables reject duplicate opponents, missing slots and double bookin
     assert.throws(()=>standingsThrough({...odd,games},2),reason)
   }
 })
+test('round form separates byes and pending results without revealing later results',()=>{
+  const review={rows:['a','b','c'].map(id=>({id})),rounds:3,games:[
+    {round:3,players:['b','c'],status:'Counted',winner:'b'},
+    {round:1,players:['a','b'],status:'Counted',winner:'a'},
+    {round:2,players:['a','c'],status:'Counted',winner:'outsider'}
+  ]}
+  const {form}=standingsThrough(review,2)
+  assert.deepEqual(form.get('a'),['Win','Pending'])
+  assert.deepEqual(form.get('b'),['Loss','Bye'])
+  assert.deepEqual(form.get('c'),['Bye','Pending'])
+  review.games[2].winner='c'
+  assert.deepEqual(standingsThrough(review,3).form.get('c'),['Bye','Win','Loss'])
+  assert.deepEqual(form.get('c'),['Bye','Pending'])
+})
 test('round review isolates unresolved fixtures and clears them on correction',()=>{
   const review=sampleReview('duplicate')
   const [issue]=standingsThrough(review,5).pending
