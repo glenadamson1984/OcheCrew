@@ -59,6 +59,9 @@ export function bookingReview(m,now,format){
   return lines
 }
 export function fixtureSummary(matches,uid,now){
+  return fixtureActions(matches,uid,now).map(item=>item.text)
+}
+export function fixtureActions(matches,uid,now){
   const mine=matches.filter(m=>m.players.includes(uid))
   const received=mine.filter(m=>m.status==='invited'&&m.players[1]===uid&&!closedOffer(m,now)&&times(m,now).length)
   const accepted=[]
@@ -78,14 +81,21 @@ export function fixtureSummary(matches,uid,now){
   const open=accepted.filter(m=>!m.left.includes(0)&&m.at.toMillis()<=now)
   const next=accepted.filter(m=>m.at.toMillis()>now).sort((a,b)=>a.at.toMillis()-b.at.toMillis())[0]
   const lines=[]
-  if(badVisits)lines.push('Scoring paused. Check the recorded visits in My fixtures.')
-  if(badConfirmations)lines.push('Check result confirmations in My fixtures and ask an admin to review them.')
-  const requests=accepted.filter(m=>!m.visits?.length&&m.move&&m.move.by!==uid&&moveTimes(m,now).length)
-  if(requests.length)lines.push(requests.length===1?'One rearrangement request needs a reply.':requests.length+' rearrangement requests need a reply.')
-  if(open.length)lines.push(open.length===1?'Scoring is open for one match.':'Scoring is open for '+open.length+' matches.')
-  if(results.length)lines.push(results.length===1?'One result needs your confirmation.':results.length+' results need your confirmation.')
-  if(received.length)lines.push(received.length===1?'One invitation needs a reply.':received.length+' invitations need a reply.')
-  if(next)lines.push('Next match against '+next.names[1-next.players.indexOf(uid)]+' · '+startLabel.format(next.at.toMillis()))
+  function add(text,group=[]){
+    const m=group.length===1?group[0]:null
+    const id=m?.fixtureId
+    const exact=typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)&&
+      (m.weeklyId?id==='wk_'+m.weeklyId:!id.startsWith('wk_'))
+    lines.push({text,href:exact?'matches.html#fixture='+id:'matches.html#active'})
+  }
+  if(badVisits)add('Scoring paused. Check the recorded visits in My fixtures.')
+  if(badConfirmations)add('Check result confirmations in My fixtures and ask an admin to review them.')
+  const requests=accepted.filter(m=>!m.visits?.length&&m.move?.by===m.players[1-m.players.indexOf(uid)]&&moveTimes(m,now).length)
+  if(requests.length)add(requests.length===1?'One rearrangement request needs a reply.':requests.length+' rearrangement requests need a reply.',requests)
+  if(open.length)add(open.length===1?'Scoring is open for one match.':'Scoring is open for '+open.length+' matches.',open)
+  if(results.length)add(results.length===1?'One result needs your confirmation.':results.length+' results need your confirmation.',results)
+  if(received.length)add(received.length===1?'One invitation needs a reply.':received.length+' invitations need a reply.',received)
+  if(next)add('Next match against '+next.names[1-next.players.indexOf(uid)]+' · '+startLabel.format(next.at.toMillis()),[next])
   return lines
 }
 

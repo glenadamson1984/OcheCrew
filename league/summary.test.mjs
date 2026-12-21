@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {fixtureActions} from '../availability.mjs'
 import {fixtureSummary,reviewAfter,weeklyAction,closedOffer,bookingReview,protectsOpeningVisit} from '../availability.mjs'
 
 const now=Date.parse('2027-06-07T17:00:00Z')
@@ -46,6 +47,17 @@ test('only the recipient sees a live rearrangement prompt before scoring',()=>{
   assert.ok(!prompted('a',request))
   assert.ok(!prompted('b',{...request,visits:[0]}))
   assert.ok(!prompted('b',{...request,move:{by:'a',options:[at(-1)]}}))
+})
+test('player actions open a single booking or the active list when the target is ambiguous',()=>{
+  const invite={...game,status:'invited',fixtureId:'welcome'}
+  const href=(...matches)=>fixtureActions(matches,'b',now)[0]?.href
+  assert.equal(href(invite),'matches.html#fixture=welcome')
+  assert.equal(href(invite,{...invite,fixtureId:'other'}),'matches.html#active')
+  assert.equal(href({...invite,fixtureId:'wrong#target'}),'matches.html#active')
+  assert.equal(href({...invite,fixtureId:'wk_round'}),'matches.html#active')
+  assert.equal(href({...invite,fixtureId:'wk_round',weeklyId:'round',weekOf:'2027-06-07'}),'matches.html#fixture=wk_round')
+  assert.equal(href({...game,fixtureId:'later',at:at(3)},{...game,fixtureId:'soon'}),'matches.html#fixture=soon')
+  assert.equal(fixtureActions([{...game,move:{by:'other',options:[at(2)]}}],'b',now).length,1)
 })
 test('player summary picks nearest accepted Irish start and valid incoming offers',()=>{
   const matches=[{...game,at:at(3)},game,{...game,status:'invited',at:at(-1),alternatives:[at(2)]}]

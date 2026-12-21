@@ -1,4 +1,4 @@
-import {fixtureSummary,pairingCards,welcomeSlots} from './availability.mjs'
+import {fixtureActions,pairingCards,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
 import {accountBilling,renderBilling} from './billing.mjs'
@@ -515,7 +515,15 @@ async function showFixtures(approval){
       line.append(link)
       box.append(line)
     }
-    for(const text of [...fixtureSummary(matches,uid,Date.now()),seriesRecord(list.docs,uid,table),recordLine(results,uid)]){
+    for(const {text,href} of fixtureActions(matches,uid,Date.now())){
+      const link=document.createElement('a')
+      link.href=href
+      link.textContent=text+' ↗'
+      const line=document.createElement('p')
+      line.append(link)
+      box.append(line)
+    }
+    for(const text of [seriesRecord(list.docs,uid,table),recordLine(results,uid)]){
       if(!text)continue
       const line=document.createElement('p')
       line.textContent=text
