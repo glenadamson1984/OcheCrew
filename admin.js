@@ -626,10 +626,17 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
         const tr=add(body,'tr','')
         for(const value of [(picks.size?entry.rank+'. ':'')+name(entry.id),entry.played,entry.won,entry.lost,entry.points])add(tr,'td',value)
       }
-      progress.textContent=picks.size+' of '+fixtures.length+' results selected'
+      const missing=weeks.map(({fixtures,offset})=>fixtures.filter((_,i)=>!picks.has(offset+i)).length)
+      missing.forEach((count,i)=>{
+        choose.options[i].text=roundLabels[i]+' · '+(count?count+' left':'Complete')
+      })
+      jump.hidden=!missing.some(Boolean)
+      progress.textContent=picks.size+' of '+fixtures.length+' results selected · '+
+        missing.filter(count=>!count).length+' of '+weeks.length+' rounds complete'
     }
     const choose=add(add(sandbox,'label','Preview round'),'select','')
-    weeks.forEach((week,i)=>choose.add(new Option('Round '+(i+1)+' · '+weekOffset(start,i),i)))
+    const roundLabels=weeks.map((week,i)=>'Round '+(i+1)+' · '+weekOffset(start,i))
+    roundLabels.forEach((label,i)=>choose.add(new Option(label,i)))
     choose.selectedIndex=Math.min(round,group.rounds)-1
     const games=add(sandbox,'div','')
     function draw(){
@@ -650,6 +657,16 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
       })
     }
     choose.onchange=draw
+    const jump=add(sandbox,'button','Find first missing result')
+    jump.type='button'
+    jump.onclick=()=>{
+      const index=weeks.findIndex(week=>week.fixtures.some((_,i)=>!picks.has(week.offset+i)))
+      if(index<0)return
+      choose.selectedIndex=index
+      draw()
+      const target=Array.from(games.querySelectorAll('select')).find(select=>select.value==='')
+      target?.focus()
+    }
     const clear=add(sandbox,'button','Clear preview results')
     clear.type='button'
     clear.onclick=()=>{picks.clear();draw();standings()}
