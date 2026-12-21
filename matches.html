@@ -43,8 +43,12 @@ article details summary{padding:9px 0;color:#c3fc83;font-weight:600}
 #continuing:not(:empty)~#active .room{display:none}
 #continuing .room{border:2px solid #ffc18b;margin-block:12px}
 .boards{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.boards.own-large{grid-template-columns:2fr 1fr}
 .boards video{width:100%;background:#041b16;aspect-ratio:1;object-fit:contain;border-radius:8px}
-@media(max-width:480px){.boards{grid-template-columns:1fr}.boards figure:first-child{width:40%;order:1}}
+@media(max-width:480px){
+  .boards,.boards.own-large{grid-template-columns:1fr}
+  .boards:not(.own-large) figure:first-child,.boards.own-large figure:last-child{width:40%;order:1}
+}
 </style>
 <nav><a href="player.html">← Player area</a><a href="camera.html" target="_blank" rel="noopener">Camera check ↗</a></nav>
 <h1>My fixtures</h1>

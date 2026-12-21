@@ -45,6 +45,17 @@ export function attachRoom(parent,id,first,channel,multi=false){
   const keep=box.querySelector('input'),option=keep.closest('p'),hint=option.querySelector('span')
   const initialHint=hint.textContent
   const status=box.querySelector('.room-call-status'),boards=box.querySelector('.boards')
+  // Only resize the local layout. Keep both video elements and their streams mounted.
+  const layout=document.createElement('button')
+  layout.type='button'
+  layout.hidden=true
+  boards.before(layout)
+  function showOwnBoard(large){
+    boards.classList.toggle('own-large',large)
+    layout.textContent=large?'Enlarge opponent’s board':'Enlarge my board'
+  }
+  showOwnBoard(false)
+  layout.onclick=()=>showOwnBoard(!boards.classList.contains('own-large'))
   const say=text=>status.textContent=text
   join.onclick=async()=>{
     if(active)return say('Leave your other call before joining this one.')
@@ -73,6 +84,8 @@ export function attachRoom(parent,id,first,channel,multi=false){
       local.srcObject=remote.srcObject=speaker.srcObject=null
       audioStatus.textContent='Microphone off · Call audio stopped.'
       boards.hidden=end.hidden=mic.hidden=swap.hidden=retry.hidden=play.hidden=true
+      layout.hidden=true
+      showOwnBoard(false)
       mic.textContent='Turn mic on'
       mic.setAttribute('aria-pressed','false')
       join.hidden=false
@@ -148,6 +161,7 @@ export function attachRoom(parent,id,first,channel,multi=false){
       stream.getVideoTracks()[0].onended=disconnected
       local.srcObject=stream
       boards.hidden=mic.hidden=retry.hidden=false
+      layout.hidden=false
       stopAwake=screenAwake(box.querySelector('.screen-awake'),navigator.wakeLock)
       say('Camera on · Waiting for your opponent to join…')
       // Only offer other cameras after permission. Never request audio during a switch.
