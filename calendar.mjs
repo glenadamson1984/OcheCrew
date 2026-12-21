@@ -38,8 +38,8 @@ function linkLine(field,url){
   return line.length<=75?line:line.slice(0,75)+'\r\n '+line.slice(75)
 }
 export function reminderMinutes(start,now,reminder){
-  if(!['15','60','both','none'].includes(reminder))throw Error('Unknown reminder')
-  const minutes=reminder==='both'?[60,15]:reminder==='none'?[]:[Number(reminder)]
+  if(!['15','60','both','early','none'].includes(reminder))throw Error('Unknown reminder')
+  const minutes=reminder==='early'?[1440,15]:reminder==='both'?[60,15]:reminder==='none'?[]:[Number(reminder)]
   return minutes.filter(n=>start-n*60000>now)
 }
 function calendar(entries,now,reminder){
@@ -62,7 +62,7 @@ function event({id,start,revision},now,minutes){
     linkLine('DESCRIPTION:Open your match in OcheCrew: ',url),
     linkLine('URL:',url),
     ...minutes.flatMap(n=>['BEGIN:VALARM','TRIGGER:-PT'+n+'M','ACTION:DISPLAY',
-      'DESCRIPTION:OcheCrew - '+label+' in '+n+' minutes','END:VALARM']),
+      'DESCRIPTION:OcheCrew - '+label+' in '+(n===1440?'24 hours':n+' minutes'),'END:VALARM']),
     'END:VEVENT'
   ]
 }

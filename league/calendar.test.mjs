@@ -17,6 +17,22 @@ test('individual and combined calendars use the same optional display reminders'
   assert.throws(()=>fixtureCalendar('friendly',9000000,0,0,'15\r\nACTION:EMAIL'))
 })
 
+test('early reminders keep a full 24 hours across Irish clock changes and skip past alerts per booking',()=>{
+  const start=Date.parse('2027-03-28T18:00:00Z')
+  const now=start-86400000
+  assert.deepEqual(reminderMinutes(start,now-1,'early'),[1440,15])
+  assert.deepEqual(reminderMinutes(start,now,'early'),[15])
+  assert.deepEqual(reminderMinutes(start,start-900000,'early'),[])
+  const single=fixtureCalendar('wk_early',start,now-1,1,'early')
+  assert.match(single,/TRIGGER:-PT1440M/)
+  assert.match(single,/Weekly pre-season match in 24 hours/)
+  const records=[start,start+60000].map((time,i)=>({id:'wk_'+i,data:()=>({
+    status:'accepted',confirmed:[],at:{toMillis:()=>time}
+  })}))
+  const {content}=upcomingCalendar(records,now,'early')
+  assert.deepEqual(content.match(/TRIGGER:-PT\d+M/g),['TRIGGER:-PT15M','TRIGGER:-PT1440M','TRIGGER:-PT15M'])
+})
+
 test('calendar notifications distinguish weekly bookings from friendlies without player details',()=>{
   const records=['wk_island_2027-01-04_0','friendly'].map(id=>({id,data:()=>({
     status:'accepted',confirmed:[],names:['PrivateAlias','OtherPlayer'],at:{toMillis:()=>9000000}
