@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {weeklyActivity,participationTrend,firstMatchStep,waitingProgress,weeklyRecords,personalWeekly,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks} from './activity.mjs'
 import {weeklyPlacement} from './season.mjs'
+import {pairingCards} from '../availability.mjs'
 
 const included=new Set(['a','b','c'])
 const now=Date.parse('2027-03-28T22:59:59Z')
@@ -381,6 +382,23 @@ test('waiting on a previous opponent does not hide a new pairing or invitation',
   assert.equal(step([old,invite])[4],'matches.html#fixture=wk_new')
   assert.equal(step([invite,old,leg('first',undefined,'2027-03-08')])[0],5)
   assert.equal(step([leg('old',undefined,'2027-03-15',{confirmed:['b']}),invite])[1],'Confirm your result')
+})
+test('weekly dashboard and pairing card agree on clashes with a friendly and a proposed move',()=>{
+  const stamp=h=>({toMillis:()=>Date.parse('2027-03-23T'+h+':00Z')})
+  const time=stamp(16).toMillis()
+  const invitation=leg('one',undefined,undefined,{status:'invited',visits:[],confirmed:[],left:[501,501],
+    at:stamp(18),alternatives:[stamp(20)]})
+  const assignment={...pair('one'),names:['One','Two']}
+  const show=patch=>{
+    const friendly={players:['b','c'],status:'accepted',visits:[],confirmed:[],at:stamp(18),...patch}
+    const docs=[invitation,{id:'friendly',data:()=>friendly}]
+    const step=firstMatchStep(docs,'b',true,[assignment],time)
+    const card=pairingCards([assignment],'b',[],docs.map(d=>d.data()),time)[0]
+    return [step[1]+' '+step[2],card.text]
+  }
+  for(const text of show({}))assert.match(text,/Earliest free .*20:00/)
+  for(const text of show({move:{by:'b',options:[stamp(20)]}}))assert.match(text,/All offered times clash/)
+  for(const text of show({status:'invited',players:['c','b']}))assert.match(text,/18:00/)
 })
 test('weekly invitation summaries show only remaining distinct times in Irish local time',()=>{
   const timestamp=hour=>({toMillis:()=>Date.parse('2027-03-28T'+hour+':00Z')})

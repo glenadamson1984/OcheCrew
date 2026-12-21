@@ -1,5 +1,5 @@
 import {confirmedLeg,replayLeg,visitStats,invalidConfirmations} from '../score.mjs'
-import {weekBounds,moveTimes,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer,pairingLink} from '../availability.mjs'
+import {weekBounds,moveTimes,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer,pairingLink,invitationOptions} from '../availability.mjs'
 
 const bookingClock=new Intl.DateTimeFormat('en-GB',{
   timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'
@@ -62,7 +62,11 @@ export function firstMatchStep(records,uid,approved,assignments,now){
     const step=firstWeek?5:2
     const incoming=match.players[1]===uid
     const href=fixtureLink(match)
-    const options=[...new Set(times(match,now))].sort((a,b)=>a-b)
+    const {options,clashes}=invitationOptions(match,uid,records.map(r=>r.data()),now)
+    if(!options.length&&clashes)return [step,'All offered times clash',
+      noWeeklySlotsLeft(match,now)?'No new times remain this week. Ask the league admin for help.':
+        'Your other bookings or proposals overlap every remaining option. Suggest another time in the same week.',
+      'Review invitation',href]
     if(!options.length){
       const detail=noWeeklySlotsLeft(match,now)?
         'No new start times remain this week. Contact the league admin if you need help. No automatic forfeit applies.':
@@ -70,7 +74,7 @@ export function firstMatchStep(records,uid,approved,assignments,now){
         'Withdraw the expired invitation before offering a new time for this weekly fixture.'
       return [step,'The offered times have passed',detail,'Review invitation',href]
     }
-    const offer=(options.length===1?'One time offered · ':options.length+' times offered · Earliest ')+
+    const offer=(clashes?'Earliest free option · ':options.length===1?'One time offered · ':options.length+' times offered · Earliest ')+
       bookingClock.format(options[0])+' (Irish time). '
     return incoming?
       [step,'Reply to your weekly invitation',offer+'Accept a time or suggest up to three alternatives. Agreeing in chat alone won’t book the match.','Review times',href]:

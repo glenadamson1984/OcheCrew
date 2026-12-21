@@ -150,12 +150,14 @@ function pairingText(pair,booking,uid,hours,matches,now,highlightedFixture){
     // or countered. Don't suggest a second booking that cannot be submitted.
     if(booking){
       if(booking.status==='invited'){
-        const offers=times(booking,now)
+        const {options:offers,clashes}=invitationOptions(booking,uid,matches,now)
+        if(!offers.length&&clashes)return label+'All offered times clash · '+
+          (now>deadline?'Review the booking with an admin':'Suggest another time')+reminder
         if(offers.length){
           const first=Math.min(...offers),last=Math.max(...offers)
           const reply=booking.players[1]===uid&&last-now<=86400000?
             ' · '+(last===first?'Accept before this time':'Last option expires at '+startLabel.format(last)):''
-          return label+'Earliest offer '+startLabel.format(first)+' · '+weeklyAction(booking,uid,now)+reply
+          return label+(clashes?'Earliest free offer ':'Earliest offer ')+startLabel.format(first)+' · '+weeklyAction(booking,uid,now)+reply
         }
         if(now>deadline)return label+'Invitation expired · No new start times remain this week'
         return label+(booking.players[1]===uid?'Invitation expired · Suggest another time':
@@ -296,6 +298,15 @@ export function reservedTimes(match,now,uid){
 // chooses one, then that accepted booking blocks the overlapping invitation.
 export function blocksAcceptance(match,uid){
   return match.status==='accepted'||match.players?.[0]===uid
+}
+
+export function invitationOptions(match,uid,matches,now){
+  const offered=[...new Set(times(match,now))].sort((a,b)=>a-b)
+  if(match.players[1]!==uid||!offered.length)return {options:offered,clashes:0}
+  const busy=matches.filter(m=>m.players?.includes(uid)&&blocksAcceptance(m,uid))
+    .flatMap(m=>reservedTimes(m,now,uid))
+  const options=offered.filter(at=>!overlaps(busy,at))
+  return {options,clashes:offered.length-options.length}
 }
 
 export function rankTimes(match,hours,booked,now){
