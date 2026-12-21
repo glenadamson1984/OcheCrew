@@ -2,7 +2,7 @@ import {fixtureActions,pairingCards,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
 import {accountBilling,renderBilling} from './billing.mjs'
-import {fixtureFromHash} from './calendar.mjs'
+import {fixtureFromHash,pairFromHash} from './calendar.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
@@ -156,6 +156,7 @@ function mode(){
   $('heading').textContent=registering?(invited?'Join the '+invited+' league':'Join OcheCrew'):'Welcome back'
   $('intro').textContent=registering?'Create your login, verify your email and choose your county.':'Sign in to manage your county entry and playing hours.'
   if(fixtureFromHash(location.hash))$('intro').textContent='Sign in with the account you used to book this match. You’ll return to the fixture after signing in.'
+  if(pairFromHash(location.hash))$('intro').textContent='Sign in with your league account to open your weekly pairing and agree a time.'
   if(registering&&invited)$('intro').textContent='Free registration for players aged 18+. Verify your email, then check or change your county before joining.'
   $('enter').textContent=registering?'Create free account':'Sign in'
   $('toggle').href=registering?'#login':'#register'
@@ -652,9 +653,8 @@ async function start(){
     return
   }
   if(saved){
-    const fixture=fixtureFromHash(location.hash)
-    if(fixture){
-      location.replace('matches.html#fixture='+fixture)
+    if(fixtureFromHash(location.hash)||pairFromHash(location.hash)){
+      location.replace('matches.html'+location.hash)
       return
     }
     void notifyJoin(auth)

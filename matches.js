@@ -3,7 +3,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit,invalidConfirmations} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
-import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl,reminderMinutes,updateSignInLinks} from './calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash,pairFromHash,fixtureUrl,reminderMinutes,updateSignInLinks} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
@@ -929,7 +929,7 @@ async function start(){
   let requestedPair=location.hash
   function focusPair(){
     if(!weeklyVerified||syncWarning||document.querySelector('main').hidden)return
-    const id=/^#pair=([A-Za-z0-9_-]{1,45})$/.exec(requestedPair)?.[1]
+    const id=pairFromHash(requestedPair)
     if(!id)return
     requestedPair=''
     const card=Array.from($('weekly').children).find(el=>el.dataset.pair===id)

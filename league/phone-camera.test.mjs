@@ -1,8 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {phoneCode} from '../phone-camera.mjs'
-import {fixtureUrl,fixtureFromHash,updateSignInLinks} from '../calendar.mjs'
+import {fixtureUrl,fixtureFromHash,pairFromHash,updateSignInLinks} from '../calendar.mjs'
 import {qrcode} from '../vendor/qrcode.mjs'
+
+test('weekly pairing links survive sign-in without becoming booked fixtures',()=>{
+  const link={},nav={}
+  const hash='#pair=island_2026-12-21_2'
+  assert.equal(pairFromHash(hash),'island_2026-12-21_2')
+  assert.equal(fixtureFromHash(hash),null)
+  for(const signedIn of [true,false]){
+    updateSignInLinks(hash,signedIn,link,nav)
+    assert.equal(nav.href,'player.html'+hash)
+    assert.equal(link.href,nav.href)
+  }
+  assert.match(link.textContent,/weekly pairing/)
+  for(const invalid of ['#pair=','#pair='+('a'.repeat(46)),'#pair=a&b','#pair=a#fixture=other','#pair=../']){
+    updateSignInLinks(invalid,false,link,nav)
+    assert.equal(nav.href,'player.html')
+    assert.equal(link.href,nav.href)
+  }
+})
 
 test('a reused phone tab updates both sign-in links and forgets stale fixture IDs',()=>{
   const link={},nav={}

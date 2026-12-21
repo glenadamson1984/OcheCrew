@@ -31,11 +31,16 @@ export function fixtureFromHash(hash){
   return validId(id)?id:null
 }
 
-// A second QR scan or calendar link may reuse a signed-out fixtures tab.
+export function pairFromHash(hash){
+  return /^#pair=([A-Za-z0-9_-]{1,45})$/.exec(hash)?.[1]??null
+}
+
+// Keep unbooked pairings distinct from fixtures across sign-in.
 export function updateSignInLinks(hash,hasAccount,link,nav){
-  const id=fixtureFromHash(hash)
-  link.href=nav.href=id?'player.html#fixture='+id:'player.html'
-  link.textContent=hasAccount?'Open player area ↗':id?'Sign in to open this match ↗':'Sign in to view your fixtures ↗'
+  const id=fixtureFromHash(hash),pair=pairFromHash(hash)
+  link.href=nav.href=id||pair?'player.html'+hash:'player.html'
+  link.textContent=hasAccount?'Open player area ↗':pair?'Sign in to open this weekly pairing ↗':
+    id?'Sign in to open this match ↗':'Sign in to view your fixtures ↗'
 }
 
 // The link contains only ASCII and the validated public-facing fixture reference.
