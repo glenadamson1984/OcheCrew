@@ -38,7 +38,7 @@ footer{margin-top:38px}
 <p>Join the all-island pool and complete a welcome leg. An admin reserves places in joining order for the first 30 genuine, approved players. Staff and test accounts don’t count.</p>
 <p>Your six months start with your first confirmed weekly match or your reservation, whichever comes later. Waiting for a suitable opponent won’t use up your time. There’s no automatic renewal.</p></aside>
 <h2>Plans after the pilot</h2>
-<p>These are our proposed plans. Payments are off. You can still play friendlies and see your personal stats throughout the pilot, even after ten matches.</p>
+<p>You can still play friendlies and see your personal stats throughout the pilot, even after ten matches. Check your player area for subscription availability.</p>
 <div class="plans">
 <section class="plan"><h3>Free</h3><span class="price">£0</span>
 <p>Get to know the league.</p><ul>
@@ -47,9 +47,15 @@ footer{margin-top:38px}
 <li>Private fixture chat and rearrangements</li>
 <li>Basic results and match history</li></ul></section>
 <section class="plan" id="pro"><h3>Pro</h3><span class="price">£4.99</span> / month
-<p>Or £49.99 per year · Proposed pricing</p>
-<details class="launch"><summary>Upgrade to Pro · Available from <time datetime="2027-01-01">1 January 2027</time></summary>
-<p>Upgrades aren’t open yet. Keep playing for free. We won’t ask for card details or start a subscription automatically.</p></details>
+<p>Or £49.99 per year · Includes applicable tax</p>
+<details class="launch"><summary>Pro upgrades planned from <time datetime="2027-01-01">1 January 2027</time></summary>
+<p>Play for free. We won’t start a subscription automatically.</p></details>
+<p><a href="player.html#membership">Check my membership ↗</a></p>
+<script>
+fetch('/api/billing').then(r=>r.json()).then(state=>{
+  if(state.available)document.querySelector('.launch').replaceWith('Optional Pro includes a CSV download of your five most recent weekly results. Subscriptions renew automatically. Cancel in your player area before renewal.')
+}).catch(()=>{})
+</script>
 <ul>
 <li>Keep playing weekly league matches beyond ten</li>
 <li>Arrange unlimited friendlies</li>

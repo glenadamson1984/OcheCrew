@@ -1,6 +1,7 @@
 import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
-import {founderSnapshot,showMembership} from './membership.mjs'
+import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
+import {accountBilling,renderBilling} from './billing.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -349,7 +350,21 @@ async function showFixtures(approval){
         if(current&&pooled)$('leagueName').textContent=current.group
         const now=Date.now()
         const stats=personalWeekly(list.docs,assignments,uid,now)
-        if($('membership'))showMembership($('membership'),stats,founder,now)
+        if($('membership')){
+          const panel=$('membership'),user=auth.currentUser
+          const currentPlayer=()=>request===summaryRequest&&auth.currentUser?.uid===uid
+          showMembership(panel,stats,founder,now)
+          if(founder!==undefined)accountBilling(user).then(status=>{
+            if(!currentPlayer())return
+            showMembership(panel,stats,founder,now,status.available)
+            renderBilling(panel,status,stats,membership(stats,founder,now).pro,user,currentPlayer)
+          }).catch(()=>{
+            if(currentPlayer()){
+              showMembership(panel,stats,founder,now,true)
+              panel.append(' Membership check unavailable. Refresh or contact info@ochecrew.com.')
+            }
+          })
+        }
         if(!pooled)return
         if(stats.played){
           const history=document.createElement('details')
@@ -693,6 +708,12 @@ action('remove',async()=>{
   if(!confirm('Permanently remove your profile, county entry and login?'))return notice('')
   const user=auth.currentUser
   if(Date.now()-Date.parse(user.metadata.lastSignInTime)>240000)return notice('Sign out and sign back in before deleting your account.')
+  if(user.emailVerified){
+    let status
+    try{status=await accountBilling(user)}catch{return notice('Could not check subscriptions. Contact info@ochecrew.com before deleting.')}
+    if(accountChanged())return
+    if(status.manage||status.pending)return notice('Please let checkout expire or cancel your subscription and wait for it to end before removing your login. Contact info@ochecrew.com for help.')
+  }
   const batch=writeBatch(db)
   batch.delete(member())
   batch.delete(poolRef())
