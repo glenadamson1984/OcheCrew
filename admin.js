@@ -422,16 +422,24 @@ async function dashboard(user){
     $('reviewCount').textContent=reviewLabel+(newCount?' · '+newCount+' new '+(newCount===1?'message':'messages'):'')
   })
   const filter=$('reviewFilter')
+  const search=$('reviewSearch')
+  const normalise=value=>value.normalize('NFD').replace(/\p{M}/gu,'').replace(/['’]/g,'').toLowerCase()
   if(!pending.length)filter.value='all'
-  filter.onchange=()=>{
+  filter.onchange=search.oninput=()=>{
     let shown=0
+    const words=normalise(search.value).trim().split(/\s+/).filter(Boolean)
     for(const card of $('review').children){
       card.hidden=filter.value==='pending'?card.dataset.state==='done':
         filter.value==='reply'?!card.hasAttribute('data-reply'):
         filter.value!=='all'&&card.dataset.state!==filter.value
+      if(!card.hidden&&words.length){
+        const nameAndCounty=normalise(card.querySelector('h3').textContent)
+        card.hidden=!words.every(word=>nameAndCounty.includes(word))
+      }
       if(!card.hidden)shown++
     }
-    $('reviewEmpty').hidden=shown>0
+    $('reviewFound').textContent=words.length?(shown?shown+(shown===1?' player matches':' players match'):'No matches. Clear your search or change the player filter.'):''
+    $('reviewEmpty').hidden=shown>0||words.length>0
   }
   const hostCounty=members.find(member=>member.id===user.uid)?.data().county
   for(const member of [...members].sort((a,b)=>Number(reviewed.has(b.id))-Number(reviewed.has(a.id)))){
@@ -544,6 +552,7 @@ async function dashboard(user){
   unreadShortcut($('review'),$('welcomeUnread'),panel=>{
     if(panel.closest('article').hidden){
       filter.value='pending'
+      search.value=''
       filter.onchange()
     }
   })
