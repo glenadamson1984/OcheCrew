@@ -1,6 +1,19 @@
-import {available,overlaps,reservedTimes} from '../availability.mjs'
+import {available,overlaps,reservedTimes,lastWeeklyOffer} from '../availability.mjs'
 
 export const drawLeadMs=3600000
+
+export function previewDeadline(weekOf,pairs){
+  let deadline=lastWeeklyOffer(weekOf)
+  for(const {startsAt,alternatives} of pairs){
+    for(const slot of [startsAt,...alternatives]){
+      if(slot===null)continue
+      const start=Date.parse(slot)
+      if(!Number.isFinite(start))throw Error('Check the suggested times and preview again.')
+      deadline=Math.min(deadline,start-drawLeadMs)
+    }
+  }
+  return deadline
+}
 
 // Compare the entire eligible list before applying the admin's exclusions.
 export function reviewedPlayers(profiles,aliases,approved,reviewed,included,admin){

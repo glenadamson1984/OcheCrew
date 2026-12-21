@@ -5,7 +5,7 @@ import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
-import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers} from './league/round.mjs'
+import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers,previewDeadline} from './league/round.mjs'
 import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {nextPlace,reservePlace,founderLimit,registrationOrder} from './membership.mjs'
@@ -34,7 +34,10 @@ function add(parent,tag,text){
   parent.append(node)
   return node
 }
+let previewTimer
 function reset(){
+  clearTimeout(previewTimer)
+  $('publish').onclick=null
   $('preview').replaceChildren()
   $('season').replaceChildren()
   $('publish').hidden=true
@@ -722,10 +725,29 @@ form.onsubmit=async e=>{
       return
     }
     if(preview.restart)add($('season'),'p',preview.restart)
-    $('publish').hidden=!pairs.length
+    if(!pairs.length)return
+    const deadline=previewDeadline(weekOf,pairs)
+    const expiry=add($('preview'),'p','Preview valid until '+clock.format(deadline)+' (Irish time). Suggested starts need at least one hour’s notice.')
+    function stale(){
+      if(Date.now()<=deadline)return false
+      $('publish').hidden=true
+      $('publish').onclick=null
+      $('notice').textContent=expiry.textContent='Preview expired. Preview pairings again to check the remaining times.'
+      return true
+    }
+    if(stale())return
+    function checkExpiry(){
+      if(!stale())previewTimer=setTimeout(checkExpiry,Math.min(2147483647,deadline-Date.now()+1))
+    }
+    $('publish').hidden=false
+    previewTimer=setTimeout(checkExpiry,Math.min(2147483647,deadline-Date.now()+1))
     $('publish').onclick=async()=>{
+      if(stale())return
       const reminder=preview.restart?preview.restart+'\n\n':''
       if(!confirm(reminder+'Have you excluded test players? Publish '+pairs.length+' '+(preview.mode==='intro'?'Introduction League':'ability division')+' pairings for the week of '+weekOf+'?'))return
+      if(stale())return
+      clearTimeout(previewTimer)
+      expiry.remove()
       lock(true)
       try{
         const fresh=await plan()

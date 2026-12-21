@@ -1,6 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {countyRound,fixtureReservations,verifyDrawRoster,verifyDrawTimes,reviewedPlayers} from './round.mjs'
+import {countyRound,fixtureReservations,verifyDrawRoster,verifyDrawTimes,reviewedPlayers,previewDeadline} from './round.mjs'
+import {lastWeeklyOffer} from '../availability.mjs'
+
+test('draw preview expires at the earliest lead time or the final Irish offer deadline',()=>{
+  const week='2027-03-22'
+  const manual={startsAt:null,alternatives:[]}
+  assert.equal(previewDeadline(week,[manual]),lastWeeklyOffer(week))
+  const early='2027-03-28T12:00:00Z'
+  assert.equal(previewDeadline(week,[manual,{startsAt:'2027-03-28T18:00:00Z',alternatives:[early]}]),Date.parse(early)-3600000)
+  assert.throws(()=>previewDeadline(week,[{startsAt:'invalid',alternatives:[]}]),/preview again/)
+})
 
 test('preview detects new arrivals, withdrawals and alias changes without reintroducing excluded accounts',()=>{
   const profiles=['admin','a','test','new'].map(id=>({id,data:()=>({uid:'wrong'})}))
