@@ -425,9 +425,12 @@ async function showFixtures(approval){
             link.href=game.href
             link.textContent='Week of '+game.week+' · '+(game.won?'Won':'Lost')+' against '+game.opponent+' ↗'
             const row=document.createElement('p')
-            const finish=game.won?'Checkout '+game.checkout:game.remaining+' left'
-            row.append(link,document.createElement('br'),game.average+' points per visit · '+
-              game.visits+' visits · Highest visit '+game.highest+' · '+finish)
+            row.append(link)
+            for(const [label,line] of [['You',game],['Opponent',game.opponentStats]]){
+              const finish=line.checkout===null?line.remaining+' left':'Checkout '+line.checkout
+              row.append(document.createElement('br'),label+' · '+line.average+' points per visit · '+
+                line.visits+' visits · Highest visit '+line.highest+' · '+finish)
+            }
             history.append(row)
           }
           box.append(history)

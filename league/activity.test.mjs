@@ -277,6 +277,10 @@ test('weekly breakdown shows the signed-in player’s finish or remaining score 
   const game=uid=>personalWeekly([match],[pair('final')],uid,now).recent[0]
   assert.deepEqual([game('a').highest,game('a').checkout,game('a').remaining],[100,null,341])
   assert.deepEqual([game('b').highest,game('b').checkout,game('b').remaining],[180,141,0])
+  assert.deepEqual(game('a').opponentStats,{average:'167.0',visits:3,highest:180,checkout:141,remaining:0})
+  assert.deepEqual(game('b').opponentStats,{average:'53.3',visits:3,highest:100,checkout:null,remaining:341})
+  const firstWins=personalWeekly([leg('final')],[pair('final')],'a',now).recent[0]
+  assert.deepEqual(firstWins.opponentStats,{average:'0.0',visits:2,highest:0,checkout:null,remaining:501})
 })
 test('invalid signatures require review even when the recorded visits are legal',()=>{
   for(const patch of [{confirmed:['a','a']},{confirmed:['other']},{confirmed:['b'],visits:[60],left:[441,501]}]){
