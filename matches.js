@@ -388,7 +388,7 @@ function phoneCamera(room,id,previous){
   const panel=node(room,'details','')
   panel.className='phone-camera'
   node(panel,'summary','Use your phone as the board camera')
-  node(panel,'p','Scan this code with your phone and sign in with the same OcheCrew account. On the phone, choose Join with camera. Leave this screen open for scoring only.')
+  node(panel,'p','Scan this code with your phone and sign in with the same OcheCrew account. You can open the fixture early. At the agreed start, choose Join with camera on your phone and use this screen for scoring.')
   node(panel,'p','The call and opponent video stay on your phone. Join on one device only. To show the board, choose Switch camera (live) on your phone if needed. Keep the phone screen awake.')
   const hint=node(panel,'small','')
   hint.setAttribute('role','status')
@@ -664,6 +664,7 @@ function render(){
     if(!m.visits.length&&!finished)movePanel(card,record,m,change,now)
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
+      if(m.status==='accepted'&&!finished&&!over)phoneCamera(card,record.id,previous)
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
         const link=node(card,'a',m.prior?.length?'Save rearranged time (.ics)':'Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
