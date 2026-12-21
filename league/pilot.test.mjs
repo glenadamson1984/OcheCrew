@@ -104,7 +104,7 @@ test('pilot journey from reviewed welcome through two different opponents across
     friendly.data().confirmed.push(other)
     records.push(friendly)
     assert.equal(personal().played,index)
-    assert.equal(step()[4],'matches.html#weekly')
+    assert.equal(step()[4],'matches.html#pair='+id)
     const start=Date.parse(pair.startsAt)
     const record=booking('wk_'+id,['a',other],start),game=record.data()
     Object.assign(game,{weeklyId:id,weekOf,status:'invited'})

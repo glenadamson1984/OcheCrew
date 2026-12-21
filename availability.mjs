@@ -115,6 +115,9 @@ export function inWeek(monday,at){
 export function pairingPrompts(pairs,uid,hours,matches,now,highlightedFixture){
   return pairingCards(pairs,uid,hours,matches,now,highlightedFixture).map(card=>card.text)
 }
+export function pairingLink(id){
+  return typeof id==='string'&&/^[a-zA-Z0-9_-]{1,45}$/.test(id)?'matches.html#pair='+id:null
+}
 export function pairingCards(pairs,uid,hours,matches,now,highlightedFixture){
   const today=Date.parse(dateKey.format(now))
   return pairs.filter(pair=>pair.players.includes(uid)&&Date.parse(pair.weekOf)+7*86400000>today)
@@ -122,8 +125,7 @@ export function pairingCards(pairs,uid,hours,matches,now,highlightedFixture){
     const booking=weeklyBooking(pair,uid,matches,-Infinity)
     const id='wk_'+pair.id
     const href=booking?.fixtureId===id&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)?'matches.html#fixture='+id:null
-      const pairHref=!booking&&typeof pair.id==='string'&&/^[a-zA-Z0-9_-]{1,45}$/.test(pair.id)?
-        'matches.html#pair='+pair.id:null
+      const pairHref=booking?null:pairingLink(pair.id)
       return {href,pairHref,text:pairingText(pair,booking,uid,hours,matches,now,highlightedFixture)}
   })
 }

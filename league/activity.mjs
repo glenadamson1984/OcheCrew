@@ -1,5 +1,5 @@
 import {confirmedLeg,replayLeg,visitStats,invalidConfirmations} from '../score.mjs'
-import {weekBounds,moveTimes,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer} from '../availability.mjs'
+import {weekBounds,moveTimes,missedStart,times,reviewAfter,noWeeklySlotsLeft,lastWeeklyOffer,pairingLink} from '../availability.mjs'
 
 const bookingClock=new Intl.DateTimeFormat('en-GB',{
   timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'
@@ -51,9 +51,11 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   const newerPair=latest&&upcoming.some(pair=>pair.weekOf>latest.weekOf)
   const match=candidates.find(m=>!waitingOnly(m))??(newerPair?null:latest)
   // A booking for next week must not hide this week's unarranged fixture.
-  if(match&&upcoming.some(pair=>pair.weekOf<match.weekOf&&now<=lastWeeklyOffer(pair.weekOf)&&
-    !candidates.some(game=>game.weeklyId===pair.id)))
-    return [firstWeek?5:2,'Arrange your earlier weekly match','You still have an earlier pairing to book. Open weekly fixtures and offer a time before that week ends. Your later fixture stays separate.','Open weekly fixtures','matches.html#weekly']
+  const unbooked=upcoming.filter(pair=>now<=lastWeeklyOffer(pair.weekOf)&&
+    !candidates.some(game=>game.weeklyId===pair.id)).sort((a,b)=>a.weekOf.localeCompare(b.weekOf))[0]
+  const target=pairingLink(unbooked?.id)||'matches.html#weekly'
+  if(match&&unbooked&&unbooked.weekOf<match.weekOf)
+    return [firstWeek?5:2,'Arrange your earlier weekly match','Offer a time for the week of '+unbooked.weekOf+'. Your later fixture stays separate.','Open weekly pairing',target]
   if(!match&&assigned&&upcoming.every(pair=>now>lastWeeklyOffer(pair.weekOf)))
     return [firstWeek?5:2,'No new start times remain','The last booking slot has passed. Open your weekly pairing for details. No automatic forfeit applies.','Open weekly fixtures','matches.html#weekly']
   if(match?.status==='invited'){
@@ -76,11 +78,11 @@ export function firstMatchStep(records,uid,approved,assignments,now){
   }
   if(firstWeek){
     if(match)return [5,...bookingStep(match)]
-    if(assigned)return [5,'Arrange your next weekly match','Your next opponent is ready. Open the weekly pairing to offer a time or respond to their invitation.','Open weekly fixtures','matches.html#weekly']
+    if(assigned)return [5,'Arrange your next weekly match','Your next opponent is ready. Open the weekly pairing to offer a time or respond to their invitation.','Open weekly pairing',target]
     return [4,'First weekly match complete','Both players confirmed the result. Check your usual hours so your next opponent can find a time that suits you.','Check my hours','#edit']
   }
   if(!match)return assigned?
-    [2,'Agree a match time','Open your weekly pairing and send or accept an invitation. A chat message alone doesn’t book the match.','Open weekly fixtures','matches.html#weekly']:
+    [2,'Agree a match time','Open your weekly pairing and send or accept an invitation. A chat message alone doesn’t book the match.','Open weekly pairing',target]:
     [2,'Ready for the weekly draw','Your welcome leg is approved. Waiting for an opponent uses no free matches or founding time. Check your hours and look here for your pairing.','Check my hours','#edit']
   return [3,...bookingStep(match)]
 

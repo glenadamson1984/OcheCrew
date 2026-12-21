@@ -418,7 +418,7 @@ test('a later booking does not hide a first or second fixture with time left to 
       const step=time=>firstMatchStep([next,...prior],'a',true,pairs,time)
       assert.equal(step(cutoff)[0],prior.length?5:2)
       assert.equal(step(cutoff)[1],'Arrange your earlier weekly match')
-      assert.equal(step(cutoff)[4],'matches.html#weekly')
+      assert.equal(step(cutoff)[4],'matches.html#pair=sun')
       assert.equal(step(cutoff+1)[4],'matches.html#fixture=wk_next')
     }
   }
@@ -432,9 +432,17 @@ test('an exhausted Sunday invitation gives way to the next draw only once its la
   for(const prior of [[],[leg('prior',undefined,'2027-03-15')]]){
     const step=(time,more=[])=>firstMatchStep([...prior,sunday,...more],'b',true,pairs,time)
     assert.equal(step(last-1,[next])[4],'matches.html#fixture=wk_sun')
-    assert.equal(step(last)[4],'matches.html#weekly')
+    assert.equal(step(last)[4],'matches.html#pair=next')
     assert.equal(step(last,[next])[4],'matches.html#fixture=wk_next')
     assert.equal(step(last,[next])[0],prior.length?5:2)
+  }
+})
+test('first and second booking shortcuts target the earliest week still open for offers',()=>{
+  const pairs=[pair('later','2027-04-05'),pair('next','2027-03-29'),pair('sun'),pair('prior','2027-03-15')]
+  for(const prior of [[],[leg('prior',undefined,'2027-03-15')]]){
+    assert.equal(firstMatchStep(prior,'a',true,pairs,now-7200000)[4],'matches.html#pair=sun')
+    assert.equal(firstMatchStep(prior,'a',true,pairs,now)[4],'matches.html#pair=next')
+    assert.equal(firstMatchStep(prior,'a',true,[pair('bad#id','2027-03-29')],now)[4],'matches.html#weekly')
   }
 })
 test('first match guide separates approval, invitations, play and mutual confirmation',()=>{
