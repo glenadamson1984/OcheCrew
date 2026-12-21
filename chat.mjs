@@ -3,7 +3,7 @@ import {conversation} from './chat-view.mjs'
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 const chats=new Map()
 let watching=false
-export function mountChat(host,db,auth,kind,room,title,other,closes){
+export function mountChat(host,db,auth,kind,room,title,other,closes,context=''){
   const uid=auth.currentUser?.uid
   if(!uid||!host)return
   if(!watching){
@@ -26,5 +26,8 @@ export function mountChat(host,db,auth,kind,room,title,other,closes){
   }
   const key=['ochecrew-seen',uid,kind,room].join(':')
   if(!chats.has(key))chats.set(key,{owner:uid,...conversation(thread(db,auth,kind,room),{title,uid,other,key,closes})})
-  host.append(chats.get(key).panel)
+  const {panel}=chats.get(key)
+  const destination=panel.querySelector('[data-recipient]')
+  if(destination)destination.textContent=context?title+' · '+context:title
+  host.append(panel)
 }

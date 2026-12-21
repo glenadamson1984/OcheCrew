@@ -76,7 +76,9 @@ export function conversation(store,{title,uid,other,key,closes}){
   const older=add(panel,'button','Show earlier messages')
   older.type='button'
   older.hidden=true
-  const field=add(panel,'label','Message')
+  const field=add(panel,'label','')
+  const destination=add(field,'strong',title)
+  destination.dataset.recipient=''
   const input=add(field,'textarea')
   input.maxLength=500
   input.rows=2

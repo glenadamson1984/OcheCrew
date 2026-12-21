@@ -359,7 +359,8 @@ function showWeek(){
     box.insertBefore(card,box.children[index++]||null)
     node(card,'h3',(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+pair.names[side])
     if(pair.closes&&existing?.confirmed?.length!==2)
-      mountChat(card,db,auth,'weekly',pair.id,'Weekly chat with '+pair.names[side],pair.names[side],pair.closes.toMillis())
+      mountChat(card,db,auth,'weekly',pair.id,'Weekly chat with '+pair.names[side],pair.names[side],
+        pair.closes.toMillis(),'Week of '+pair.weekOf)
     if(action){
       if(existing.status==='accepted')node(card,'p','Agreed start · '+clock.format(existing.at.toMillis())+' · Ireland')
       if(offers.length){
@@ -653,7 +654,8 @@ function render(){
     node(card,'h3',name(0)+' v '+name(1))
     const heading=node(card,'strong',m.weeklyId?'Weekly pre-season · '+m.weekOf+' · Start before '+clock.format(weekBounds(m.weekOf)[1]):'Friendly or welcome')
     if(!finished&&!m.weeklyId&&m.status==='accepted')
-      mountChat(card,db,auth,'fixture',record.id,'Match chat with '+name(1-me),name(1-me))
+      mountChat(card,db,auth,'fixture',record.id,'Match chat with '+name(1-me),name(1-me),
+        undefined,'Friendly or welcome · '+clock.format(at)+' (Irish time)')
     if(reviewAt!==null){
       const panel=node(card,'div','')
       panel.dataset.waiting='true'
