@@ -1,8 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {phoneCode} from '../phone-camera.mjs'
-import {fixtureUrl,fixtureFromHash} from '../calendar.mjs'
+import {fixtureUrl,fixtureFromHash,updateSignInLinks} from '../calendar.mjs'
 import {qrcode} from '../vendor/qrcode.mjs'
+
+test('a reused phone tab updates both sign-in links and forgets stale fixture IDs',()=>{
+  const link={},nav={}
+  for(const hash of ['#fixture=wk_first','#fixture=wk_second','#weekly','#fixture=bad&token=private','']){
+    updateSignInLinks(hash,false,link,nav)
+    const valid=hash.startsWith('#fixture=wk_')
+    assert.equal(link.href,'player.html'+(valid?hash:''))
+    assert.equal(nav.href,link.href)
+    assert.match(link.textContent,valid?/open this match/:/view your fixtures/)
+  }
+  updateSignInLinks('#fixture=abc',true,link,nav)
+  assert.match(link.textContent,/Open player area/)
+  assert.equal(nav.href,'player.html#fixture=abc')
+})
 
 test('phone shortcut encodes only the canonical authenticated fixture link',()=>{
   for(const id of ['wk_island_2026-12-21_1','bo3_abcdefghijklmnopqrst_2','A'.repeat(48)]){

@@ -3,7 +3,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit,invalidConfirmations} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
-import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl,reminderMinutes} from './calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl,reminderMinutes,updateSignInLinks} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
@@ -838,13 +838,13 @@ async function loadOpponents(){
 async function start(){
   await auth.authStateReady()
   if(!auth.currentUser?.emailVerified){
-    const fixture=fixtureFromHash(location.hash)
-    const destination=fixture?'player.html#fixture='+fixture:'player.html'
     notice(auth.currentUser?'Verify your email in the player area first. ':'')
-    const link=node($('notice'),'a',auth.currentUser?'Open player area ↗':fixture?'Sign in to open this match ↗':'Sign in to view your fixtures ↗')
-    link.href=destination
+    const link=node($('notice'),'a','')
     link.style.color='inherit'
-    document.querySelector('nav a[href="player.html"]').href=destination
+    const nav=document.querySelector('nav a[href="player.html"]')
+    const refresh=()=>updateSignInLinks(location.hash,!!auth.currentUser,link,nav)
+    refresh()
+    window.addEventListener('hashchange',refresh)
     return
   }
   uid=auth.currentUser.uid
