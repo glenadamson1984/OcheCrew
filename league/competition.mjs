@@ -102,5 +102,15 @@ export function standingsThrough({games,rows,rounds},round){
     const previous=new Map(projection(ids,fixtures,earlier).map(row=>[row.id,row.rank]))
     changes=new Map(table.map(row=>[row.id,previous.get(row.id)-row.rank]))
   }
-  return {rows:table,changes,counted:picks.size,total:fixtures.length,pending,form}
+  const next=new Map()
+  if(round<rounds){
+    for(const id of ids)next.set(id,null)
+    for(const game of games){
+      if(game.round!==round+1)continue
+      const [a,b]=game.players
+      next.set(a,b)
+      next.set(b,a)
+    }
+  }
+  return {rows:table,changes,counted:picks.size,total:fixtures.length,pending,form,next}
 }

@@ -43,6 +43,10 @@ test('interim tables reject duplicate opponents, missing slots and double bookin
     round:i+1,players:[...pair],status:'Counted',winner:pair[0]
   }))}
   assert.equal(standingsThrough(odd,2).counted,2)
+  assert.deepEqual([...standingsThrough(odd,1).next],[['a','c'],['b',null],['c','a']])
+  assert.deepEqual([...standingsThrough({...odd,games:[...odd.games].reverse()},2).next],
+    [['a',null],['b','c'],['c','b']])
+  assert.equal(standingsThrough(odd,3).next.size,0)
   assert.throws(()=>standingsThrough({...odd,games:odd.games.slice(1)},1),/Incomplete/)
   for(const [patch,reason] of [[{players:['b','a']},/Repeated/],[{round:1},/twice/],
     [{round:4},/Invalid/],[{players:['b','z']},/Invalid/],[{players:['c','c']},/twice/]]){
