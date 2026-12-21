@@ -5,6 +5,7 @@ import {confirmedLeg} from './score.mjs'
 function summarise(legs){
   let visits=0,points=0,high=0,tons=0,big=0,maximums=0,wins=0,bestFinish=0
   let scoring=0,scoringPoints=0,closing=0,bestLeg=null
+  let openings=0,openingPoints=0,bestOpening=null
   for(const {match,side} of legs){
     let left=501,turns=0
     for(let i=side;i<match.visits.length;i+=2){
@@ -19,6 +20,13 @@ function summarise(legs){
       if(left>170){scoring++;scoringPoints+=n}
       else closing++
       left-=n
+      // Sometimes the second player only gets two visits before the winning double.
+      if(turns===3){
+        const total=501-left
+        openings++
+        openingPoints+=total
+        bestOpening=Math.max(bestOpening??0,total)
+      }
       if(left===0){
         wins++
         bestFinish=Math.max(bestFinish,n)
@@ -27,6 +35,7 @@ function summarise(legs){
     }
   }
   return {legs:legs.length,visits,wins,high,tons,big,maximums,bestFinish,bestLeg,closing,
+    openings,bestOpening,openingAverage:openings?openingPoints/(3*openings):null,
     average:visits?points/visits:null,scoringAverage:scoring?scoringPoints/scoring:null}
 }
 
@@ -99,5 +108,9 @@ function renderBreakdown(box,group,title,add){
     add(item,'dd',value)
   }
   add(box,'p',title+' · '+group.average.toFixed(1)+' points per visit overall. Visits starting above 170 averaged '+group.scoringAverage.toFixed(1)+'.')
+  if(group.openings)add(box,'p','Your first three visits · '+group.openingAverage.toFixed(1)+
+    ' points per visit across '+group.openings+(group.openings===1?' leg':' legs')+
+    '. Best three-visit start · '+group.bestOpening+' points.'+
+    (group.openings<group.legs?' Legs where you had fewer than three visits are excluded.':''))
   if(group.closing)add(box,'p','From 170 or below, you finished on '+group.wins+' of '+group.closing+' visits. This counts visits, including busts. Individual attempts at doubles aren’t recorded.')
 }

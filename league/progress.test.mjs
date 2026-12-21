@@ -21,11 +21,22 @@ test('progress counts closing visits including busts and separates player stats'
   assert.equal(other.bestLeg,null)
   assert.deepEqual([other.tons,other.big,other.maximums,other.closing,other.wins],[5,3,1,0,0])
 })
+test('opening statistics count three personal visits including zeros and skip truncated starts',()=>{
+  const games=[leg(1),leg(2,false),{...leg(3),confirmed:['a']}]
+  const a=progress(games,'a').all,b=progress(games,'b').all
+  assert.deepEqual([a.openings,a.bestOpening,a.openingAverage],[2,501,(501+331)/6])
+  assert.deepEqual([b.openings,b.bestOpening,b.openingAverage],[1,420,140])
+  assert.equal(progress([leg(1)],'b').all.openingAverage,null)
+  const zero={...leg(2,false),visits:[180,0,151,0,0,0,170],left:[0,501]}
+  assert.equal(progress([zero],'b').all.bestOpening,0)
+})
 test('compare the newest two sets of five by visit, ignoring outsiders and invalid results',()=>{
   const games=Array.from({length:11},(_,i)=>leg(i,i===0||i>5)).reverse()
   const {all,latest,previous}=progress([...games,{...leg(12),confirmed:['a']},{...leg(13),left:[0,501]}, {...leg(14),at:null}],'a')
   assert.equal(all.legs,11)
   assert.equal(previous.average,501/4)
+  assert.equal(previous.openingAverage,331/3)
+  assert.equal(latest.openingAverage,167)
   assert.equal(previous.bestLeg,4)
   assert.equal(latest.bestLeg,3)
   assert.equal(latest.average,167)
