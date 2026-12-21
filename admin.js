@@ -136,7 +136,7 @@ async function dashboard(user){
   ])
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
-  let activityRecords,countyFilter=''
+  let activityRecords,countyFilter='',stageFilter=''
   const loadFounders=$('loadFounders')
   if($('testCheckout'))setupTestCheckout(user)
   if(loadFounders)loadFounders.onclick=async()=>{
@@ -211,22 +211,35 @@ async function dashboard(user){
     add(area,'p','Private pre-season records for the selected roster. Matches against other counties count. No points or championship places are awarded.')
     const filter=add(add(area,'label','County'),'select','')
     filter.add(new Option('All counties',''))
-    const players=members.filter(m=>totals.has(m.id)).map(m=>({...m.data(),...totals.get(m.id)}))
+    const players=members.filter(m=>totals.has(m.id)).map(m=>({...m.data(),...totals.get(m.id),
+      stage:!totals.get(m.id).played?'first':stats.singleWeek.has(m.id)?'second':'returning'}))
       .sort((a,b)=>a.alias.localeCompare(b.alias,'en'))
     counties.forEach((name,i)=>{
       if(players.some(p=>p.county===i))filter.add(new Option(name,String(i)))
     })
     filter.value=countyFilter
     if(filter.selectedIndex<0)filter.selectedIndex=0
+    const stage=add(add(area,'label','Confirmed weekly play'),'select','')
+    stage.add(new Option('All players',''))
+    stage.add(new Option('Awaiting first week','first'))
+    stage.add(new Option('Awaiting second week','second'))
+    stage.add(new Option('Two or more weeks','returning'))
+    stage.value=stageFilter
     const summary=add(area,'p','')
+    summary.setAttribute('role','status')
     const table=add(area,'table','')
     const header=add(add(table,'thead',''),'tr','')
     for(const title of ['Player','Played','Won','Lost','Win %'])add(header,'th',title)
     const body=add(table,'tbody','')
-    filter.onchange=()=>{
+    filter.onchange=stage.onchange=()=>{
       countyFilter=filter.value
-      const selected=players.filter(p=>!countyFilter||String(p.county)===countyFilter)
-      summary.textContent=selected.filter(p=>p.played).length+' of '+selected.length+' players have completed a weekly match.'
+      stageFilter=stage.value
+      const roster=players.filter(p=>!countyFilter||String(p.county)===countyFilter)
+      const selected=roster.filter(p=>!stage.value||p.stage===stage.value)
+      const count=value=>roster.filter(p=>p.stage===value).length
+      summary.textContent='No weeks played · '+count('first')+' · One week · '+count('second')+
+        ' · Two or more weeks · '+count('returning')+'. Showing '+selected.length+' of '+roster.length+'.'
+      table.hidden=!selected.length
       body.replaceChildren()
       for(const p of selected){
         const row=add(body,'tr','')
