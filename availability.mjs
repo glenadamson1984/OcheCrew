@@ -65,14 +65,14 @@ export function fixtureActions(matches,uid,now){
   const mine=matches.filter(m=>m.players.includes(uid))
   const received=mine.filter(m=>m.status==='invited'&&m.players[1]===uid&&!closedOffer(m,now)&&times(m,now).length)
   const accepted=[]
-  let badVisits=false,badConfirmations=false
+  const badVisits=new Map(),badConfirmations=new Map()
   for(const m of mine){
     if(m.status!=='accepted')continue
     // Two entries alone cannot close a match. Keep legacy summaries without
     // visit history readable, but check scored legs before hiding them.
-    if(Array.isArray(m.visits)&&replayLeg(m).error){badVisits=true;continue}
+    if(Array.isArray(m.visits)&&replayLeg(m).error){badVisits.set(m.fixtureId,m);continue}
     if(!Array.isArray(m.confirmed)||Array.isArray(m.visits)&&invalidConfirmations(m)){
-      badConfirmations=true
+      badConfirmations.set(m.fixtureId,m)
       continue
     }
     if(m.confirmed.length<2&&!missedStart(m,now))accepted.push(m)
@@ -88,8 +88,18 @@ export function fixtureActions(matches,uid,now){
       (m.weeklyId?id==='wk_'+m.weeklyId:!id.startsWith('wk_'))
     lines.push({text,href:exact?'matches.html#fixture='+id:'matches.html#active'})
   }
-  if(badVisits)add('Scoring paused. Check the recorded visits in My fixtures.')
-  if(badConfirmations)add('Check result confirmations in My fixtures and ask an admin to review them.')
+  // A disputed result can already be in history. Link each affected fixture
+  // separately so another active game cannot be mistaken for the one to review.
+  function issues(group,message){
+    for(const m of group.values()){
+      const opponent=m.names?.[1-m.players.indexOf(uid)]
+      const at=m.at?.toMillis?.()
+      const detail=m.fixtureId&&opponent&&Number.isFinite(at)?' · '+opponent+' · '+startLabel.format(at):''
+      add(message+detail,[m])
+    }
+  }
+  issues(badVisits,'Scoring paused. Check the recorded visits in My fixtures.')
+  issues(badConfirmations,'Check result confirmations in My fixtures and ask an admin to review them.')
   const requests=accepted.filter(m=>!m.visits?.length&&m.move?.by===m.players[1-m.players.indexOf(uid)]&&moveTimes(m,now).length)
   if(requests.length)add(requests.length===1?'One rearrangement request needs a reply.':requests.length+' rearrangement requests need a reply.',requests)
   if(open.length)add(open.length===1?'Scoring is open for one match.':'Scoring is open for '+open.length+' matches.',open)

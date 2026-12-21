@@ -127,6 +127,17 @@ test('undo cannot turn a started weekly match into a missed start at Irish midni
       assert.equal(protectsOpeningVisit({...m,...patch},end),false)
   }
 })
+test('each score warning opens its own fixture including invalid results already in history',()=>{
+  const broken={...game,at:at(-1),visits:[179],left:[322,501],fixtureId:'one'}
+  const weekly={...broken,weeklyId:'round',fixtureId:'wk_round',weekOf:'2027-06-07'}
+  const unsigned={...game,at:at(-2),fixtureId:'two',left:[0,501],visits:[180,0,180,0,141],confirmed:['a','a']}
+  const lines=fixtureActions([broken,weekly,broken,unsigned],'a',now)
+  assert.deepEqual(lines.map(l=>l.href),['one','wk_round','two'].map(id=>'matches.html#fixture='+id))
+  assert.ok(lines.every(l=>l.text.includes('Ben')))
+  assert.match(lines[2].text,/confirmations/)
+  assert.equal(fixtureActions([{...weekly,fixtureId:'wrong'}],'a',now)[0].href,'matches.html#active')
+  assert.deepEqual(fixtureActions([broken,weekly,unsigned],'other',now),[])
+})
 test('the player summary flags invalid sign-offs without prompting play or hiding other games',()=>{
   const won={...game,at:at(-1),left:[0,501],visits:[180,0,180,0,141],confirmed:['b','a']}
   const summary=(...docs)=>fixtureSummary(docs,'a',now)
