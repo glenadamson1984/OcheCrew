@@ -27,3 +27,11 @@ export function earlierUnread(active,count,uid,seen){
   return active.slice(0,Math.max(0,active.length-count))
     .filter(row=>row.sender!==uid&&row.sent>seen).length
 }
+
+// Keep the first loaded row while the reader is above the latest reply.
+// Expired entries are already absent from the active timeline.
+export function readingWindow(active,count,firstId){
+  if(!firstId||active.length<=count)return count
+  const index=active.findIndex(row=>row.id===firstId)
+  return index<0?count:Math.max(count,active.length-index)
+}

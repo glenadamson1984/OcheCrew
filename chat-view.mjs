@@ -1,4 +1,4 @@
-import {lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread} from './chat-model.mjs'
+import {lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -137,6 +137,8 @@ export function conversation(store,{title,uid,other,key,closes}){
     clearTimeout(timer)
     if(closes&&now>=closes)return stop('This fixture week has ended.')
     const {active,expired,unread,next}=timeline(rows,uid,seen,now)
+    if(panel.open&&visibleLog&&!document.hidden&&!atBottom())
+      count=readingWindow(active,count,list.firstElementChild?.dataset.id)
     let wake=Math.min(next??Infinity,closes??Infinity)
     if(panel.open&&visibleLog&&!document.hidden){
       for(const row of active.slice(-count)){

@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread} from '../chat-model.mjs'
+import {timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow} from '../chat-model.mjs'
+test('new replies keep the oldest displayed message available while scrolling back without reviving expiry',()=>{
+  const rows=Array.from({length:44},(_,i)=>({id:'m'+i,sent:i+1,sender:'other'}))
+  assert.equal(readingWindow(rows,20,'m20'),24)
+  assert.equal(readingWindow(rows,40,'m20'),40)
+  assert.equal(readingWindow(rows,20,null),20)
+  const {active}=timeline(rows,'me',0,lifetime+21)
+  assert.equal(readingWindow(active,20,'m20'),20)
+  assert.equal(active.some(r=>r.id==='m20'),false)
+})
 test('chat warnings distinguish an earlier weekly closure from individual expiry',()=>{
   const sent=Date.parse('2027-03-20T22:30Z')
   assert.deepEqual(messageDeadline(sent),{label:'Expires',at:sent+lifetime})
