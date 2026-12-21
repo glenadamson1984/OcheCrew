@@ -688,6 +688,7 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
       jump.hidden=!missing.some(Boolean)
       progress.textContent=picks.size+' of '+fixtures.length+' results selected · '+
         missing.filter(count=>!count).length+' of '+weeks.length+' rounds complete'
+      showRun()
     }
     const choose=add(add(sandbox,'label','Preview round'),'select','')
     const roundLabels=weeks.map((week,i)=>'Round '+(i+1)+' · '+weekOffset(start,i))
@@ -725,6 +726,38 @@ function seasonPreview({start,divisions,waiting,aliases,placement,round,fixed,li
     const clear=add(sandbox,'button','Clear preview results')
     clear.type='button'
     clear.onclick=()=>{picks.clear();draw();standings()}
+    const player=add(add(sandbox,'label','Preview one player’s season'),'select','')
+    player.add(new Option('Choose a player',''))
+    ids.forEach((id,i)=>player.add(new Option(name(id),String(i))))
+    const run=add(sandbox,'div','')
+    function showRun(){
+      run.replaceChildren()
+      if(player.value==='')return
+      const id=ids[Number(player.value)]
+      const summary=add(run,'p','')
+      let wins=0,left=0
+      weeks.forEach((week,index)=>{
+        const game=week.fixtures.findIndex(f=>f.players.includes(id))
+        if(game<0){
+          add(run,'p',roundLabels[index]+' · Bye')
+          return
+        }
+        const rival=week.fixtures[game].players.find(p=>p!==id)
+        const winner=picks.get(week.offset+game)
+        if(winner===id)wins++
+        if(winner===undefined)left++
+        const open=add(run,'button',roundLabels[index]+' · vs '+name(rival)+' · '+
+          (winner===undefined?'Pick result':winner===id?'Won':'Lost'))
+        open.type='button'
+        open.onclick=()=>{
+          choose.selectedIndex=index
+          draw()
+          games.querySelectorAll('select')[game].focus()
+        }
+      })
+      summary.textContent='Preview · '+wins*2+' points · '+left+' left to play · '+(wins+left)*2+' maximum points'
+    }
+    player.onchange=showRun
     draw()
     standings()
   }
