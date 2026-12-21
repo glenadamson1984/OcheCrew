@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {timeline,lifetime,messageBody,reportLink,earlierUnread} from '../chat-model.mjs'
+import {timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread} from '../chat-model.mjs'
+test('chat warnings distinguish an earlier weekly closure from individual expiry',()=>{
+  const sent=Date.parse('2027-03-20T22:30Z')
+  assert.deepEqual(messageDeadline(sent),{label:'Expires',at:sent+lifetime})
+  assert.deepEqual(messageDeadline(sent,sent+lifetime+1),{label:'Expires',at:sent+lifetime})
+  assert.deepEqual(messageDeadline(sent,sent+3600000),{label:'Chat closes',at:sent+3600000})
+})
 test('opening the latest chat page cannot clear unread messages on earlier pages',()=>{
   const rows=Array.from({length:24},(_,i)=>({sender:i===2?'me':'other',sent:i+1}))
   assert.equal(earlierUnread(rows,20,'me',0),3)

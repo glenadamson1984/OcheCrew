@@ -1,4 +1,8 @@
 export const lifetime=14*86400000
+export function messageDeadline(sent,closes){
+  const expiry=sent+lifetime
+  return closes&&closes<expiry?{label:'Chat closes',at:closes}:{label:'Expires',at:expiry}
+}
 export function messageBody(value){
   const body=value.trim()
   if(!body||body.length>500)throw Error('Enter a message of up to 500 characters.')

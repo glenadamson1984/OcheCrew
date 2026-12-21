@@ -1,4 +1,4 @@
-import {lifetime,messageBody,reportLink,timeline,earlierUnread} from './chat-model.mjs'
+import {lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -121,7 +121,13 @@ export function conversation(store,{title,uid,other,key,closes}){
     clearTimeout(timer)
     if(closes&&now>=closes)return stop('This fixture week has ended.')
     const {active,expired,unread,next}=timeline(rows,uid,seen,now)
-    const wake=Math.min(next??Infinity,closes??Infinity)
+    let wake=Math.min(next??Infinity,closes??Infinity)
+    if(panel.open&&visibleLog&&!document.hidden){
+      for(const row of active.slice(-count)){
+        const warning=messageDeadline(row.sent,closes).at-86400000
+        if(warning>now)wake=Math.min(wake,warning)
+      }
+    }
     if(Number.isFinite(wake))timer=setTimeout(draw,Math.min(2147483647,wake-now+10))
     for(const id of expired){
       cache.delete(id)
@@ -135,7 +141,10 @@ export function conversation(store,{title,uid,other,key,closes}){
     const earlier=earlierUnread(active,count,uid,seen)
     older.textContent=earlier?'Show earlier messages · '+earlier+' unread':'Show earlier messages'
     const visible=active.slice(-count)
-    for(const el of [...list.children])if(!visible.some(row=>row.id===el.dataset.id))el.remove()
+    // A server cleanup may remove an index entry before the local expiry timer.
+    const displayed=new Set(visible.map(row=>row.id))
+    for(const id of cache.keys())if(!displayed.has(id))cache.delete(id)
+    for(const el of [...list.children])if(!displayed.has(el.dataset.id))el.remove()
     if(!visibleLog||document.hidden)return
     if(!visible.length){retry.hidden=true;add(list,'p','No messages yet.');return}
     retry.disabled=true
@@ -154,6 +163,9 @@ export function conversation(store,{title,uid,other,key,closes}){
       const mine=row.sender===uid
       if(mine)item.className='mine'
       add(item,'small',(mine?'You':other)+' · '+clock.format(row.sent))
+      const deadline=messageDeadline(row.sent,closes)
+      if(deadline.at-Date.now()<=86400000)
+        add(item,'small',deadline.label+' '+clock.format(deadline.at)+' (Irish time)')
       if(results[i].status==='fulfilled'){
         cache.set(row.id,results[i].value)
         add(item,'p',results[i].value)
