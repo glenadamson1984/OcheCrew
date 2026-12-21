@@ -1,7 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Stripe from 'stripe'
-import {receive,recentEvents} from '../server/pro-events.mjs'
+import {receive,recentEvents,eventSummary} from '../server/pro-events.mjs'
+test('owner history distinguishes scheduled, reversed and completed cancellations without storing previous attributes',async()=>{
+  const created=Date.parse('2027-01-03T12:00Z')/1000
+  const change=(n,patch,previous_attributes={},action='updated')=>eventSummary({
+    id:'evt_'+n,type:'customer.subscription.'+action,livemode:true,created:created+n,
+    data:{object:{id:'sub_123',customer:'cus_123',metadata:{ochecrew_uid:'private'},
+      status:'active',cancel_at:null,cancel_at_period_end:false,...patch},previous_attributes}
+  })
+  const events=[change(1,{cancel_at_period_end:true}),change(2,{},{cancel_at_period_end:true,notes:'private'}),
+    change(3,{}),change(4,{cancel_at:created+600}),change(5,{status:'canceled'},{},'deleted')]
+  assert.ok(!JSON.stringify(events).includes('private'))
+  const files=new Map(events.map(e=>['pro/2027-01/'+e.id+'.json',e]))
+  const history=await recentEvents((created+10)*1000,{
+    list:async({prefix})=>({blobs:[...files.keys()].filter(k=>k.startsWith(prefix)).map(pathname=>({pathname}))}),
+    get:async path=>({statusCode:200,stream:JSON.stringify(files.get(path))})
+  })
+  assert.deepEqual(history.events.map(e=>e.label),['Subscription ended','Cancellation scheduled',
+    'Subscription updated','Scheduled cancellation reversed','Cancellation scheduled'])
+})
 test('private payment history isolates missing or invalid files and returns only safe fields',async()=>{
   const time=Date.parse('2027-03-01T12:00Z')
   const files=['evt_A','evt_B','evt_C','evt_D'].map(id=>({pathname:'pro/2027-03/'+id+'.json',uploadedAt:new Date(time)}))

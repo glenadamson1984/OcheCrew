@@ -16,15 +16,27 @@ export const types={
 }
 const ref=value=>typeof value==='string'&&/^[a-z]+_[A-Za-z0-9]{1,100}$/.test(value)?value:null
 const month=seconds=>new Date(seconds*1000).toISOString().slice(0,7)
+function eventLabel(type,status,renewalRestored){
+  if(type==='customer.subscription.updated'){
+    if(status==='ending')return 'Cancellation scheduled'
+    if(status==='active'&&renewalRestored===true)return 'Scheduled cancellation reversed'
+  }
+  return types[type]
+}
 export function eventSummary(event){
   if(event.livemode!==true||event.account||!Object.hasOwn(types,event.type))return null
   const obj=event.data.object
   if(!ref(event.id)||!ref(obj.id)||!Number.isSafeInteger(event.created))throw Error('Invalid event')
   const sub=event.type.startsWith('customer.subscription.')
   if(sub&&!obj.metadata?.ochecrew_uid)return null
+  const previous=event.data.previous_attributes
+  const renewalRestored=event.type==='customer.subscription.updated'&&obj.status==='active'&&
+    obj.cancel_at_period_end===false&&obj.cancel_at===null&&
+    (previous?.cancel_at_period_end===true||Number.isSafeInteger(previous?.cancel_at))
   const amount=event.type==='invoice.payment_failed'?obj.amount_remaining:
     event.type==='invoice.paid'?obj.amount_paid:obj.amount
   return {id:event.id,type:event.type,created:event.created,object:obj.id,
+    ...(renewalRestored?{renewalRestored:true}:{}),
     customer:ref(obj.customer),amount:Number.isSafeInteger(amount)&&obj.currency==='gbp'?amount:null,
     status:sub&&(obj.cancel_at_period_end||obj.cancel_at)&&obj.status==='active'?'ending':
       /^[a-z_]{1,48}$/.test(obj.status||'')?obj.status:null}
@@ -48,11 +60,11 @@ export async function recentEvents(now,storage={list,get}){
     const batch=await Promise.allSettled(files.slice(i,Math.min(i+10,50)).map(async file=>{
       const result=await storage.get(file.pathname,{access:'private'})
       if(result?.statusCode!==200)throw Error('Event unavailable')
-      const {id,type,created,object,customer,amount,status}=await new Response(result.stream).json()
+      const {id,type,created,object,customer,amount,status,renewalRestored}=await new Response(result.stream).json()
       if(!ref(id)||!id.startsWith('evt_')||!ref(object)||typeof type!=='string'||!Object.hasOwn(types,type)||
         !Number.isSafeInteger(created)||file.pathname!=='pro/'+month(created)+'/'+id+'.json')
         throw Error('Invalid event summary')
-      return {id,type,created,object,customer:ref(customer),label:types[type],
+      return {id,type,created,object,customer:ref(customer),label:eventLabel(type,status,renewalRestored),
         amount:Number.isSafeInteger(amount)?amount:null,
         status:typeof status==='string'&&/^[a-z_]{1,48}$/.test(status)?status:null}
     }))
