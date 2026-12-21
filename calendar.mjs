@@ -58,7 +58,7 @@ function linkLine(field,url){
   return line.length<=75?line:line.slice(0,75)+'\r\n '+line.slice(75)
 }
 export function reminderMinutes(start,now,reminder){
-  if(!['15','60','both','early','none'].includes(reminder))throw Error('Unknown reminder')
+  if(!['5','15','60','both','early','none'].includes(reminder))throw Error('Unknown reminder')
   const minutes=reminder==='early'?[1440,15]:reminder==='both'?[60,15]:reminder==='none'?[]:[Number(reminder)]
   return minutes.filter(n=>start-n*60000>now)
 }

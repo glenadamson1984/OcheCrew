@@ -506,11 +506,17 @@ function updateCalendar(now){
     all.href=url(calendar.content)
   }else all.removeAttribute('href')
   const byId=new Map(records.map(r=>[r.id,r]))
+  let covered=0,shorter=false
   for(const link of $('active').querySelectorAll('[data-calendar]')){
     const record=byId.get(link.dataset.calendar)
     const m=record?.data()
     if(!m||m.at.toMillis()<=now){link.removeAttribute('href');continue}
     const minutes=reminderMinutes(m.at.toMillis(),now,reminder)
+    if(minutes.length)covered++
+    else if(reminder!=='none'&&m.at.toMillis()>now+300000){
+      shorter=true
+      nextAlert=Math.min(nextAlert,m.at.toMillis()-300000)
+    }
     const hint=link.nextElementSibling
     if(hint?.hasAttribute('data-alerts'))hint.textContent=minutes.length?
       (minutes.length===1?'Calendar alert for ':'Calendar alerts for ')+minutes.map(n=>clock.format(m.at.toMillis()-n*60000)).join(' and ')+' (Ireland).':
@@ -518,6 +524,10 @@ function updateCalendar(now){
     if(minutes.length)nextAlert=Math.min(nextAlert,m.at.toMillis()-minutes[0]*60000)
     link.href=url(fixtureCalendar(record.id,m.at.toMillis(),now,m.prior?.length||0,reminder))
   }
+  const coverage=$('alertCoverage')
+  if(coverage)coverage.textContent=!calendar.count||reminder==='none'?'':
+    'Bookings with at least one alert · '+covered+' of '+calendar.count+'.'+
+    (shorter?' Choose 5 minutes to include more bookings in your reminders.':'')
   if(Number.isFinite(nextAlert))reminderTimer=setTimeout(()=>updateCalendar(Date.now()),Math.min(2147483647,nextAlert-now+50))
 }
 $('reminder').onchange=()=>updateCalendar(Date.now())

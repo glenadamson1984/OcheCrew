@@ -100,6 +100,16 @@ test('late downloads keep each booking but skip alerts already due for that matc
     }
   }
 })
+test('five-minute reminder covers imminent bookings and skips alerts already due',()=>{
+  const records=[300000,300001].map(start=>({id:'match'+start,data:()=>({
+    status:'accepted',confirmed:[],at:{toMillis:()=>start}
+  })}))
+  const {content,count}=upcomingCalendar(records,0,'5')
+  assert.equal(count,2)
+  assert.equal(content.match(/TRIGGER:-PT5M/g).length,1)
+  assert.deepEqual(reminderMinutes(300000,0,'5'),[])
+  assert.deepEqual(reminderMinutes(300001,0,'5'),[5])
+})
 test('fixture calendar preserves the Irish summer instant and reminder across midnight',()=>{
   const start=Date.parse('2027-07-01T00:00:00+01:00')
   const lines=fixtureCalendar('abc123',start,start-3600000).split('\r\n')
