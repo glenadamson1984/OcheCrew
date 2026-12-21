@@ -166,7 +166,7 @@ function movePanel(card,record,m,change,now,confirmFixture){
     box.className='request'
     node(box,'strong',mine?'Your time change request':'Your opponent wants to rearrange')
     node(box,'p','Still booked for '+clock.format(m.at.toMillis())+' unless you both agree.')
-    const busy=others().flatMap(other=>reservedTimes(other,now,uid))
+    const busy=others().filter(other=>blocksAcceptance(other,uid)).flatMap(other=>reservedTimes(other,now,uid))
     const options=moveTimes(m,now)
     if(!options.length)node(box,'p','These proposed times have passed.')
     else if(mine)node(box,'p','Your proposed times are reserved until they expire, your opponent replies or you withdraw the request.')

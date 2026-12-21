@@ -47,6 +47,19 @@ test('a competing incoming friendly cannot deadlock weekly acceptance, but booke
   assert.throws(()=>accept('accepted',['c','b']),/free/)
   assert.throws(()=>accept('invited',['b','c']),/free/)
 })
+test('a competing invitation can coexist with accepting a move until either booking is agreed',()=>{
+  const incoming={...m,players:['c','b'],status:'invited',at:stamp(2*hour)}
+  const current={id:'one',data:()=>proposed}
+  const accept=other=>change(proposed,'b','accept',[2*hour],[other])
+  const patch=accept(incoming)
+  const retry=other=>checkBookingUpdate(current,patch,'b',[current,{id:'other',data:()=>other}],0)
+  assert.doesNotThrow(()=>retry(incoming))
+  for(const conflict of [{...incoming,status:'accepted'},{...incoming,players:['b','c']}]){
+    assert.throws(()=>accept(conflict),/free/)
+    assert.throws(()=>retry(conflict),/free/)
+  }
+  assert.throws(()=>change(m,'b','propose',[2*hour],[incoming]),/free/)
+})
 test('transaction retries recheck times and other reservations without blocking scoring or dismissal',()=>{
   const current={id:'one',data:()=>proposed}
   const clash={id:'two',data:()=>({...m,at:stamp(2*hour+1000)})}

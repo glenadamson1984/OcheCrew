@@ -6,7 +6,7 @@ export function rearrange(m,uid,action,values,records,now,stamp){
     throw Error('Only an unplayed booking can be rearranged.')
   if(action==='dismiss'&&m.move)return {move:null}
   if(!['propose','accept'].includes(action))throw Error('Unknown booking change.')
-  validateTimes(m,values,records,now,[m.at.toMillis()],uid)
+  validateTimes(m,values,records,now,[m.at.toMillis()],uid,action==='accept')
   if(action==='propose')return {move:{by:uid,options:values.map(t=>stamp(t))}}
   if(values.length!==1||!m.move||m.move.by===uid||
     !m.move.options.some(t=>t.toMillis()===values[0]))
@@ -20,10 +20,10 @@ export function counterTimes(m,uid,values,records,now,stamp){
   return {at:stamp(values[0]),alternatives:values.slice(1).map(t=>stamp(t))}
 }
 
-function validateTimes(m,values,records,now,excluded,uid){
+function validateTimes(m,values,records,now,excluded,uid,accepting=false){
   if(!values.length||values.length>3||
     new Set(values).size!==values.length)throw Error('Choose up to three different times.')
-  const reserved=records.flatMap(r=>reservedTimes(r,now,uid))
+  const reserved=records.flatMap(r=>accepting&&!blocksAcceptance(r,uid)?[]:reservedTimes(r,now,uid))
   for(const at of values){
     if(m.weeklyId&&!inWeek(m.weekOf,at))throw Error('Choose a time within the assigned week.')
     if(!Number.isSafeInteger(at)||at<=now||at>=now+31*86400000||
@@ -45,6 +45,7 @@ export function checkBookingUpdate(current,patch,uid,records,now){
   const others=records.filter(record=>record.id!==current.id).map(record=>record.data())
   const game=current.data()
   const accepting=game.status==='invited'&&patch.status==='accepted'&&game.players[1]===uid
-  const reservations=accepting?others.filter(m=>blocksAcceptance(m,uid)):others
-  validateTimes(game,proposed.map(t=>t.toMillis()),reservations,now,[],uid)
+  const moving=game.status==='accepted'&&patch.at&&patch.move===null&&
+    game.move?.by!==uid&&game.move?.options.some(t=>t.toMillis()===patch.at.toMillis())
+  validateTimes(game,proposed.map(t=>t.toMillis()),others,now,[],uid,accepting||moving)
 }
