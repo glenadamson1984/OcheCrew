@@ -49,6 +49,8 @@ test('a Sunday match can finish after Irish midnight while the next opponent boo
   assert.equal(stats(cutoff).played,0)
   assert.equal(upcomingCalendar(docs,cutoff).count,1)
   for(const points of [60,180,60,141])Object.assign(old,visit(old,points,true))
+  assert.match(step(cutoff)[2],/2027-10-25 .*Your opponent finished first/)
+  assert.match(firstMatchStep(docs,'b',true,pairs,cutoff)[2],/2027-10-25 .*You finished first/)
   old.confirmed=['a']
   assert.deepEqual(resultFollowUps(docs,included,cutoff)[0].missing,['b'])
   assert.equal(step(cutoff)[4],'matches.html#fixture=wk_nov')

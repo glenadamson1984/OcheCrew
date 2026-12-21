@@ -111,8 +111,9 @@ export function firstMatchStep(records,uid,approved,assignments,now){
         'Resume original match',href]
     }
     if(!game.left.includes(0))return ['Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking',href]
-    if(game.confirmed.includes(uid))return ['Waiting for your opponent','You’ve confirmed the result. The match counts when your opponent confirms too.','View result',href]
-    return ['Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score',href]
+    const result='Week of '+game.weekOf+' · '+(game.left[game.players.indexOf(uid)]===0?'You finished first. ':'Your opponent finished first. ')
+    if(game.confirmed.includes(uid))return ['Waiting for your opponent',result+'You’ve confirmed the result. The match counts when your opponent confirms too.','View result',href]
+    return ['Confirm your result',result+'Check the visit history and confirm the final score if it is correct.','Review score',href]
   }
 }
 
