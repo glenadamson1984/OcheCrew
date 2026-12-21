@@ -415,8 +415,19 @@ async function dashboard(user){
       reviewed.has(member.id)?'ready':openLegs.has(member.id)?'open':barrier?'access':'arrange'
     add(card,'h3',alias+' · '+counties[county])
     add(card,'p',opted.has(member.id)?'All-island pool':'County only')
-    if(!ready.has(member.id)&&member.id!==user.uid)
+    if(card.dataset.state!=='done')
       mountChat(card,db,auth,'welcome',member.id,'Welcome chat with '+alias,alias)
+    // A confirmed leg can coexist with a newer invitation or unfinished result.
+    // Keep those replies visible without changing which leg is reviewed.
+    if(card.dataset.state!=='done'&&openLegs.has(member.id)){
+      if(openLegs.get(member.id).some(leg=>leg.needsReply))card.dataset.reply='true'
+      add(card,'p','Friendly or welcome leg with you · Check the existing fixture before arranging another.')
+      for(const leg of openLegs.get(member.id)){
+        const line=add(card,'p',leg.label+' · '+clock.format(leg.at)+' · Ireland ')
+        if(leg.proposed)add(line,'strong','· Earliest proposed change '+clock.format(leg.proposed)+' · Ireland ')
+        add(line,'a','Open fixture ↗').href='matches.html#fixture='+encodeURIComponent(leg.id)
+      }
+    }
     if(ready.has(member.id))add(card,'p','Approved')
     else if(member.id===user.uid)add(card,'p','Your account · Another admin must review you.')
     else if(reviewed.has(member.id)){
@@ -481,15 +492,8 @@ async function dashboard(user){
             'Unable to confirm approval. Refresh to check the latest status.'
         }
       }
-    }else if(openLegs.has(member.id)){
-      if(openLegs.get(member.id).some(leg=>leg.needsReply))card.dataset.reply='true'
-      add(card,'p','Friendly or welcome leg with you · Check the existing fixture before arranging another.')
-      for(const leg of openLegs.get(member.id)){
-        const line=add(card,'p',leg.label+' · '+clock.format(leg.at)+' · Ireland ')
-        if(leg.proposed)add(line,'strong','· Earliest proposed change '+clock.format(leg.proposed)+' · Ireland ')
-        add(line,'a','Open fixture ↗').href='matches.html#fixture='+encodeURIComponent(leg.id)
-      }
-    }else if(barrier){
+    }else if(openLegs.has(member.id))continue
+    else if(barrier){
       add(card,'p',barrier)
       if((!opted.has(user.uid)&&opted.has(member.id))||!Number.isInteger(hostCounty))
         add(card,'a','Open my player profile ↗').href='player.html'
