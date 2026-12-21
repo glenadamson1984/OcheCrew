@@ -184,6 +184,14 @@ test('confirmed placement counts each player’s own turns only',()=>{
   assert.deepEqual(s.get('a'),{legs:1,visits:3,points:501})
   assert.deepEqual(s.get('b'),{legs:1,visits:2,points:101})
 })
+test('season projections exclude conflicting pair results and malformed picks in either order',()=>{
+  const fixtures=[['a','b'],['b','a'],['b','c'],['c','c'],['a'],['a','b','c']].map(players=>({players}))
+  const picks=[[0,'a'],[1,'b'],[2,'c'],['2','b'],[3,'c'],[4,'a'],[5,'b']]
+  for(const order of [picks,[...picks].reverse()]){
+    const rows=projection(['a','b','c'],fixtures,new Map(order))
+    assert.deepEqual(rows.map(r=>[r.id,r.played,r.points]),[['c',1,2],['a',0,0],['b',1,0]])
+  }
+})
 test('private projections ignore outsiders and share tied ranks without changing the seed',()=>{
   const ids=['a','b','c']
   const fixtures=[{players:['b','c']},{players:['a','c']},{players:['a','b']}]

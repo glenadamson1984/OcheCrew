@@ -177,9 +177,20 @@ export function countyCutoff(rows){
 
 export function projection(ids,fixtures,picks){
   const rows=new Map(ids.map(id=>[id,{id,played:0,won:0,lost:0,points:0}]))
+  // A single round robin allows one result per pair. Withhold both copies
+  // when the preview contains a repeated pairing, regardless of pick order.
+  const unique=new Map()
   for(const [i,winner] of picks){
+    if(!Number.isSafeInteger(i)||i<0)continue
     const pair=fixtures[i]?.players
-    if(!pair?.includes(winner)||!pair.every(id=>rows.has(id)))continue
+    if(!Array.isArray(pair)||pair.length!==2||pair[0]===pair[1]||
+      !pair.includes(winner)||!pair.every(id=>rows.has(id)))continue
+    const key=JSON.stringify([...pair].sort())
+    unique.set(key,unique.has(key)?null:{pair,winner})
+  }
+  for(const result of unique.values()){
+    if(!result)continue
+    const {pair,winner}=result
     for(const id of pair){
       const row=rows.get(id)
       row.played++
