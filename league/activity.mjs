@@ -104,6 +104,12 @@ export function firstMatchStep(records,uid,approved,assignments,now){
       return ['Review a time change',booked+'This is your agreed time. Review your opponent’s proposed alternatives before changing it.','Review times',href]
     }
     if(game.at.toMillis()>now)return ['Weekly match booked',booked+'Scoring opens then. Save the booking to your calendar or request a change if you can’t make it.','Open my booking',href]
+    if(!game.left.includes(0)&&game.visits.length&&now>=weekBounds(game.weekOf)[1]){
+      const side=game.players.indexOf(uid)
+      return ['Finish an earlier weekly match','Week of '+game.weekOf+' · You have '+game.left[side]+
+        ' left · Opponent has '+game.left[1-side]+' left. Check the visit history together before resuming. This week’s pairing stays separate.',
+        'Resume original match',href]
+    }
     if(!game.left.includes(0))return ['Play your weekly match','Use the weekly booking for scoring. After the winning double, both players need to confirm the result.','Open my booking',href]
     if(game.confirmed.includes(uid))return ['Waiting for your opponent','You’ve confirmed the result. The match counts when your opponent confirms too.','View result',href]
     return ['Confirm your result','Check the visit history and confirm the final score if it is correct.','Review score',href]
