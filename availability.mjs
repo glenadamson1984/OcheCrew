@@ -103,9 +103,19 @@ export function inWeek(monday,at){
   return at>=start&&at<end
 }
 export function pairingPrompts(pairs,uid,hours,matches,now,highlightedFixture){
+  return pairingCards(pairs,uid,hours,matches,now,highlightedFixture).map(card=>card.text)
+}
+export function pairingCards(pairs,uid,hours,matches,now,highlightedFixture){
   const today=Date.parse(dateKey.format(now))
   return pairs.filter(pair=>pair.players.includes(uid)&&Date.parse(pair.weekOf)+7*86400000>today)
     .sort((a,b)=>a.weekOf.localeCompare(b.weekOf)).map(pair=>{
+    const booking=weeklyBooking(pair,uid,matches,-Infinity)
+    const id='wk_'+pair.id
+    const href=booking?.fixtureId===id&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)?'matches.html#fixture='+id:null
+    return {href,text:pairingText(pair,booking,uid,hours,matches,now,highlightedFixture)}
+  })
+}
+function pairingText(pair,booking,uid,hours,matches,now,highlightedFixture){
     const opponent=pair.names[1-pair.players.indexOf(uid)]
     // The published group stays fixed even when a player edits their experience.
     const label=(pair.group?pair.group+' · ':'')+'Week of '+pair.weekOf+' · '+opponent+' · '
@@ -114,7 +124,6 @@ export function pairingPrompts(pairs,uid,hours,matches,now,highlightedFixture){
       ' · Send new offers by '+startLabel.format(deadline):''
     // An expired invitation still occupies the weekly fixture until closed
     // or countered. Don't suggest a second booking that cannot be submitted.
-    const booking=weeklyBooking(pair,uid,matches,-Infinity)
     if(booking){
       if(booking.status==='invited'){
         const offers=times(booking,now)
@@ -143,7 +152,6 @@ export function pairingPrompts(pairs,uid,hours,matches,now,highlightedFixture){
     if(now>deadline)return label+'No new start times remain this week'
     const [first]=weeklySlots(pair,hours,matches,now,uid)
     return label+(first?'Suggested '+startLabel.format(first):'Choose a time together')+reminder
-  })
 }
 export function weeklySlots(pair,hours,matches,now,uid){
   const reserved=matches.flatMap(m=>reservedTimes(m,now,uid))

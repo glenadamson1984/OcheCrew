@@ -1,4 +1,4 @@
-import {fixtureSummary,pairingPrompts,welcomeSlots} from './availability.mjs'
+import {fixtureSummary,pairingCards,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
 import {accountBilling,renderBilling} from './billing.mjs'
@@ -330,7 +330,7 @@ async function showFixtures(approval){
       box.textContent='Reconnect and choose Refresh player area to check your fixtures and results.'
       return
     }
-    const matches=list.docs.map(d=>d.data())
+    const matches=list.docs.map(d=>({...d.data(),fixtureId:d.id}))
     welcomeChoices(matches)
     const table=seriesTable(list.docs)
     const results=resultRecords(list.docs,table).map(record=>record.data())
@@ -417,7 +417,7 @@ async function showFixtures(approval){
           box.append(history)
         }
         const step=approved===null?null:firstMatchStep(list.docs,uid,approved,assignments,now)
-        const prompts=pairingPrompts(assignments,uid,saved.hours,matches,now,step?.[4].split('#fixture=')[1])
+        const prompts=pairingCards(assignments,uid,saved.hours,matches,now,step?.[4].split('#fixture=')[1])
         const unfinished=stats.unfinished.filter(game=>game.href!==step?.[4])
         if(unfinished.length){
           const panel=document.createElement('div')
@@ -472,9 +472,14 @@ async function showFixtures(approval){
         const heading=document.createElement('strong')
         heading.textContent='Your weekly pairings · Pre-season'
         group.append(heading)
-        for(const text of prompts){
+        for(const {text,href} of prompts){
           const line=document.createElement('p')
-          line.textContent=text
+          if(href&&href!==step?.[4]){
+            const direct=document.createElement('a')
+            direct.href=href
+            direct.textContent=text+' ↗'
+            line.append(direct)
+          }else line.textContent=text
           group.append(line)
         }
         const link=document.createElement('a')

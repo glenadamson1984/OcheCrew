@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {pairingCards} from '../availability.mjs'
 import {available,repeatedIrishHour,times,moveTimes,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
@@ -62,6 +63,15 @@ test('player dashboard shows current and upcoming pairings including pending inv
   assert.equal(prompts.length,1)
   assert.match(prompts[0],/Two · Suggested/)
   assert.match(pairingPrompts([pair],'b',hours,[],later)[0],/One · Choose a time/)
+})
+test('dashboard links only the matching weekly document, including reversed counteroffers',()=>{
+  const pair={id:'round1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(monday)}
+  const booking={...invite,players:['b','a'],fixtureId:'wk_round1',weeklyId:pair.id,weekOf:pair.weekOf}
+  const card=patch=>pairingCards([pair],'a',hours,[{...booking,...patch}],earlier)[0]
+  assert.equal(card({}).href,'matches.html#fixture=wk_round1')
+  assert.match(card({}).text,/Reply to invitation/)
+  for(const patch of [{fixtureId:'friendly'},{weeklyId:undefined},{players:['a','c']},{weekOf:'2027-05-31'},{status:'cancelled'}])
+    assert.equal(card(patch).href,null)
 })
 test('expired weekly invitations prompt the existing players to resolve them before rebooking',()=>{
   const pair={id:'round1',players:['a','b'],names:['One','Two'],weekOf:'2027-06-07',at:slot(later)}
