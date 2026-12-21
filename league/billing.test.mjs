@@ -27,6 +27,10 @@ function setup(t){
       if(path==='/v1/billing_portal/sessions')return json({customer:'cus_a',livemode:true,url:'https://billing.stripe.com/session'})
     }
     if(path.startsWith('/v1/customers'))return json({data:state.customers})
+    if(path==='/v1/billing_portal/configurations')return json({data:[{active:true,livemode:true,is_default:true,
+      features:{subscription_cancel:{enabled:true,mode:'at_period_end'}}}]})
+    if(path==='/v1/prices/price_1Up2cTQEQNsMCUzr9oSM623y')return json({...price,id:path.split('/').pop(),
+      unit_amount:4999,recurring:{interval:'year',interval_count:1}})
     if(path.startsWith('/v1/prices/'))return json(price)
     if(path==='/v1/subscriptions')return json({data:state.subs})
     if(path==='/v1/checkout/sessions')return json({data:state.open})

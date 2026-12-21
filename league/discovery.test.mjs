@@ -33,7 +33,8 @@ test('discovery files include public pages and exclude account and demo pages',(
 test('pilot upgrade opens a dated notice without a payment form or checkout',()=>{
   const page=read('membership.html')
   assert.match(page,/<section class="plan" id="pro">/)
-  assert.match(page,/<time datetime="2027-01-01">1 January 2027<\/time>/)
+  assert.match(page,/href="player.html#membership"/)
+  assert.match(page,/if\(state.available\)/)
   assert.doesNotMatch(page,/<form\b|checkout\.stripe|buy\.stripe|api\/stripe/i)
   assert.ok(read('membership.mjs').includes('membership.html#pro'))
 })

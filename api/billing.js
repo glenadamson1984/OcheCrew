@@ -11,23 +11,41 @@ function validPrice(price,interval){
     price.recurring?.interval===interval&&price.recurring.interval_count===1
 }
 
+// Never advertise a plan until Stripe confirms the live catalogue and cancellation policy.
+let checkedUntil=0
+async function ready(stripe){
+  if(Date.now()<checkedUntil)return true
+  const [monthly,annual,portals]=await Promise.all([
+    stripe('prices/'+prices.month),stripe('prices/'+prices.year),
+    stripe('billing_portal/configurations?active=true&is_default=true')
+  ])
+  const portal=portals.data.find(p=>p.is_default&&p.active&&p.livemode)
+  const cancel=portal?.features?.subscription_cancel
+  if(!monthly.active||!annual.active||!validPrice(monthly,'month')||!validPrice(annual,'year')||
+    !cancel?.enabled||cancel.mode!=='at_period_end')return false
+  checkedUntil=Date.now()+60000
+  return true
+}
 export default async function billing(req,res){
   res.setHeader('Cache-Control','private, no-store')
   const reply=(data,code=200)=>res.status(code).json(data)
   const fail=code=>reply({available:false},code)
   const key=process.env.OCHECREW_STRIPE_LIVE_KEY
   const configured=/^rk_live_[a-zA-Z0-9]+$/.test(key||'')&&process.env.VERCEL_ENV==='production'
-  const available=configured&&process.env.OCHECREW_BILLING_ENABLED==='true'
-  if(req.method==='GET')return reply({available})
+  const enabled=configured&&process.env.OCHECREW_BILLING_ENABLED==='true'
+  const request=(url,options)=>fetch(url,{...options,cache:'no-store',signal:AbortSignal.timeout(6500)})
+  if(req.method==='GET'){
+    res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=30')
+    try{return reply({available:enabled&&await ready(stripe)})}catch{return fail(503)}
+  }
   if(req.method!=='POST')return fail(405)
   const {action,interval}=req.body||{}
   if(!['status','subscribe','manage'].includes(action)||
     (action==='subscribe'&&(typeof interval!=='string'||!Object.hasOwn(prices,interval))))return fail(400)
   if(!configured)return action==='status'&&!key?reply({available:false}):fail(503)
-  if(!available&&action==='subscribe')return fail(503)
+  if(!enabled&&action==='subscribe')return fail(503)
   const authorization=req.headers.authorization||''
   if(!/^Bearer [\w.-]+$/.test(authorization))return fail(401)
-  const request=(url,options)=>fetch(url,{...options,cache:'no-store',signal:AbortSignal.timeout(6500)})
   async function stripe(path,form,idempotency){
     const headers={Authorization:'Bearer '+key,'Stripe-Version':'2025-06-30.basil'}
     if(idempotency)headers['Idempotency-Key']=idempotency
@@ -44,6 +62,8 @@ export default async function billing(req,res){
     if(!auth.ok)return fail(401)
     const user=(await auth.json()).users?.[0], uid=user?.localId
     if(!user?.emailVerified||!user.email||user.disabled||!/^[-\w]{1,128}$/.test(uid||''))return fail(403)
+    const available=enabled&&action!=='manage'&&await ready(stripe).catch(()=>false)
+    if(!available&&action==='subscribe')return fail(503)
     const doc=path=>request(docs+path+'/'+uid,{headers:{authorization}})
     // Search by immutable identity. Also list by email for recent writes before search indexing.
     const [search,list]=await Promise.all([

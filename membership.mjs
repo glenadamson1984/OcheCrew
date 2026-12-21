@@ -93,7 +93,7 @@ export function showMembership(box,stats,grant,now,available=false){
   add('p',preview.rankings?'Pro includes county rankings when published.':'County rankings · Planned Pro feature. Rankings haven’t opened yet.')
   if(state.pro)add('a','Compare Free and Pro ↗').href='membership.html'
   else{
-    if(!available)add('p','Pro upgrades planned from 1 January 2027.')
+    if(!available)add('p','Pro checkout isn’t available right now. You can keep playing for free.')
     add('a','View Pro details ↗').href='membership.html#pro'
   }
 }
