@@ -4,6 +4,8 @@ import {weekOffset} from './season.mjs'
 // Isolated example. No database reads, player data, or publishing controls.
 export function sampleReview(scenario){
   const snapshot={phase:'competitive',seasonId:'fictional',event:'county-qualifier',ids:['A','B','C','D','E','F'],county:0,bestOf:1,firstMonday:'2027-03-15'}
+  const series=['decider','deciderPending','deciderWon'].includes(scenario)
+  if(series)snapshot.bestOf=3
   const {fixtures}=competitionPlan(snapshot)
   const links=[],records=[]
   let focus
@@ -12,7 +14,7 @@ export function sampleReview(scenario){
     const [a,b]=[...players].sort()
     const selected=a==='B'&&b==='D'
     const mode=selected?scenario:'confirmed'
-    const resultId=String(index).padStart(20,'0')
+    const resultId=(series?'bo3_':'')+String(index).padStart(20,'0')
     if(selected)focus=index
     const startedAt=mode==='unknown'?null:Date.parse((mode==='late'?weekOffset(game.monday,1):game.monday)+'T19:00:00Z')
     if(mode!=='unlinked')links.push({...game,seasonId:snapshot.seasonId,resultId,startedAt})
@@ -25,10 +27,19 @@ export function sampleReview(scenario){
     if(mode==='duplicate')result.confirmed=[a,a]
     if(mode==='invalid')result.visits=[180,0,180,0,140]
     if(mode==='weekly')result.weeklyId='example-weekly'
-    records.push({id:resultId,data:()=>result})
+    if(series){
+      // Reverse the starting order for leg two. Keeping the same scores
+      // gives the other player that leg and forces a deciding third leg.
+      const swapped=[...players].reverse()
+      records.push({id:resultId+'_1',data:()=>result},
+        {id:resultId+'_2',data:()=>({...result,players:swapped,names:swapped})})
+      if(mode!=='decider')records.push({id:resultId+'_3',data:()=>({
+        ...result,confirmed:mode==='deciderPending'?[a]:players
+      })})
+    }else records.push({id:resultId,data:()=>result})
   }
   const {rows,games,outstanding,cutoff,rounds}=reviewCompetition(snapshot,links,records)
-  return {rows,games,rounds,status:games[focus].status,accepted:fixtures.length-outstanding,cutoff,
+  return {rows,games,rounds,bestOf:snapshot.bestOf,status:games[focus].status,accepted:fixtures.length-outstanding,cutoff,
     monday:fixtures[focus].monday,start:links.find(link=>link.slot===fixtures[focus].slot)?.startedAt}
 }
 
@@ -44,7 +55,9 @@ export function showReviewDemo(select,summary,list,schedule,limit,count){
       cutoff.tied.length?'Tie at the qualifying line · '+names(cutoff.tied)+'. Review required before awarding places.':
       'Two finalists in this example · '+names(cutoff.top)+'.'
     const period='Week of '+date(monday)+' · Deadline before '+date(weekOffset(monday,1))+' at 00:00 (Ireland). '
-    summary.textContent='B v D · '+status+' · '+accepted+' of 15 results counted. '+period+
+    const format=review.bestOf===3?'Best of three · '+(status==='Counted'?'B wins 2–1. One match win counts. ':
+      'One confirmed leg each. The deciding leg needs both confirmations. '):''
+    summary.textContent='B v D · '+format+status+' · '+accepted+' of 15 results counted. '+period+
       (start?'Started '+clock.format(start)+'. ':'')+outcome
     const round=Number(limit.value)||rounds
     const {rows,counted,total,pending,changes,form,next}=standingsThrough(review,round)

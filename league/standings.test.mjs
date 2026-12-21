@@ -81,6 +81,19 @@ test('round review isolates unresolved fixtures and clears them on correction',(
   assert.equal(standingsThrough(review,1).pending[0].status,'Check winner')
 })
 
+test('county preview requires the deciding leg and awards one win per completed series',()=>{
+  for(const [mode,status] of [['decider','Series incomplete'],['deciderPending','Leg 3 · Waiting for confirmation']]){
+    const review=sampleReview(mode)
+    assert.equal(review.status,status)
+    assert.equal(review.accepted,14)
+    assert.equal(review.cutoff,null)
+    assert.equal(standingsThrough(review,5).pending.length,1)
+  }
+  const complete=sampleReview('deciderWon')
+  assert.equal(complete.accepted,15)
+  assert.deepEqual(complete.rows,sampleReview('confirmed').rows)
+  assert.deepEqual(complete.cutoff.top.map(row=>row.id),['A','B'])
+})
 test('private result examples withhold cutoff until every fixture counts',()=>{
   assert.equal(sampleReview('late').status,'Outside fixture week')
   assert.equal(sampleReview('unknown').status,'Start unverified')
