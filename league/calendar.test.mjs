@@ -44,6 +44,21 @@ test('calendar notifications distinguish weekly bookings from friendlies without
   assert.doesNotMatch(content,/PrivateAlias|OtherPlayer/)
 })
 
+test('best-of reminders show the booked leg and format even on replacement invitations',()=>{
+  for(const [format,leg,suffix] of [[3,1,''],[5,4,'_r2'],[7,7,'_r9999']]){
+    const id='bo'+format+'_'+'x'.repeat(20)+'_'+leg+suffix
+    const record={id,data:()=>({status:'accepted',confirmed:[],at:{toMillis:()=>9000000}})}
+    const text=fixtureCalendar(id,9000000,0,0,'both')
+    assert.equal(upcomingCalendar([record],0,'both').content,text)
+    const label='Friendly best of '+format+' - leg '+leg
+    assert.ok(text.includes('SUMMARY:OcheCrew - '+label+'\r\n'))
+    for(const n of [60,15])assert.ok(text.includes('DESCRIPTION:OcheCrew - '+label+' in '+n+' minutes'))
+    assert.ok(text.replaceAll('\r\n ','').includes('#fixture='+id+'\r\n'))
+    assert.ok(text.split('\r\n').every(line=>line.length<=75))
+  }
+  assert.doesNotMatch(fixtureCalendar('bo3_'+'x'.repeat(20)+'_4',9000000,0),/best of/)
+})
+
 test('late downloads keep each booking but skip alerts already due for that match',()=>{
   const now=Date.parse('2027-01-03T20:00:00Z')
   const records=[15,60,61].map(n=>({id:'wk_'+n,data:()=>({

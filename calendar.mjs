@@ -51,8 +51,10 @@ function calendar(entries,now,reminder){
 }
 function event({id,start,revision},now,minutes){
   if(!validId(id)||!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid fixture reference')
-  const weekly=id.startsWith('wk_')
-  const label=weekly?'Weekly pre-season match':'Friendly or welcome match'
+  const series=/^bo([357])_[A-Za-z0-9]{20}_([1-7])(?:_r[1-9]\d{0,3})?$/.exec(id)
+  const label=id.startsWith('wk_')?'Weekly pre-season match':
+    series&&Number(series[2])<=Number(series[1])?'Friendly best of '+series[1]+' - leg '+series[2]:
+    'Friendly or welcome match'
   const url=fixtureUrl(id)
   return [
     'BEGIN:VEVENT','UID:'+id+'@ochecrew.com','DTSTAMP:'+stamp(now),
