@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {visit,undo,checkout,recordLine,visitStats,replayLeg,previewVisit,invalidConfirmations} from './score.mjs'
+import {undo,checkout,recordLine,visitStats,replayLeg,previewVisit,visitQuestion,invalidConfirmations} from './score.mjs'
 import {seriesTable,formats,resultRecords,seriesRecord} from './series.mjs'
 import {fixtureCalendar,upcomingCalendar,fixtureFromHash,pairFromHash,fixtureUrl,reminderMinutes,updateSignInLinks} from './calendar.mjs'
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
@@ -783,7 +783,12 @@ function render(){
         const preview=node(form,'output','')
         preview.style.width='100%'
         preview.setAttribute('aria-live','polite')
-        const bust=button(card,'Bust · 0',()=>change(visit(m,0)))
+        function saveVisit(draft,zeroButton=false){
+          const question=visitQuestion(m,draft,input.value,zeroButton)
+          if(question&&!confirmFixture(question))return
+          return change(draft.patch)
+        }
+        const bust=button(card,'Bust · 0',()=>saveVisit(previewVisit(m,'0'),true))
         function checkVisit(){
           submit.disabled=true
           input.readOnly=bust.disabled=!!syncWarning
@@ -807,9 +812,7 @@ function render(){
           e.preventDefault()
           const draft=checkVisit()
           if(!draft)return
-          if(draft.finish&&!confirmFixture(m.left[me]+' checkout · Did you finish on a double or bull? If not, cancel and use Bust.'))return
-          if(draft.bust&&!confirmFixture(draft.label+'\n\nRecord this visit as zero?'))return
-          act(()=>change(draft.patch))
+          act(()=>saveVisit(draft))
         }
       }else node(card,'p','Waiting for '+name(turn)+' to throw.')
       if(m.visits.length){

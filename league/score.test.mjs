@@ -1,5 +1,19 @@
 import test from 'node:test'
-import {replayLeg,previewVisit} from '../score.mjs'
+import {replayLeg,previewVisit,visitQuestion} from '../score.mjs'
+test('both scoring controls protect the first weekly visit and a typed score survives an accidental bust click',()=>{
+  const opening={weeklyId:'week',visits:[],left:[501,501]}
+  const ask=(m,raw,bust=false)=>visitQuestion(m,previewVisit(m,bust?'0':raw),raw,bust)
+  assert.match(ask(opening,'60'),/Start this weekly leg with 60/)
+  assert.match(ask(opening,'0'),/Start this weekly leg with 0/)
+  assert.match(ask(opening,'',true),/Start this weekly leg with 0/)
+  assert.equal(ask({...opening,weeklyId:null},'60'),'')
+  const later={...opening,visits:[60,180,0,180,0,101,0],left:[441,40]}
+  assert.match(ask(later,'40',true),/Discard/)
+  assert.equal(ask(later,'',true),'')
+  assert.equal(ask(later,'20'),'')
+  assert.match(ask(later,'40'),/double or bull/)
+  assert.match(ask(later,'39'),/Leaves one/)
+})
 test('live preview uses the throwing player’s balance and never mutates the leg',()=>{
   const match={left:[441,40],visits:[60,180,0,180,0,101,0]}
   const draft=previewVisit(match,'8')

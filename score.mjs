@@ -123,6 +123,19 @@ export function visit(match, points, doubleOut=false){
   return {visits:[...match.visits,points],left}
 }
 
+// Even a zero starts a weekly leg and closes the rearrangement options.
+export function visitQuestion(match,draft,raw,zeroButton=false){
+  const score=draft.patch.visits.at(-1)
+  const questions=[]
+  if(zeroButton&&raw.trim()&&Number(raw)!==0)
+    questions.push('Discard the typed score and record zero?')
+  if(match.weeklyId&&match.visits.length===0)
+    questions.push('Start this weekly leg with '+score+'? Check that both players are ready. You cannot rearrange while a score is recorded.')
+  else if(draft.finish)questions.push(score+' checkout · Did you finish on a double or bull? If not, cancel and use Bust.')
+  else if(draft.bust)questions.push(draft.label+'\n\nRecord this visit as zero?')
+  return questions.join('\n\n')
+}
+
 // Preview the same patch that will be saved, including a bust's zero score.
 export function previewVisit(match,raw){
   if(!/^[0-9]{1,3}$/.test(raw))throw Error('Enter a whole number from 0 to 180.')
