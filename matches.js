@@ -422,6 +422,20 @@ function draftWelcome({target,slots,checked}){
     checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
   book.scrollIntoView()
 }
+function cameraShortcut(card,heading,live){
+  const target=card.querySelector(live?'.room':'.phone-camera')
+  if(!target)return
+  const shortcut=node(card,'button',live?'Go to camera controls':'Show phone camera code')
+  shortcut.type='button'
+  heading.after(shortcut)
+  shortcut.onclick=()=>{
+    if(!live)target.open=true
+    const title=target.querySelector(live?'h4':'summary')
+    if(live)title.tabIndex=-1
+    title.focus({preventScroll:true})
+    target.scrollIntoView({block:'start'})
+  }
+}
 function phoneCamera(room,id,previous,description){
   if(!room||room.querySelector('.phone-camera')||!fixtureFromHash('#fixture='+id))return
   // Keep the same code visible during scoring updates, never across legs.
@@ -627,7 +641,7 @@ function render(){
       tx.update(record.ref,patch)
     })
     node(card,'h3',name(0)+' v '+name(1))
-    node(card,'strong',m.weeklyId?'Weekly pre-season · '+m.weekOf+' · Start before '+clock.format(weekBounds(m.weekOf)[1]):'Friendly or welcome')
+    const heading=node(card,'strong',m.weeklyId?'Weekly pre-season · '+m.weekOf+' · Start before '+clock.format(weekBounds(m.weekOf)[1]):'Friendly or welcome')
     if(!finished&&!m.weeklyId&&m.status==='accepted')
       mountChat(card,db,auth,'fixture',record.id,'Match chat with '+name(1-me),name(1-me))
     if(reviewAt!==null){
@@ -738,6 +752,7 @@ function render(){
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
       if(m.status==='accepted'&&!finished&&!over)phoneCamera(card,record.id,previous,cameraBooking)
+      cameraShortcut(card,heading,false)
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
         const link=node(card,'a',m.prior?.length?'Save rearranged time (.ics)':'Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
@@ -761,6 +776,7 @@ function render(){
         next=Math.min(next,at+4*3600000)
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
         phoneCamera(card.querySelector('.room'),record.id,previous,cameraBooking)
+        cameraShortcut(card,heading,true)
       }
       const review=replayLeg(m)
       if(protectedVisit)node(card,'p','The weekly deadline has passed. Your opening visit keeps this match open. If it’s wrong, pause play and use Report a problem.')
