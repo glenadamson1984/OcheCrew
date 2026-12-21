@@ -190,6 +190,13 @@ function weeklyBooking(pair,uid,matches,now){
     })
   })
 }
+export function weeklyOffers(m,uid,now){
+  if(!m?.weeklyId||!m.weekOf||!m.players.includes(uid))return []
+  const options=m.status==='invited'?times(m,now):
+    m.status==='accepted'&&m.visits?.length===0&&m.confirmed?.length===0&&
+    m.players.includes(m.move?.by)&&Array.isArray(m.move?.options)?moveTimes(m,now):[]
+  return [...new Set(options)].sort((a,b)=>a-b)
+}
 export function weeklyAction(m,uid,now){
   if(!m?.weeklyId||!m.players.includes(uid)||m.status==='cancelled')return null
   if(m.status==='invited'){

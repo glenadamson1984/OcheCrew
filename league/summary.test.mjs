@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureActions} from '../availability.mjs'
+import {fixtureActions,weeklyOffers} from '../availability.mjs'
 import {fixtureSummary,reviewAfter,weeklyAction,closedOffer,bookingReview,protectsOpeningVisit} from '../availability.mjs'
 
 const now=Date.parse('2027-06-07T17:00:00Z')
@@ -39,6 +39,19 @@ test('weekly review grace period follows the accepted booking and ignores unacce
   assert.equal(reviewAfter({...match,at:at(2),prior:[at(1)]}),now+135*60000)
   for(const patch of [{weeklyId:null},{status:'invited'},{status:'cancelled'},{visits:[0]},{confirmed:['a']}])
     assert.equal(reviewAfter({...match,...patch}),null)
+})
+test('weekly cards show only distinct future options in the assigned Irish week',()=>{
+  const match={...game,weeklyId:'one',weekOf:'2027-06-07',visits:[],confirmed:[]}
+  const options=[at(3),at(1),at(3),at(0),at(168)]
+  const expected=[at(1).toMillis(),at(3).toMillis()]
+  const offer={...match,status:'invited',at:at(-1),alternatives:options}
+  const move={...match,move:{by:'a',options}}
+  assert.deepEqual(weeklyOffers(offer,'a',now),expected)
+  assert.deepEqual(weeklyOffers(move,'b',now),expected)
+  assert.deepEqual(weeklyOffers(move,'a',expected[0]),expected.slice(1))
+  assert.deepEqual(weeklyOffers(offer,'other',now),[])
+  for(const patch of [{status:'cancelled'},{visits:[60]},{weeklyId:null},{move:{by:'other',options}}])
+    assert.deepEqual(weeklyOffers({...move,...patch},'a',now),[])
 })
 test('only the recipient sees a live rearrangement prompt before scoring',()=>{
   const request={...game,move:{by:'a',options:[at(-1),at(2)]}}

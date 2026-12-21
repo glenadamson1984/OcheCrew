@@ -7,7 +7,7 @@ import {fixtureCalendar,upcomingCalendar,fixtureFromHash,fixtureUrl,reminderMinu
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
-import {welcomeSlots,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
+import {welcomeSlots,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,weeklyOffers,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -328,12 +328,14 @@ function showWeek(){
     const linked=records.find(r=>r.data().weeklyId===pair.id)
     const existing=linked?.data()
     const action=weeklyAction(existing,uid,now)
+    const offers=weeklyOffers(existing,uid,now)
+    if(offers.length)deadline=Math.min(deadline,offers[0])
     const slots=booked?[]:weeklySlots(pair,profile.hours,records.map(r=>r.data()),now,uid)
     // Retire each advertised option as soon as the booking form drops it.
     for(const at of slots)deadline=Math.min(deadline,at-60000+1)
     const cutoff=lastWeeklyOffer(pair.weekOf)
     if(now<=cutoff)deadline=Math.min(deadline,cutoff+1)
-    const version=JSON.stringify([pair,slots,action,linked?.id,existing?.at?.toMillis(),now>cutoff])
+    const version=JSON.stringify([pair,slots,action,offers,linked?.id,existing?.at?.toMillis(),now>cutoff])
     const previous=old.get(pair.id)
     old.delete(pair.id)
     if(previous?.dataset.version===version){
@@ -350,7 +352,12 @@ function showWeek(){
     if(pair.closes&&existing?.confirmed?.length!==2)
       mountChat(card,db,auth,'weekly',pair.id,'Weekly chat with '+pair.names[side],pair.names[side],pair.closes.toMillis())
     if(action){
-      if(existing.status==='accepted')node(card,'p',clock.format(existing.at.toMillis())+' · Ireland')
+      if(existing.status==='accepted')node(card,'p','Agreed start · '+clock.format(existing.at.toMillis())+' · Ireland')
+      if(offers.length){
+        const change=existing.status==='accepted'
+        node(card,'p',(change?'Proposed change':'Offered times')+' · '+offers.map(t=>clock.format(t)).join(' or ')+
+          (change?' · Ireland. The agreed start stands until both players accept a change.':' · Ireland. No time agreed yet.'))
+      }
       const jump=node(card,'button',action)
       jump.type='button'
       jump.onclick=()=>{
