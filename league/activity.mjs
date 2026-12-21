@@ -344,10 +344,40 @@ export function weeklyRecords(records,included,now){
   return rows
 }
 
-// Count distinct weeks, including history outside the four weeks displayed.
-export function participationTrend(records,included,now){
+export function currentIrishWeek(now){
   const day=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Dublin'}).format(now)+'T00:00Z')
   day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7)
+  return day.toISOString().slice(0,10)
+}
+
+// Only an explicit admin draw establishes the opponents and bye for a week.
+export function drawFollowUp(draw,records,included,now){
+  const week=currentIrishWeek(now)
+  if(draw?.mode!=='intro'||draw.weekOf!==week||!Array.isArray(draw.games)||
+    draw.games.length!==draw.count||!Array.isArray(draw.byes))return null
+  const docs=new Map(records.map(record=>[record.id,record]))
+  const waiting=[],seen=new Set(draw.byes)
+  if(seen.size!==draw.byes.length)return null
+  for(const [i,game] of draw.games.entries()){
+    const players=game?.players
+    if(!Array.isArray(players)||players.length!==2)return null
+    for(const id of players){
+      if(!id||seen.has(id))return null
+      seen.add(id)
+    }
+    if(!players.every(id=>included.has(id)))continue
+    const key='island_'+week+'_'+i
+    const booking=docs.get('wk_'+key)?.data()
+    if(booking&&(booking.weeklyId!==key||booking.weekOf!==week||
+      booking.players?.length!==2||!players.every(id=>booking.players.includes(id))))return null
+    if(!booking||booking.status==='cancelled')waiting.push({players,cancelled:!!booking})
+  }
+  return {week,waiting,byes:draw.byes.filter(id=>included.has(id))}
+}
+
+// Count distinct weeks, including history outside the four weeks displayed.
+export function participationTrend(records,included,now){
+  const day=new Date(currentIrishWeek(now)+'T00:00Z')
   const weeks=new Map(),history=new Map()
   for(let i=0;i<4;i++){
     const week=day.toISOString().slice(0,10)

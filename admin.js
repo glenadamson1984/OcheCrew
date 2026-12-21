@@ -6,7 +6,7 @@ import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers,previewDeadline} from './league/round.mjs'
-import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks} from './league/activity.mjs'
+import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks,currentIrishWeek,drawFollowUp} from './league/activity.mjs'
 import {mentorDemo} from './league/mentors.mjs'
 import {nextPlace,reservePlace,founderLimit,registrationOrder} from './membership.mjs'
 import {setupTestCheckout} from './stripe-rehearsal.mjs'
@@ -139,7 +139,7 @@ async function dashboard(user){
   ])
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
-  let activityRecords,countyFilter='',stageFilter=''
+  let activityRecords,currentDraw,countyFilter='',stageFilter=''
   const loadFounders=$('loadFounders')
   if($('testCheckout'))setupTestCheckout(user)
   if(loadFounders)loadFounders.onclick=async()=>{
@@ -266,6 +266,17 @@ async function dashboard(user){
     }
     const names=new Map(members.map(member=>[member.id,member.data().alias]))
     const name=id=>names.get(id)||'Player'
+    const draw=drawFollowUp(currentDraw,activityRecords,included,now)
+    if(draw){
+      const panel=add(box,'details','')
+      add(panel,'summary','Introduction League · '+draw.week+' · '+draw.waiting.length+' without an invitation or booking')
+      for(const game of draw.waiting)add(panel,'p',game.players.map(name).join(' v ')+
+        (game.cancelled?' · Cancelled':' · No weekly invitation recorded'))
+      for(const id of draw.byes)add(panel,'p',name(id)+' · Bye this week')
+      add(panel,'p','Only selected players are shown. Friendlies do not fulfil weekly pairings.')
+    }else if(currentDraw===undefined||currentDraw?.mode==='intro'){
+      add(box,'p','Could not verify this week’s draw. Refresh participation before following up.')
+    }
     const issues=resultFollowUps(activityRecords,included,now)
     if(issues.length){
       const panel=add(box,'details','')
@@ -325,8 +336,13 @@ async function dashboard(user){
     $('countyRecords').hidden=true
     $('activity').textContent='Checking confirmed results…'
     try{
-      const snapshot=await getDocs(query(collection(db,'fixtures'),where('weekOf','>','')))
+      const week=currentIrishWeek(Date.now())
+      const [round,snapshot]=await Promise.all([
+        getDoc(doc(db,'rounds','island_'+week)).then(d=>d.exists()?d.data():null).catch(()=>undefined),
+        getDocs(query(collection(db,'fixtures'),where('weekOf','>','')))
+      ])
       if(auth.currentUser?.uid!==user.uid)return
+      currentDraw=round
       activityRecords=snapshot.docs
       showActivity()
     }catch{$('activity').textContent='Could not check results. Try again.'}
