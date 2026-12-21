@@ -145,13 +145,18 @@ test('admin waiting progress keeps the agreed review time despite pending or inv
     confirmed:[],visits:[],left:[501,501],at:stamp(at),move:{by,options:[stamp(option)]}
   })],included,['a','b'],when)
   assert.match(progress(at).get('a').label,/Waiting for a new time/)
+  assert.deepEqual(progress(at).get('b').pending,{replyBy:'b',earliest:now})
+  assert.deepEqual(progress(at,'b').get('a').pending,{replyBy:'a',earliest:now})
   assert.match(progress(at+899999).get('b').label,/Needs to review/)
   for(const row of progress(at+900000).values()){
     assert.match(row.label,/Check with both players .*Time change pending/)
+    assert.deepEqual(row.pending,{replyBy:'b',earliest:now})
     assert.equal(row.at,at)
     assert.equal(row.priority,3)
   }
   assert.equal(progress(at,'other').get('b').label,'Start time reached')
+  assert.equal(progress(at,'other').get('b').pending,undefined)
+  assert.equal(progress(now).get('a').pending,undefined)
   assert.equal(progress(at,'a',now+1000).get('a').label,'Start time reached')
   assert.doesNotMatch(progress(now).get('a').label,/pending/)
   assert.match(progress(now+1000).get('a').label,/Week closed/)

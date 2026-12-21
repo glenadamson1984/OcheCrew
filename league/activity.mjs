@@ -156,6 +156,13 @@ export function welcomeBookings(records,admin,now){
   return byPlayer
 }
 
+function pendingWeeklyMove(m,now,end){
+  if(now>=end||m.status!=='accepted'||m.visits?.length!==0||m.confirmed?.length!==0||
+    !m.players.includes(m.move?.by)||!Array.isArray(m.move.options))return null
+  const options=moveTimes(m,now)
+  return options.length?{replyBy:m.players.find(id=>id!==m.move.by),earliest:Math.min(...options)}:null
+}
+
 // Only report booking evidence. A draw may exist before either player sends an invitation.
 export function waitingProgress(records,included,waiting,now,firstWeeks=new Map()){
   const result=new Map(waiting.map(id=>[id,{label:firstWeeks.has(id)?'No later booking recorded':'No weekly booking recorded'}]))
@@ -165,7 +172,7 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
       !m.players.every(id=>included.has(id)))continue
     const invited=m.status==='invited'
     const options=invited?times(m,now):[]
-    const changing=!invited&&m.players.includes(m.move?.by)&&moveTimes(m,now).length>0
+    const changing=pendingWeeklyMove(m,now,end)
     const reviewAt=m.visits?.length===0?reviewAfter(m):null
     const at=options.length?Math.min(...options):m.at.toMillis()
     for(const id of m.players){
@@ -202,7 +209,7 @@ export function waitingProgress(records,included,waiting,now,firstWeeks=new Map(
       // Show the nearest booking or open offer first, but the latest expired record.
       const nearest=priority===1||priority===2
       if(previous.priority>priority||previous.priority===priority&&(nearest?previous.at<=at:previous.at>=at))continue
-      result.set(id,{label,ref:record.id,at,priority,week:m.weekOf,invited})
+      result.set(id,{label,ref:record.id,at,priority,week:m.weekOf,invited,...(changing?{pending:changing}:{})})
     }
   }
   return result
@@ -217,8 +224,7 @@ export function unstartedBookings(records,included,now){
       m.players?.length!==2||m.players[0]===m.players[1]||!m.players.every(id=>included.has(id)))continue
     if(now<end&&now<reviewAfter(m))continue
     const at=m.at.toMillis()
-    const options=now<end&&m.players.includes(m.move?.by)?moveTimes(m,now):[]
-    const pending=options.length?{replyBy:m.players.find(id=>id!==m.move.by),earliest:Math.min(...options)}:null
+    const pending=pendingWeeklyMove(m,now,end)
     rows.set(record.id,{ref:record.id,week:m.weekOf,at,players:m.players,closed:now>=end,pending})
   }
   return [...rows.values()].sort((a,b)=>Number(a.closed)-Number(b.closed)||b.at-a.at)
