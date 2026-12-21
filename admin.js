@@ -269,9 +269,17 @@ async function dashboard(user){
     const draw=drawFollowUp(currentDraw,activityRecords,included,now)
     if(draw){
       const panel=add(box,'details','')
-      add(panel,'summary','Introduction League · '+draw.week+' · '+draw.waiting.length+' without an invitation or booking')
+      const expired=draw.offers.filter(o=>o.earliest===null).length
+      add(panel,'summary','Introduction League · '+draw.week+' · '+draw.waiting.length+' without an invitation or booking · '+
+        expired+' expired · '+(draw.offers.length-expired)+' awaiting a reply')
       for(const game of draw.waiting)add(panel,'p',game.players.map(name).join(' v ')+
         (game.cancelled?' · Cancelled':' · No weekly invitation recorded'))
+      for(const offer of draw.offers){
+        const detail=offer.earliest===null?'All offered times have passed':
+          'Waiting for '+name(offer.reply)+' · Earliest offer '+clock.format(offer.earliest)+' (Ireland)'
+        const line=add(panel,'p',offer.players.map(name).join(' v ')+' · '+detail)
+        reviewButton(line,offer.ref,draw.week)
+      }
       for(const id of draw.byes)add(panel,'p',name(id)+' · Bye this week')
       add(panel,'p','Only selected players are shown. Friendlies do not fulfil weekly pairings.')
     }else if(currentDraw===undefined||currentDraw?.mode==='intro'){

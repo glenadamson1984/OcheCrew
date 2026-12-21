@@ -364,7 +364,7 @@ export function drawFollowUp(draw,records,included,now){
   if(draw?.mode!=='intro'||draw.weekOf!==week||!Array.isArray(draw.games)||
     draw.games.length!==draw.count||!Array.isArray(draw.byes))return null
   const docs=new Map(records.map(record=>[record.id,record]))
-  const waiting=[],seen=new Set(draw.byes)
+  const waiting=[],offers=[],seen=new Set(draw.byes)
   if(seen.size!==draw.byes.length)return null
   for(const [i,game] of draw.games.entries()){
     const players=game?.players
@@ -379,8 +379,15 @@ export function drawFollowUp(draw,records,included,now){
     if(booking&&(booking.weeklyId!==key||booking.weekOf!==week||
       booking.players?.length!==2||!players.every(id=>booking.players.includes(id))))return null
     if(!booking||booking.status==='cancelled')waiting.push({players,cancelled:!!booking})
+    else if(booking.status==='invited'){
+      if(!weeklyEnd({id:'wk_'+key},booking))return null
+      const options=times(booking,now)
+      offers.push({players,ref:'wk_'+key,reply:booking.players[1],
+        earliest:options.length?Math.min(...options):null})
+    }else if(booking.status!=='accepted')return null
   }
-  return {week,waiting,byes:draw.byes.filter(id=>included.has(id))}
+  offers.sort((a,b)=>(a.earliest??0)-(b.earliest??0))
+  return {week,waiting,offers,byes:draw.byes.filter(id=>included.has(id))}
 }
 
 // Count distinct weeks, including history outside the four weeks displayed.
