@@ -108,22 +108,47 @@ export function mountReport(user,members,current){
   const panel=document.getElementById('proReport'),button=document.getElementById('refreshPro')
   const box=document.getElementById('proData'),status=document.getElementById('proStatus')
   const names=new Map(members.map(m=>[m.id,m.data().alias]))
+  let request
+  function clearReport(){
+    request?.abort()
+    request=null
+    box.replaceChildren()
+    status.textContent=''
+    button.disabled=false
+  }
   panel.hidden=false
-  panel.ontoggle=()=>{if(panel.open&&!button.disabled)button.click()}
+  panel.ontoggle=()=>{
+    if(!panel.open)clearReport()
+    else if(!button.disabled)button.click()
+  }
+  window.addEventListener('pagehide',()=>{
+    panel.open=false
+    clearReport()
+  })
   button.onclick=async()=>{
+    if(!panel.open||button.disabled||!current())return
+    const controller=request=new AbortController()
+    const valid=()=>request===controller&&panel.open&&current()
     button.disabled=true
     status.textContent='Checking Stripe…'
     box.replaceChildren()
     try{
-      const response=await fetch('/api/pro-report',{method:'POST',cache:'no-store',
-        headers:{Authorization:'Bearer '+await user.getIdToken()}})
+      const token=await user.getIdToken()
+      if(!valid())return
+      const response=await fetch('/api/pro-report',{method:'POST',cache:'no-store',signal:controller.signal,
+        headers:{Authorization:'Bearer '+token}})
       if(!response.ok)throw Error()
       const data=await response.json()
-      if(!current())return
+      if(!valid())return
       displayReport(box,data,names)
       status.textContent='Checked '+when(data.now)+' · Irish time'
     }catch{
-      if(current())status.textContent='Report unavailable. Check your admin account and try again.'
-    }finally{button.disabled=false}
+      if(valid())status.textContent='Report unavailable. Check your admin account and try again.'
+    }finally{
+      if(request===controller){
+        request=null
+        button.disabled=false
+      }
+    }
   }
 }
