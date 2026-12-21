@@ -36,23 +36,32 @@ export async function saveEvent(row){
     access:'private',addRandomSuffix:false,allowOverwrite:true,contentType:'application/json'
   })
 }
-export async function recentEvents(now){
+export async function recentEvents(now,storage={list,get}){
   const cutoff=now-30*86400000
   const months=new Set([0,15,30].map(days=>month((now-days*86400000)/1000)))
-  const pages=await Promise.all([...months].map(prefix=>list({prefix:'pro/'+prefix+'/',limit:1000})))
+  const pages=await Promise.all([...months].map(prefix=>storage.list({prefix:'pro/'+prefix+'/',limit:1000})))
   if(pages.some(page=>page.hasMore))throw Error('Event volume')
   const files=pages.flatMap(page=>page.blobs).sort((a,b)=>b.uploadedAt-a.uploadedAt)
   const rows=[]
+  let unavailable=0
   for(let i=0;i<Math.min(files.length,50);i+=10){
-    const batch=await Promise.all(files.slice(i,Math.min(i+10,50)).map(async file=>{
-      const result=await get(file.pathname,{access:'private'})
+    const batch=await Promise.allSettled(files.slice(i,Math.min(i+10,50)).map(async file=>{
+      const result=await storage.get(file.pathname,{access:'private'})
       if(result?.statusCode!==200)throw Error('Event unavailable')
-      return new Response(result.stream).json()
+      const {id,type,created,object,customer,amount,status}=await new Response(result.stream).json()
+      if(!ref(id)||!id.startsWith('evt_')||!ref(object)||typeof type!=='string'||!Object.hasOwn(types,type)||
+        !Number.isSafeInteger(created)||file.pathname!=='pro/'+month(created)+'/'+id+'.json')
+        throw Error('Invalid event summary')
+      return {id,type,created,object,customer:ref(customer),label:types[type],
+        amount:Number.isSafeInteger(amount)?amount:null,
+        status:typeof status==='string'&&/^[a-z_]{1,48}$/.test(status)?status:null}
     }))
-    rows.push(...batch)
+    for(const result of batch){
+      if(result.status==='rejected')unavailable++
+      else if(result.value.created*1000>=cutoff)rows.push(result.value)
+    }
   }
-  return {events:rows.filter(row=>row.created*1000>=cutoff&&Object.hasOwn(types,row.type)&&ref(row.id))
-    .sort((a,b)=>b.created-a.created).map(row=>({...row,label:types[row.type]})),limited:files.length>50}
+  return {events:rows.sort((a,b)=>b.created-a.created),limited:files.length>50,unavailable}
 }
 
 export async function receive(request,save=saveEvent){

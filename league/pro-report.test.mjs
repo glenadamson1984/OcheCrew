@@ -1,7 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Stripe from 'stripe'
-import {receive} from '../server/pro-events.mjs'
+import {receive,recentEvents} from '../server/pro-events.mjs'
+test('private payment history isolates missing or invalid files and returns only safe fields',async()=>{
+  const time=Date.parse('2027-03-01T12:00Z')
+  const files=['evt_A','evt_B','evt_C','evt_D'].map(id=>({pathname:'pro/2027-03/'+id+'.json',uploadedAt:new Date(time)}))
+  const history=await recentEvents(time,{
+    list:async({prefix})=>({blobs:files.filter(f=>f.pathname.startsWith(prefix))}),
+    get:async(path,opts)=>{
+      assert.equal(opts.access,'private')
+      if(path===files[1].pathname)return null
+      if(path===files[2].pathname)throw Error('temporary error')
+      return {statusCode:200,stream:JSON.stringify({id:'evt_A',type:'invoice.paid',object:'in_A',
+        created:time/1000,amount:499,status:'paid',customer:'cus_X',email:'private@example.org'})}
+    }
+  })
+  assert.equal(history.unavailable,3)
+  assert.deepEqual(history.events.map(e=>e.id),['evt_A'])
+  assert.equal(history.events[0].amount,499)
+  assert.equal(Object.hasOwn(history.events[0],'email'),false)
+})
 import {report,subscriptions} from '../server/pro-report.mjs'
 import proReport from '../api/pro-report.js'
 import {overlappingPlans,invoiceFollowUp} from '../pro-dashboard.mjs'

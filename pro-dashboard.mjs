@@ -80,12 +80,14 @@ export function displayReport(box,{plans,history,connected,now},names){
   if(!history)return add(box,'p','Payment activity unavailable. Refresh to retry.')
   add(box,'p','Up to 50 latest deliveries from the past 30 days, starting when the webhook was connected. Events can include several updates for one payment.')
   if(history.limited)add(box,'p','Older deliveries may be missing. Check Stripe for the full invoice history.')
+  if(history.unavailable)add(box,'p','Incomplete history · '+history.unavailable+' unreadable event'+
+    (history.unavailable===1?'':'s')+'. Refresh or check Stripe before following up.')
   const invoices=invoiceFollowUp(history.events)
   if(invoices.size){
     const paid=[...invoices.values()].filter(time=>time!==null).length
     add(box,'p','Invoices with failed attempts · '+invoices.size+' distinct · '+paid+' later marked paid · '+(invoices.size-paid)+' to check in Stripe.')
   }
-  if(!history.events.length)add(box,'p','No recent events recorded. Delivery has not been confirmed in this view.')
+  if(!history.events.length&&!history.unavailable)add(box,'p','No recent events recorded. Delivery has not been confirmed in this view.')
   for(const [title,prefix] of [['Failed payments','invoice.payment_failed'],['Refunds','refund.'],['Disputes','charge.dispute.'],['Paid invoices','invoice.paid'],['Subscription changes','customer.subscription.']]){
     const rows=history.events.filter(e=>e.type.startsWith(prefix))
     const group=add(box,'details')
