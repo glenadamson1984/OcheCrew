@@ -157,7 +157,7 @@ function button(parent,label,fn,primary=false){
   b.onclick=()=>act(fn)
   return b
 }
-function movePanel(card,record,m,change,now){
+function movePanel(card,record,m,change,now,confirmFixture){
   const others=()=>records.filter(r=>r.id!==record.id).map(r=>r.data())
   const save=(action,values=[])=>change(rearrange(m,uid,action,values,others(),Date.now(),t=>Timestamp.fromMillis(t)))
   const mine=m.move?.by===uid
@@ -173,7 +173,16 @@ function movePanel(card,record,m,change,now){
     for(const at of options){
       if(mine)node(box,'p',clock.format(at))
       else if(overlaps(busy,at))node(box,'p',clock.format(at)+' · Clashes with another fixture')
-      else button(box,'Accept '+clock.format(at),()=>save('accept',[at]),true)
+      else{
+        const fits=available(profile.hours,at)&&available(profile.hours,at+3599999)
+        const label=clock.format(at)
+        const hint=fits?'Fits your saved hours':'Outside your saved hours'
+        node(box,'p',label+' · '+hint)
+        button(box,'Accept '+label,()=>{
+          if(confirmFixture('Move this booking to '+label+' (Irish time)?\n'+hint+'. Both players will lose the original slot.'))
+            return save('accept',[at])
+        },fits)
+      }
     }
     button(box,mine?'Withdraw request':'Keep original time',()=>save('dismiss'))
   }
@@ -725,7 +734,7 @@ function render(){
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
       continue
     }
-    if(!m.visits.length&&!finished)movePanel(card,record,m,change,now)
+    if(!m.visits.length&&!finished)movePanel(card,record,m,change,now,confirmFixture)
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
       if(m.status==='accepted'&&!finished&&!over)phoneCamera(card,record.id,previous,cameraBooking)
