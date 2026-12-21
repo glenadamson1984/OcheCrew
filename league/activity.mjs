@@ -316,6 +316,9 @@ export function personalWeekly(records,assignments,uid,now){
     }
   }
   return {played:games.length,won,lost:games.length-won,recent:games.slice(0,5),pending,
+    winRate:games.length?Math.round(100*won/games.length):null,
+    visitChange:games.length>1&&games[0].visits&&games[1].visits?
+      Number((games[0].average-games[1].average).toFixed(1)):null,
     winStreak,bestStreak,fewestVisits,unfinished,
     weeks:new Set(games.map(game=>game.week)).size,firstStart:games.at(-1)?.at,
     visits,average:visits?(points/visits).toFixed(1):'—',maximums,bestFinish,highest,tons,bigTons}

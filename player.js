@@ -369,7 +369,7 @@ async function showFixtures(approval){
         if(stats.played){
           const history=document.createElement('details')
           const summary=document.createElement('summary')
-          summary.textContent='My weekly record · '+stats.played+' played · '+stats.won+' won · '+stats.lost+' lost'
+          summary.textContent='My weekly record · '+stats.played+' played · '+stats.won+' won · '+stats.lost+' lost · '+stats.winRate+'% wins'
           const intro=document.createElement('p')
           intro.textContent='Only confirmed weekly matches count here. Welcome legs and friendlies are excluded. Pre-season results earn no league points.'
           const scoring=document.createElement('p')
@@ -384,6 +384,14 @@ async function showFixtures(approval){
             form.textContent='Last '+stats.recent.length+' results (latest first) · '+stats.recent.map(g=>g.won?'Win':'Loss').join(' · ')+
               ' — Current winning streak '+stats.winStreak+' · Best streak '+stats.bestStreak
             history.append(form)
+            if(Number.isFinite(stats.visitChange)){
+              const change=document.createElement('p')
+              const [latest,previous]=stats.recent
+              const direction=stats.visitChange>0?'up ':stats.visitChange<0?'down ':''
+              change.textContent='Latest weekly average · '+latest.average+' points per visit ('+
+                (direction?direction+Math.abs(stats.visitChange).toFixed(1)+' from '+previous.average:'unchanged')+')'
+              history.append(change)
+            }
           }
           history.append(scoring,highScores)
           if(stats.fewestVisits){
