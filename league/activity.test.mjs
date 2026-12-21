@@ -41,11 +41,14 @@ test('welcome review links only open single legs with the signed-in admin',()=>{
   assert.deepEqual(rows.get('b').map(x=>x.id),['pending','reply','booked'].map(ref))
   assert.equal(rows.get('b')[1].at,now+2000)
   assert.match(rows.get('b')[1].label,/Your reply/)
+  assert.deepEqual(rows.get('b').map(row=>row.needsReply),[false,true,false])
+  assert.equal(welcomeBookings(records,'b',now).get('a')[0].needsReply,true)
   assert.match(rows.get('b')[0].label,/Waiting for player confirmation/)
   assert.match(welcomeBookings(records,'b',now).get('a')[0].label,/Your result confirmation/)
   for(const confirmed of [null,['a','a'],['a','c'],['c']]){
     const review=welcomeBookings([game('issue',{confirmed})],'a',now)
     assert.equal(review.get('b')[0].label,'Check result confirmations')
+    assert.equal(review.get('b')[0].needsReply,false)
   }
 })
 test('welcome review keeps the agreed booking separate from the earliest pending change',()=>{
@@ -57,6 +60,9 @@ test('welcome review keeps the agreed booking separate from the earliest pending
   assert.equal(row('b').at,stamp(60).toMillis())
   assert.equal(row('b').proposed,stamp(120).toMillis())
   assert.match(row('b').label,/Review new times/)
+  assert.equal(row('b').needsReply,true)
+  assert.equal(row('a').needsReply,false)
+  assert.equal(row('b',stamp(180).toMillis()).needsReply,false)
   assert.match(row('a').label,/Time change requested/)
   assert.equal(row('c').proposed,undefined)
   assert.equal(row('b',stamp(180).toMillis()).proposed,undefined)

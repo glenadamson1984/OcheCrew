@@ -400,6 +400,7 @@ async function dashboard(user){
     let shown=0
     for(const card of $('review').children){
       card.hidden=filter.value==='pending'?card.dataset.state==='done':
+        filter.value==='reply'?!card.hasAttribute('data-reply'):
         filter.value!=='all'&&card.dataset.state!==filter.value
       if(!card.hidden)shown++
     }
@@ -481,6 +482,7 @@ async function dashboard(user){
         }
       }
     }else if(openLegs.has(member.id)){
+      if(openLegs.get(member.id).some(leg=>leg.needsReply))card.dataset.reply='true'
       add(card,'p','Friendly or welcome leg with you · Check the existing fixture before arranging another.')
       for(const leg of openLegs.get(member.id)){
         const line=add(card,'p',leg.label+' · '+clock.format(leg.at)+' · Ireland ')
@@ -503,6 +505,7 @@ async function dashboard(user){
   }
   for(const option of filter.options){
     const count=option.value==='all'?members.length:option.value==='pending'?pending.length:
+      option.value==='reply'?$('review').querySelectorAll('article[data-reply]').length:
       $('review').querySelectorAll('article[data-state="'+option.value+'"]').length
     option.textContent+=' ('+count+')'
   }

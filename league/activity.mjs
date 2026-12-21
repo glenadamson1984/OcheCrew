@@ -127,30 +127,35 @@ export function welcomeBookings(records,admin,now){
       !Array.isArray(m.players)||m.players.length!==2||m.players[0]===m.players[1]||
       !m.players.includes(admin)||confirmedLeg(m))continue
     const other=m.players.find(id=>id!==admin)
-    let at=m.at?.toMillis?.(),label,proposed
+    let at=m.at?.toMillis?.(),label,proposed,needsReply=false
     if(!Number.isFinite(at))continue
     if(m.status==='invited'){
       const options=times(m,now)
       if(!options.length)continue
       at=Math.min(...options)
-      label=m.players[1]===admin?'Your reply needed · Earliest offer':'Waiting for player reply · Earliest offer'
+      needsReply=m.players[1]===admin
+      label=needsReply?'Your reply needed · Earliest offer':'Waiting for player reply · Earliest offer'
     }else if(m.status==='accepted'){
       if(replayLeg(m).error)label='Check the recorded scores'
       else if(invalidConfirmations(m))label='Check result confirmations'
-      else if(m.left.includes(0))label=m.confirmed.includes(admin)?'Waiting for player confirmation':'Your result confirmation needed'
+      else if(m.left.includes(0)){
+        needsReply=!m.confirmed.includes(admin)
+        label=needsReply?'Your result confirmation needed':'Waiting for player confirmation'
+      }
       else if(m.visits.length)label='Scoring started'
       else{
         const changes=m.players.includes(m.move?.by)&&Array.isArray(m.move?.options)?moveTimes(m,now):[]
         if(changes.length){
           proposed=Math.min(...changes)
-          label=m.move.by===admin?'Time change requested · Still booked':'Review new times · Still booked'
+          needsReply=m.move.by!==admin
+          label=needsReply?'Review new times · Still booked':'Time change requested · Still booked'
         }else if(now<at)label='Booked'
         else if(now<at+4*3600000)label='Start time reached'
         else continue
       }
     }else continue
     if(!byPlayer.has(other))byPlayer.set(other,[])
-    byPlayer.get(other).push({at,label,id:record.id,proposed})
+    byPlayer.get(other).push({at,label,id:record.id,proposed,needsReply})
   }
   for(const rows of byPlayer.values())rows.sort((a,b)=>a.at-b.at)
   return byPlayer
