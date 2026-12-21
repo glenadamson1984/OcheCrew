@@ -258,7 +258,13 @@ function welcomeMessage(){
 }
 function updateWelcomeEmail(){
   if($('welcomeDraftStatus'))$('welcomeDraftStatus').textContent=''
-  $('welcomeEmail').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent(welcomeMessage())
+  const message=welcomeMessage()
+  if($('welcomePreview')){
+    $('welcomePreviewText').textContent=message
+    $('welcomeLength').textContent=message.length>500?
+      'Remove '+(message.length-500)+' characters to fit in private chat.':message.length+' of 500 chat characters'
+  }
+  $('welcomeEmail').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent(message)
 }
 function checkWelcomeTimes(){
   const stale=Array.from($('welcomeChoices').querySelectorAll('input:checked')).filter(el=>Number(el.dataset.at)<Date.now()+60000)
@@ -300,7 +306,17 @@ if($('draftWelcomeChat'))$('draftWelcomeChat').onclick=()=>{
 }
 function welcomeChoices(matches){
   const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-  for(const at of welcomeSlots(saved.hours,saved.hours,matches,Date.now(),[auth.currentUser.uid])){
+  const slots=welcomeSlots(saved.hours,saved.hours,matches,Date.now(),[auth.currentUser.uid])
+  if(!slots.length){
+    const hint=document.createElement('p')
+    hint.textContent='No free times found in your saved hours over the next 14 days. Suggest a date and time below or update your hours.'
+    const edit=document.createElement('button')
+    edit.type='button'
+    edit.textContent='Edit profile & hours'
+    edit.onclick=()=>$('edit').click()
+    $('welcomeChoices').append(hint,edit)
+  }
+  for(const at of slots){
     const label=document.createElement('label'),box=document.createElement('input')
     box.type='checkbox'
     box.style.cssText='display:inline;width:auto;margin:0 10px 0 0'
@@ -521,6 +537,7 @@ function dashboard(){
   $('league').hidden=false
   $('welcomeRequest').hidden=true
   $('welcomeRequest').open=false
+  if($('welcomePreview'))$('welcomePreview').open=false
   $('welcomeNote').value=''
   $('welcomeNote').oninput=updateWelcomeEmail
   poolStatus()
