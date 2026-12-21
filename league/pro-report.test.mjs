@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import Stripe from 'stripe'
+import {receive} from '../server/pro-events.mjs'
+import {report,subscriptions} from '../server/pro-report.mjs'
+import proReport from '../api/pro-report.js'
+const now=Date.now()
+const sub=(id,status='active',year=false)=>({id,livemode:true,status,metadata:{ochecrew_uid:id},customer:'cus_'+id,
+  items:{data:[{quantity:1,current_period_end:Math.floor(now/1000)+3600,price:{
+    id:year?'price_1Up2cTQEQNsMCUzr9oSM623y':'price_1Up2akQEQNsMCUzr0Lk7SVct',
+    product:'prod_Vqk4PbR5zMqKwT',currency:'gbp',unit_amount:year?4999:499,
+    recurring:{interval:year?'year':'month',interval_count:1}}}]}})
+test('billing report separates scheduled cancellations, failed renewals and expired access',()=>{
+  const first=sub('a')
+  const data=report([first,first,sub('b','active',true),{...sub('c'),cancel_at_period_end:true},
+    sub('d','canceled'),sub('e','past_due'),sub('f','unpaid'),{...sub('g'),livemode:false},
+    {...sub('h'),metadata:{}},{...sub('i'),items:{data:[]}}],now)
+  assert.deepEqual([data.active,data.mrr,data.review,data.rows.length],[3,916,1,6])
+  assert.equal(data.rows.find(r=>r.uid==='c').status,'ending')
+  assert.equal(report([first],now+3700000).active,0)
+})
+test('paginated subscriptions use read-only requests',async t=>{
+  const calls=[]
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    assert.equal(opts.method,undefined)
+    calls.push(url)
+    return Response.json({data:[sub('a'+calls.length)],has_more:calls.length===1})
+  })
+  assert.equal((await subscriptions('example')).length,2)
+  assert.match(calls[1],/starting_after=a1/)
+})
+test('webhooks need a fresh signature and durable storage, ignore test mode, and omit personal fields',async t=>{
+  const env=process.env,secret='whsec_example'
+  process.env={...env,VERCEL_ENV:'production',OCHECREW_STRIPE_WEBHOOK_SECRET:secret}
+  t.after(()=>{process.env=env})
+  const event={id:'evt_A1',livemode:true,type:'invoice.payment_failed',created:Math.floor(now/1000),
+    data:{object:{id:'in_01',customer:'cus_a',currency:'gbp',amount_remaining:499,customer_email:'private',status:'open'}}}
+  const saved=new Map()
+  const call=async(data,extra='',age=0,save=async row=>saved.set(row.id,row))=>{
+    const payload=JSON.stringify(data)
+    const signature=Stripe.webhooks.generateTestHeaderString({payload,secret,timestamp:Math.floor(Date.now()/1000)-age})
+    return (await receive(new Request('https://example.com',{method:'POST',headers:{'stripe-signature':signature},body:payload+extra}),save)).status
+  }
+  assert.equal(await call(event,' '),400)
+  assert.equal(await call(event,'',600),400)
+  assert.equal(await call({...event,livemode:false}),204)
+  assert.equal(await call({...event,type:'unsupported'}),204)
+  assert.equal(saved.size,0)
+  assert.equal(await call(event,'',0,async()=>{throw Error()}),503)
+  assert.equal(await call(event),204)
+  assert.equal(await call(event),204)
+  assert.equal(saved.size,1)
+  assert.equal(saved.get('evt_A1').amount,499)
+  assert.ok(!JSON.stringify([...saved]).includes('private'))
+  for(const type of ['refund.created','charge.dispute.closed','customer.subscription.deleted']){
+    assert.equal(await call({...event,type,id:'evt_B',data:{object:{id:'sub_01',metadata:{ochecrew_uid:'a'},amount:123,currency:'gbp'}}}),204)
+    assert.equal(saved.get('evt_B').type,type)
+  }
+})
+test('financial report checks verified owner and Firestore admin before reading Stripe',async t=>{
+  const env=process.env
+  process.env={VERCEL_ENV:'production',OCHECREW_STRIPE_LIVE_KEY:'rk_live_example'}
+  t.after(()=>{process.env=env})
+  const user={localId:'a',email:'someone@example.org',emailVerified:true}
+  let admin=false,reads=0
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('accounts:lookup'))return Response.json({users:[user]})
+    if(url.endsWith('/admins/a'))return new Response(null,{status:admin?200:403})
+    reads++
+    return Response.json({data:[sub('a')]})
+  })
+  const request=async(authorization='Bearer example')=>{
+    const res={setHeader(){},status(code){this.code=code;return this},end(){return this.code},json(value){return value}}
+    return proReport({method:'POST',headers:{authorization}},res)
+  }
+  assert.equal(await request(''),401)
+  assert.equal(await request(),403)
+  user.email='info@ochecrew.com'
+  assert.equal(await request(),403)
+  admin=true
+  user.emailVerified=false
+  assert.equal(await request(),403)
+  assert.equal(reads,0)
+  user.emailVerified=true
+  const result=await request()
+  assert.equal(result.plans.active,1)
+  assert.equal(result.connected,false)
+})

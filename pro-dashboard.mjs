@@ -1,0 +1,89 @@
+const money=pence=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(pence/100)
+const when=time=>time?new Intl.DateTimeFormat('en-IE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Dublin'}).format(time):'Date unavailable'
+const add=(parent,tag,text='')=>{
+  const el=document.createElement(tag)
+  el.textContent=text
+  parent.append(el)
+  return el
+}
+function stripeLink(parent,path,id){
+  const a=add(parent,'a','Check in Stripe ↗')
+  a.href='https://dashboard.stripe.com/acct_1Up2FTQEQNsMCUzr/'+path+'/'+encodeURIComponent(id)
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+}
+export function displayReport(box,{plans,history,connected,now},names){
+  box.replaceChildren()
+  const namesByCustomer=new Map()
+  if(!plans)add(box,'p','Stripe subscriptions unavailable. Refresh to retry.')
+  else{
+    const groups=[
+      ['Upcoming renewals','renewing'],['Ending at period close','ending'],['Cancelled subscriptions','canceled'],
+      ['Payment overdue or unpaid','past_due','unpaid'],['Other subscriptions to check','incomplete','paused','trialing','review']]
+    const totals=add(box,'div')
+    totals.className='proTotals'
+    for(const [title,value] of [['Active paying members',plans.active],['Estimated MRR',money(plans.mrr)],
+      ['Renewals in 30 days',plans.rows.filter(r=>r.status==='renewing'&&r.end<=now+30*86400000).length],
+      ['Due to end',plans.rows.filter(r=>r.status==='ending').length]]){
+      const tile=add(totals,'div')
+      add(tile,'strong',value)
+      add(tile,'span',title)
+    }
+    add(box,'p','Monthly recurring revenue uses list prices including tax and one twelfth of annual plans. It excludes scheduled cancellations and overdue plans. Fees, discounts and refunds are not deducted.')
+    if(plans.review)add(box,'p',plans.review+' unexpected plans excluded. Check Stripe.')
+    for(const [title,...states] of groups){
+      const rows=plans.rows.filter(r=>states.includes(r.status))
+      if(states.includes('canceled'))rows.reverse()
+      const group=add(box,'details')
+      add(group,'summary',title+' ('+rows.length+')')
+      for(const r of rows){
+        const name=names.get(r.uid)||'Former or unknown player'
+        namesByCustomer.set(r.customer,name)
+        const row=add(group,'article')
+        add(row,'h3',name+' · '+(r.interval==='month'?'Monthly':'Annual'))
+        const label={renewing:'Renews',ending:'Access ends',canceled:'Ended'}[r.status]
+        add(row,'p',(label||r.status.replaceAll('_',' ')+' · Period end')+' · '+when(r.end))
+        stripeLink(row,'subscriptions',r.id)
+      }
+    }
+  }
+  add(box,'h3','Recent payment activity')
+  if(!connected)return add(box,'p','Webhook setup pending. The subscription report checks Stripe directly.')
+  if(!history)return add(box,'p','Payment activity unavailable. Refresh to retry.')
+  add(box,'p','Up to 50 latest deliveries from the past 30 days, starting when the webhook was connected. Events can include several updates for one payment.')
+  if(!history.events.length)add(box,'p','No recent events recorded. Delivery has not been confirmed in this view.')
+  for(const [title,prefix] of [['Failed payments','invoice.payment_failed'],['Refunds','refund.'],['Disputes','charge.dispute.'],['Paid invoices','invoice.paid'],['Subscription changes','customer.subscription.']]){
+    const rows=history.events.filter(e=>e.type.startsWith(prefix))
+    const group=add(box,'details')
+    add(group,'summary',title+' ('+rows.length+(rows.length===1?' event)':' events)'))
+    for(const e of rows){
+      const row=add(group,'article')
+      add(row,'h3',e.label+(e.amount===null?'':' · '+money(e.amount)))
+      add(row,'p',[namesByCustomer.get(e.customer),when(e.created*1000),e.status?.replaceAll('_',' ')].filter(Boolean).join(' · '))
+      stripeLink(row,'events',e.id)
+    }
+  }
+}
+export function mountReport(user,members,current){
+  const panel=document.getElementById('proReport'),button=document.getElementById('refreshPro')
+  const box=document.getElementById('proData'),status=document.getElementById('proStatus')
+  const names=new Map(members.map(m=>[m.id,m.data().alias]))
+  panel.hidden=false
+  panel.ontoggle=()=>{if(panel.open&&!button.disabled)button.click()}
+  button.onclick=async()=>{
+    button.disabled=true
+    status.textContent='Checking Stripe…'
+    box.replaceChildren()
+    try{
+      const response=await fetch('/api/pro-report',{method:'POST',cache:'no-store',
+        headers:{Authorization:'Bearer '+await user.getIdToken()}})
+      if(!response.ok)throw Error()
+      const data=await response.json()
+      if(!current())return
+      displayReport(box,data,names)
+      status.textContent='Checked '+when(data.now)+' · Irish time'
+    }catch{
+      if(current())status.textContent='Report unavailable. Check your admin account and try again.'
+    }finally{button.disabled=false}
+  }
+}

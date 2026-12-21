@@ -12,8 +12,12 @@ button{color:#082922;background:#c3fc83;padding:12px;border:0;border-radius:10px
 button:disabled{opacity:.5}
 label{min-width:0}
 form{align-items:end}
-#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
-#stats div,article{background:#123e34;padding:16px;border-radius:14px;overflow-wrap:anywhere}
+#stats,.proTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+#stats div,.proTotals div,article{background:#123e34;padding:16px;border-radius:14px;overflow-wrap:anywhere}
+#proReport{margin:20px 0;overflow-wrap:anywhere}
+#proReport summary{cursor:pointer;color:#c3fc83;font-weight:bold;padding:10px 0}
+#proReport article a{color:#c3fc83}
+#proReport .proTotals strong{font-size:1.35rem}
 strong{color:#c3fc83;display:block;font-size:1.75rem}
 article{margin:10px 0}
 article p{margin:4px 0}
@@ -35,6 +39,12 @@ h3{margin:0}
 <p id="status" role="status">Checking admin access…</p>
 <main hidden>
 <div id="stats"></div>
+<details id="proReport" hidden>
+<summary>Pro subscriptions and payments</summary>
+<button type="button" id="refreshPro">Refresh Stripe data</button>
+<p id="proStatus" role="status"></p>
+<div id="proData"></div>
+</details>
 <p id="emailHealth" role="status">Checking new member alert settings…</p>
 <button type="button" id="checkMail" hidden>Check mailbox connection</button>
 <button type="button" id="testWelcome" hidden>Send me a welcome test</button>

@@ -2,6 +2,13 @@
   "name": "ochecrew",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test league/*.test.mjs", "counties": "node scripts/counties.mjs"},
-  "dependencies": {"nodemailer": "10.6.7"}
+  "scripts": {
+    "test": "node --test league/*.test.mjs",
+    "counties": "node scripts/counties.mjs"
+  },
+  "dependencies": {
+    "@vercel/blob": "3.0.1",
+    "nodemailer": "10.6.7",
+    "stripe": "23.4.0"
+  }
 }

@@ -128,6 +128,11 @@ async function dashboard(user){
     finally{$('testWelcome').disabled=false}
   }
   const members=(await getDocs(collection(db,'members'))).docs
+  if(user.email?.toLowerCase()==='info@ochecrew.com'){
+    import('./pro-dashboard.mjs').then(({mountReport})=>{
+      if(auth.currentUser?.uid===user.uid)mountReport(user,members,()=>auth.currentUser?.uid===user.uid)
+    }).catch(()=>add(main,'p','Refresh to load the subscription report.'))
+  }
   const counts=counties.map((_,i)=>members.filter(m=>m.data().county===i).length)
   for(const [label,value] of [['Players',members.length],['Active counties',counts.filter(Boolean).length],['Counties with 2+',counts.filter(n=>n>1).length]]){
     const block=add($('stats'),'div','')
