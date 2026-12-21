@@ -413,17 +413,22 @@ function draftWelcome({target,slots,checked}){
     checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
   book.scrollIntoView()
 }
-function phoneCamera(room,id,previous){
+function phoneCamera(room,id,previous,description){
   if(!room||room.querySelector('.phone-camera')||!fixtureFromHash('#fixture='+id))return
   // Keep the same code visible during scoring updates, never across legs.
   const open=previous?.querySelector('.phone-camera[open]')
   if(open&&previous.dataset.fixture===id){
+    const label=open.querySelector('[data-camera-booking]')
+    if(label.textContent!==description)label.textContent=description
     room.append(open)
     return
   }
   const panel=node(room,'details','')
   panel.className='phone-camera'
   node(panel,'summary','Use your phone as the board camera')
+  const booking=node(panel,'p',description)
+  booking.dataset.cameraBooking=''
+  booking.setAttribute('role','status')
   node(panel,'p','Scan this code with your phone and sign in with the same OcheCrew account. You can open the fixture early. At the agreed start, choose Join with camera on your phone and use this screen for scoring.')
   node(panel,'p','The call and opponent video stay on your phone. Join on one device only. To show the board, choose Switch camera (live) on your phone if needed. Keep the phone screen awake.')
   const hint=node(panel,'small','')
@@ -634,11 +639,11 @@ function render(){
     }
     const round=series.get(record.id)
     // Players can have a weekly match and a separate friendly with the same opponent.
-    const confirmFixture=question=>{
-      const kind=m.weeklyId?'Weekly pre-season · Week of '+m.weekOf:
-        round?'Friendly · Best of '+round.bestOf+' · Leg '+round.number:'Friendly or welcome leg'
-      return confirm(kind+'\nAgainst '+name(1-me)+' · '+clock.format(at)+' (Irish time)\n\n'+question)
-    }
+    const kind=m.weeklyId?'Weekly pre-season · Week of '+m.weekOf:
+      round?'Friendly · Best of '+round.bestOf+' · Leg '+round.number:'Friendly or welcome leg'
+    const opponent='Against '+name(1-me)+' · '+clock.format(at)+' (Irish time)'
+    const confirmFixture=question=>confirm(kind+'\n'+opponent+'\n\n'+question)
+    const cameraBooking=kind+' · '+opponent
     if(round){
       const line='Best of '+round.bestOf+' · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
       node(card,'p',line+(round.champion?' · '+round.champion+' won the match':''))
@@ -706,7 +711,7 @@ function render(){
     if(!m.visits.length&&!finished)movePanel(card,record,m,change,now)
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
-      if(m.status==='accepted'&&!finished&&!over)phoneCamera(card,record.id,previous)
+      if(m.status==='accepted'&&!finished&&!over)phoneCamera(card,record.id,previous,cameraBooking)
       if(/^[a-zA-Z0-9_-]{1,48}$/.test(record.id)){
         const link=node(card,'a',m.prior?.length?'Save rearranged time (.ics)':'Save to calendar (.ics)')
         link.download='ochecrew-match.ics'
@@ -729,7 +734,7 @@ function render(){
       if(!over&&now<at+4*3600000){
         next=Math.min(next,at+4*3600000)
         attachRoom(card,record.id,me===0,channel(record,m.players[1-me]),!!round)
-        phoneCamera(card.querySelector('.room'),record.id,previous)
+        phoneCamera(card.querySelector('.room'),record.id,previous,cameraBooking)
       }
       const review=replayLeg(m)
       if(protectedVisit)node(card,'p','The weekly deadline has passed. Your opening visit keeps this match open. If it’s wrong, pause play and use Report a problem.')
