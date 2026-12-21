@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureCalendar,upcomingCalendar,fixtureFromHash,reminderMinutes,bookingReference,fixtureUrl} from '../calendar.mjs'
+import {fixtureCalendar,upcomingCalendar,fixtureFromHash,reminderMinutes,bookingReference,fixtureUrl,reviewFormat} from '../calendar.mjs'
+
+test('admin review separates replacement legs from weekly games and flags conflicting references',()=>{
+  const weekly={weeklyId:'draw',weekOf:'2027-01-04'}
+  const series='bo3_'+'x'.repeat(20)+'_'
+  assert.equal(reviewFormat(series+'2_r3',{}),'Friendly best of 3 - leg 2 · Replacement invitation 3')
+  assert.equal(reviewFormat(series+'4',{}),null)
+  assert.equal(reviewFormat(series+'1',weekly),null)
+  assert.equal(reviewFormat('wk_draw',weekly),'Weekly pre-season')
+  assert.equal(reviewFormat('wk_other',weekly),null)
+  assert.equal(reviewFormat('wk_draw',{}),null)
+  assert.equal(reviewFormat('friendly',{}),'Friendly or welcome match')
+})
 
 test('admin booking lookup accepts exact references and links without mistaking pairings for bookings',()=>{
   for(const id of ['wk_island_2027-01-04_0','bo3_abcdefghijklmnopqrst_2_r1','x'.repeat(48)]){

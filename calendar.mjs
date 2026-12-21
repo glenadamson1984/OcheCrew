@@ -69,12 +69,24 @@ function calendar(entries,now,reminder){
     'END:VCALENDAR',''
   ].join('\r\n')
 }
+function seriesDetails(id){
+  const series=/^bo([357])_[A-Za-z0-9]{20}_([1-7])(?:_r([1-9]\d{0,3}))?$/.exec(id)
+  if(!series||Number(series[2])>Number(series[1]))return null
+  return {label:'Friendly best of '+series[1]+' - leg '+series[2],retry:series[3]}
+}
+export function reviewFormat(id,match){
+  if(id.startsWith('wk_')||match.weeklyId!=null||match.weekOf!=null){
+    if(!match.weeklyId||id!=='wk_'+match.weeklyId||!match.weekOf)return null
+    return 'Weekly pre-season'
+  }
+  const series=seriesDetails(id)
+  if(series)return series.label+(series.retry?' · Replacement invitation '+series.retry:'')
+  return /^bo[357]_/.test(id)?null:'Friendly or welcome match'
+}
 function event({id,start,revision},now,minutes){
   if(!validId(id)||!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid fixture reference')
-  const series=/^bo([357])_[A-Za-z0-9]{20}_([1-7])(?:_r[1-9]\d{0,3})?$/.exec(id)
   const label=id.startsWith('wk_')?'Weekly pre-season match':
-    series&&Number(series[2])<=Number(series[1])?'Friendly best of '+series[1]+' - leg '+series[2]:
-    'Friendly or welcome match'
+    seriesDetails(id)?.label||'Friendly or welcome match'
   const url=fixtureUrl(id)
   return [
     'BEGIN:VEVENT','UID:'+id+'@ochecrew.com','DTSTAMP:'+stamp(now),

@@ -4,7 +4,7 @@ import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {cleanExpired} from './chat-store.mjs'
 import {weekBounds,bookingReview,lastWeeklyOffer} from './availability.mjs'
-import {bookingReference} from './calendar.mjs'
+import {bookingReference,reviewFormat} from './calendar.mjs'
 import {showReviewDemo} from './league/review-demo.mjs'
 import {fixtureReservations,verifyDrawRoster,verifyDrawTimes,drawLeadMs,reviewedPlayers,previewDeadline,bookingGaps} from './league/round.mjs'
 import {weeklyActivity,participationTrend,waitingProgress,weeklyRecords,welcomeBookings,resultFollowUps,unstartedBookings,unfinishedWeeks,currentIrishWeek,drawFollowUp} from './league/activity.mjs'
@@ -74,9 +74,14 @@ async function dashboard(user){
       const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',dateStyle:'medium',timeStyle:'short'})
       box.textContent=match.names.join(' v ')+' · '+match.status+' · Ireland time'
       add(box,'p','Fixture reference · '+ref)
+      const format=reviewFormat(ref,match)
+      if(!format){
+        add(box,'strong','The reference and fixture details do not match. Check the assignment before reviewing this result.')
+        return
+      }
       if(match.weeklyId){
-        add(box,'p','Weekly pre-season · '+match.weekOf+' · Start before '+clock.format(weekBounds(match.weekOf)[1]))
-      }else add(box,'p','Friendly or welcome match')
+        add(box,'p',format+' · '+match.weekOf+' · Start before '+clock.format(weekBounds(match.weekOf)[1]))
+      }else add(box,'p',format)
       for(const line of bookingReview(match,Date.now(),clock.format))add(box,'p',line)
       const invalid=invalidConfirmations(match)
       add(box,'p',match.visits.length+' visits recorded'+(invalid?'':' · '+match.confirmed.length+' of 2 confirmations'))
