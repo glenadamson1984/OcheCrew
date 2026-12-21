@@ -73,11 +73,20 @@ export function reviewReservedSeason(project,seasonId,seasonDoc,reservations,res
     return link
   })
   const allowed=new Set(links.map(link=>link.resultId))
+  const seen=new Set()
   const records=results.map(doc=>{
     const id=doc.name.split('/').at(-1)
     const data=read(doc,'competitiveResults',id)
-    const key=plan.fixtures[0].bestOf===1?id:id.replace(/_[1-7](?:_r[1-9]\d{0,3})?$/,'')
-    if(!allowed.has(key)||data.seasonId!==seasonId||'weeklyId' in data)throw Error('Unexpected result source.')
+    let key=id
+    if(snapshot.bestOf!==1){
+      const leg=/^(bo[357]_[A-Za-z0-9]{20})_([1-7])(?:_r[1-9]\d{0,3})?$/.exec(id)
+      if(!leg||Number(leg[2])>snapshot.bestOf)throw Error('Invalid competitive leg reference.')
+      key=leg[1]
+    }
+    if(!allowed.has(key)||data.seasonId!==seasonId||'weeklyId' in data||'weekOf' in data)
+      throw Error('Unexpected result source.')
+    if(seen.has(id))throw Error('Duplicate competitive result.')
+    seen.add(id)
     return {id,data:()=>data}
   })
   return reviewCompetition(snapshot,links,records)

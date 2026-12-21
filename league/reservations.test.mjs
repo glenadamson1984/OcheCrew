@@ -6,6 +6,22 @@ import {reviewCompetition} from './competition.mjs'
 const season={phase:'competitive',seasonId:'spring',county:null,firstMonday:'2027-03-22',
   ids:['a','b','c','d','e'],bestOf:3}
 const prepare=options=>prepareSeason('demo-ochecrew',{...season,...options})
+test('only distinct legs within the reserved format can enter a competitive review even before start verification',()=>{
+  for(const bestOf of [3,5,7]){
+    const [header,link]=prepare({ids:['a','b'],bestOf}).writes.map(w=>w.update)
+    const result=(suffix,fields={})=>({
+      name:link.name.replace('/competitiveReservations/','/competitiveResults/')+suffix,
+      fields:{seasonId:link.fields.seasonId,...fields}
+    })
+    const review=(...docs)=>reviewReservedSeason('demo-ochecrew','spring',header,[link],docs)
+    const last=result('_'+bestOf+'_r1')
+    assert.equal(review(last).games[0].status,'Start unverified')
+    assert.throws(()=>review(last,last),/Duplicate competitive result/)
+    for(const suffix of ['', '_0','_'+(bestOf+1),'_1_r0','_1_r10000'])
+      assert.throws(()=>review(result(suffix)),/leg reference/)
+    assert.throws(()=>review(result('_1',{weekOf:link.fields.monday})),/Unexpected result source/)
+  }
+})
 test('reserved standings need a complete schedule, trusted start and both confirmations',()=>{
   const [header,link]=prepare({ids:['a','b'],bestOf:1}).writes.map(w=>w.update)
   const review=(links,results)=>reviewReservedSeason('demo-ochecrew','spring',header,links,results)
