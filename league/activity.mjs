@@ -136,7 +136,7 @@ export function welcomeBookings(records,admin,now){
       !Array.isArray(m.players)||m.players.length!==2||m.players[0]===m.players[1]||
       !m.players.includes(admin)||confirmedLeg(m))continue
     const other=m.players.find(id=>id!==admin)
-    let at=m.at?.toMillis?.(),label,proposed,needsReply=false
+    let at=m.at?.toMillis?.(),label,proposed,needsReply=false,needsCheck=false
     if(!Number.isFinite(at))continue
     if(m.status==='invited'){
       const options=times(m,now)
@@ -145,8 +145,8 @@ export function welcomeBookings(records,admin,now){
       needsReply=m.players[1]===admin
       label=needsReply?'Your reply needed · Earliest offer':'Waiting for player reply · Earliest offer'
     }else if(m.status==='accepted'){
-      if(replayLeg(m).error)label='Check the recorded scores'
-      else if(invalidConfirmations(m))label='Check result confirmations'
+      if(replayLeg(m).error){label='Check the recorded scores';needsCheck=true}
+      else if(invalidConfirmations(m)){label='Check result confirmations';needsCheck=true}
       else if(m.left.includes(0)){
         needsReply=!m.confirmed.includes(admin)
         label=needsReply?'Your result confirmation needed':'Waiting for player confirmation'
@@ -164,7 +164,7 @@ export function welcomeBookings(records,admin,now){
       }
     }else continue
     if(!byPlayer.has(other))byPlayer.set(other,[])
-    byPlayer.get(other).push({at,label,id:record.id,proposed,needsReply})
+    byPlayer.get(other).push({at,label,id:record.id,proposed,needsReply,needsCheck})
   }
   for(const rows of byPlayer.values())rows.sort((a,b)=>a.at-b.at)
   return byPlayer

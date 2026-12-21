@@ -49,8 +49,15 @@ test('welcome review links only open single legs with the signed-in admin',()=>{
   for(const confirmed of [null,['a','a'],['a','c'],['c']]){
     const review=welcomeBookings([game('issue',{confirmed})],'a',now)
     assert.equal(review.get('b')[0].label,'Check result confirmations')
+    assert.equal(review.get('b')[0].needsCheck,true)
     assert.equal(review.get('b')[0].needsReply,false)
   }
+})
+test('welcome review flags inconsistent scores separately from valid pending confirmations',()=>{
+  const match={...leg('x').data(),weeklyId:null,weekOf:null,confirmed:['b']}
+  const records=[match,{...match,left:[0,301]}].map((game,i)=>({id:String(i).repeat(20),data:()=>game}))
+  const rows=welcomeBookings(records,'a',now).get('b')
+  assert.deepEqual(rows.map(r=>[r.needsCheck,r.needsReply]),[[false,true],[true,false]])
 })
 test('welcome review keeps the agreed booking separate from the earliest pending change',()=>{
   const stamp=n=>({toMillis:()=>now+n*60000})
