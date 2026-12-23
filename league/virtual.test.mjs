@@ -1,0 +1,58 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {cpu,nextLeg,play,settle,fixture} from '../virtual-game.mjs'
+import {visit} from '../score.mjs'
+
+test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
+  let seed=123
+  const random=()=> (seed=seed*16807%2147483647)/2147483647
+  for(const average of [22,40,55,75,90,109]){
+    let count=0
+    for(let leg=0;leg<300;leg++){
+      let board={left:[501],visits:[]}
+      while(board.left[0]){
+        assert.ok(board.visits.length<150)
+        const points=cpu(board.left[0],average,random)
+        board=visit(board,points,true)
+        assert.equal(board.visits.at(-1),points)
+        count++
+      }
+    }
+    const pace=501*300/count
+    assert.ok(Math.abs(average-pace)<6,average+' vs '+pace)
+  }
+})
+const match=nextLeg({wins:[0,0],goal:2,start:301,average:50})
+test('reject impossible totals, respect cancel, undo both turns and stop at checkout',()=>{
+  assert.throws(()=>play(match,'179'))
+  const a=play(match,'180')
+  assert.deepEqual(a.previous,match.board)
+  assert.equal(play(a,'121',()=>false),a)
+  assert.equal(play(a,'120').board.left[0],121)
+  const b=play(a,'121')
+  assert.equal(b.board.visits.length,3)
+  const next=settle({match:b}).match
+  assert.equal(next.human,1)
+  assert.equal(next.board.visits.length,1)
+  assert.deepEqual(next.wins,[1,0])
+})
+test('CPU checkout wins the match and quick play leaves the tour alone',()=>{
+  const m=play({...match,wins:[0,1],board:{left:[90,40],visits:[]}},'0',undefined,()=>0)
+  const state=settle({match:m,round:1,results:[3]})
+  assert.equal(state.result.won,false)
+  assert.deepEqual(state.results,[3])
+  assert.equal(state.round,1)
+})
+test('finish a tour with a title and losses at every stage',()=>{
+  let state={round:0,results:[]}
+  for(const place of [3,0,1,2]){
+    for(let r=0;r<=Math.min(place,2);r++){
+      const win=r<place
+      const m={...match,career:true,wins:[1,1],board:{left:win?[0,20]:[20,0]}}
+      state=settle({...state,match:m})
+      assert.equal(state.round,win&&r<2?r+1:0)
+    }
+  }
+  assert.deepEqual(state.results,[3,0,1,2])
+  assert.equal(fixture(3,2,50).average,59)
+})

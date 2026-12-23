@@ -1,0 +1,144 @@
+import {checkout,visitStats,visitQuestion} from './score.mjs'
+import {tour,rounds,prizes,fixture,nextLeg,play,settle} from './virtual-game.mjs'
+
+const game=document.querySelector('#game')
+const key='ochecrew.virtual.v1'
+const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
+let state=fresh
+function warning(){
+  document.querySelector('#save').textContent='Storage unavailable. Progress may be lost on reload.'
+}
+try{
+  const saved=JSON.parse(localStorage.getItem(key))
+  if(saved&&Array.isArray(saved.results))state=saved
+}catch{warning()}
+
+function save(next){
+  state=next
+  try{localStorage.setItem(key,JSON.stringify(state))}catch{warning()}
+  render()
+}
+const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const button=(action,label,primary=false)=>`<button type="button" data-action="${action}" class="${primary?'primary':''}">${label}</button>`
+const cup=`<svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" aria-hidden="true">
+<circle cx="60" cy="60" r="55" opacity=".18"/><circle cx="60" cy="60" r="46" opacity=".18"/>
+<path d="M34 26H16Q16 62 42 62M86 26H104Q104 62 78 62M60 79V95M40 97H80"/>
+<path fill="currentColor" d="M33 21H87Q86 77 60 77Q34 77 33 21"/>
+<path stroke="none" fill="#175842" d="M60 30L64 40L75 41L66 48L69 59L60 53L51 59L54 48L45 41L56 40Z"/></svg>`
+function slider(id,title,n){
+  return `<label>${title}<output for="${id}">${escape(n)}</output>
+    <input type="range" id="${id}" min="25" max="100" value="${escape(n)}"></label>`
+}
+function select(id,title,options,current){
+  return `<label>${title}<select id="${id}">${options.map(n=>`<option ${n===current?'selected':''}>${n}</option>`).join('')}</select></label>`
+}
+function home(){
+  const {results,round,target,season,titles}=state
+  const event=results.length
+  const complete=event===tour.length
+  const next=fixture(event,round,target||50)
+  return `<div class="hero"><small>Solo darts · No sign-in needed</small>
+    <h1>OcheCrew <span>Virtual</span></h1>
+    <p>Throw at your own board. Enter each visit and your rival throws back.</p></div>
+    <div class="grid">
+    <article><small>Play now</small><h2>Quick Match</h2>
+    <p>Choose a rival’s target average. Expect streaks, missed doubles and the odd big finish.</p>
+    ${slider('pace','CPU average',state.quick)}
+    <div class="fields">${select('start','Game',[301,501],state.start)}${select('goal','First to (legs)',[1,2,3,5],state.goal)}</div>
+    <p>Straight in · Double out<br>You start, then alternate each leg.</p>
+    ${button('quick','Start quick match',true)}</article>
+    <article>
+    <div class="banner">${cup}<small>Career · Season ${escape(season)}</small><h2>Irish Tour</h2>
+    <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
+    <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
+    ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${button('season','Start next season',true)}`:`
+    ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b>`:slider('base','Tour base average',50)}
+    <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
+    <details><summary>Virtual prize breakdown</summary>Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000. No cash value.</details>
+    ${button('career',target?'Play '+rounds[round].toLowerCase()+'':'Enter Galway Harbour Cup',true)}`}
+    </article></div>`
+}
+function matchView(m){
+  const {board,human,wins}=m
+  const winner=board.left.indexOf(0)
+  const route=checkout(board.left[human])
+  const players=['You',escape(m.name)]
+  return `<section class="match panel">
+    <small>${m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
+    <div class="scores">${players.map((name,i)=>{
+      const side=i===0?human:1-human
+      const stats=visitStats(board.visits,side)
+      const last=board.visits.filter((_,j)=>j%2===side).at(-1)
+      return `<div><b>${name}</b><strong>${Number(board.left[side])}</strong><p>Last ${escape(last??'—')}<br>${stats.average} / visit</p></div>`
+    }).join('')}</div>
+    <b role="status">${winner>=0?(winner===human?'You win the leg!':players[1]+' wins the leg'):'Your throw'+(route?' · '+route:'')}</b>
+    ${winner>=0?button('accept',wins[winner===human?0:1]+1===m.goal?'Confirm match result':'Next leg',true):`
+      <form><label>Visit total · Finish on a double or bull
+      <input type="text" name="points" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
+      <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
+    <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
+    <p>Undo removes your visit and the CPU reply. Close the page to resume here later.</p>
+    </section>`
+}
+function summary(r){
+  const career=r.event!==undefined
+  const trophy=career&&r.won&&r.round===2
+  return `<section class="match panel"><small>${career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
+    <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
+    <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
+    <p>${career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
+    ${button('home',career?'View tour':'Play again',true)}
+    <a href="/player.html#register">Ready for a real opponent? Join free</a></section>`
+}
+function render(){
+  game.innerHTML=state.match?matchView(state.match):state.result?summary(state.result):home()
+}
+function score(raw,zero=false){
+  const field=game.querySelector('input')
+  try{
+    const match=play(state.match,raw,draft=>{
+      const question=visitQuestion(state.match.board,draft,field.value,zero)
+      return !question||confirm(question)
+    })
+    if(match!==state.match)save({...state,match})
+  }catch(error){game.querySelector('[role=alert]').textContent=error.message}
+  game.querySelector('input')?.focus()
+}
+game.oninput=e=>{
+  if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
+}
+game.onsubmit=e=>{e.preventDefault();score(e.target.elements.points.value.trim())}
+game.onclick=e=>{
+  const action=e.target.dataset.action
+  const m=state.match
+  const value=id=>Number(document.getElementById(id).value)
+  switch(action){
+    case 'quick':
+    case 'career':{
+      const career=action==='career'
+      const quick=value('pace'),start=value('start'),goal=value('goal')
+      const target=career?state.target||value('base'):state.target
+      const rival=career?fixture(state.results.length,state.round,target):{name:'CPU',average:quick}
+      const match=nextLeg({...rival,career,start:career?501:start,goal:career?2:goal,wins:[0,0]})
+      save({...state,quick,start,goal,target,match})
+      break
+    }
+    case 'zero':return score('0',true)
+    case 'undo':return save({...state,match:{...m,board:m.previous,previous:null}})
+    case 'accept':{
+      const next=settle(state)
+      if(next.result?.award===prizes[3])next.titles++
+      save(next)
+      break
+    }
+    case 'leave':
+      if(confirm('Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
+      break
+    case 'home':save({...state,result:null});break
+    case 'season':save({...state,season:state.season+1,target:null,results:[]});break
+    default:return
+  }
+  window.scrollTo(0,0)
+}
+render()
