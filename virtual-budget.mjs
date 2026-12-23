@@ -42,8 +42,16 @@ export function enter(s,confirmed){
   return post(s,entryKey(s),'S'+s.season+' · '+tour[s.results.length]+' entry',-fee)
 }
 
+// Pub games are side fixtures. Park one separately so the tour can continue.
+export function pauseFixture(s){
+  if(!s.match||s.result||s.paused)return s
+  if(!s.match.pub)return {...s,paused:true}
+  return {...s,parkedPub:s.match,match:null}
+}
+
 export function pubMatch(s){
   if(s.match||s.result)return s
+  if(s.parkedPub)return {...s,match:s.parkedPub,parkedPub:null}
   const pub=(s.pubCount||0)+1
   const match=nextLeg({name:'Jo Lane',average:30,pub,start:301,goal:1,wins:[0,0]})
   return {...s,match,pubCount:pub}

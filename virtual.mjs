@@ -1,6 +1,6 @@
 import {guide} from './guided-drills.mjs'
 import {pathway,startPro,settlePro} from './virtual-school.mjs'
-import {withBudget,balance,entryCost,enter,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
+import {withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
@@ -105,8 +105,8 @@ function inboxView(){
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b></summary>
       <p>${escape(m.body)}</p>
-      ${proNext&&m.proNext===proNext?'<a href="#pro-next">View next pro fixture</a>':''}
-      ${m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
+      ${!state.paused&&proNext&&m.proNext===proNext?'<a href="#pro-next">View next pro fixture</a>':''}
+      ${!state.paused&&m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
     </details>`).join('')}
   </details>`
 }
@@ -249,7 +249,7 @@ function finances(){
     </details>
     <p>Virtual funds only. No purchases or cash value. Fees and pub wins never change your ranking.</p>
     ${shortfall>0?`<b>Mick · You need ${euros(shortfall)} more for ${tour[state.results.length]}. Try the Lantern for free.</b>`:''}
-    ${button('pub','Play the Lantern · Free')}
+    ${button('pub',state.parkedPub?'Resume the Lantern · '+Number(state.parkedPub.board.left[state.parkedPub.human])+' left':'Play the Lantern · Free')}
     <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} or try again. Your tour date stays put.</p>
   </section>`
 }
@@ -313,7 +313,10 @@ function home(){
     <b class="today">Today · ${dateLabel(session?.day??state.matchDay??0)}</b>
     <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
-    ${finances()}
+    ${state.match?`<p>Paused · You have ${Number(state.match.board.left[state.match.human])} left against ${escape(state.match.name)}. Resume to finish this fixture.</p>
+    ${button('resume','Resume match',true)}
+    ${trainingRecord()}`:`
+    <p>${session?'Complete or skip training to advance to your next date.':'Play your tour fixture and choose Continue after the result to advance the calendar. The Lantern is an optional pub game and keeps the same date.'}</p>
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${!complete?proPanel():''}
     ${trainingRecord()}
@@ -326,6 +329,7 @@ function home(){
     <b>${fee?'Virtual entry fee · '+euros(fee):'Entry paid · No further fee'}</b>
     <p>Virtual prizes · Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000.</p>
     ${session?'':fee>balance(state)?button('pub-help','Find a free match'):button('career',fee?'Enter '+tour[event]+' · '+euros(fee):'Play '+rounds[round].toLowerCase(),true)}`}
+    ${finances()}`}
     </article></div>`:''}`
 }
 function matchView(m){
@@ -347,6 +351,7 @@ function matchView(m){
       <form><label>Visit total · Finish on a double or bull
       <input type="text" name="points" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
+    ${careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
     <p>Undo removes your visit and the CPU reply. Close the page to resume here later.</p>
     ${cupMode||leagueMode?hubLink:cupLink+leagueLink}
@@ -375,7 +380,7 @@ function summary(r){
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
 function render(){
-  game.innerHTML=state.match?matchView(state.match):leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
+  game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
   const root=game.querySelector('.guided')
   if(root){
     const session=state.plan[0]
@@ -423,7 +428,17 @@ game.onclick=e=>{
   const action=e.target.dataset.action
   const m=state.match
   const value=id=>Number(document.getElementById(id).value)
+  if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
   switch(action){
+    case 'pause':
+      if(!careerMode||!m)return
+      save(pauseFixture(state))
+      game.querySelector('.mail summary').focus()
+      return
+    case 'resume':
+      if(!careerMode||!state.paused||!m)return
+      save({...state,paused:false})
+      break
     case 'league-create':save(newLeague(state.archive||[],value('pace'),value('start'),value('goal')));break
     case 'league-play':save(playWeek(state));break
     case 'league-next':save(archiveLeague(state));break

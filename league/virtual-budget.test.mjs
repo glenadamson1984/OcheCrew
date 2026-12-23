@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {withBudget,balance,entryCost,enter,pubMatch,settleBudget} from '../virtual-budget.mjs'
+import {withBudget,balance,entryCost,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
 import {continueTour} from '../virtual-inbox.mjs'
 import {rankings} from '../virtual-rankings.mjs'
 
@@ -49,4 +49,21 @@ test('older saves retain winnings and current entry without a retrospective char
   assert.equal(entryCost(migrated),0)
   assert.equal(entryCost(withBudget({...initial,match:{career:true}})),0)
   assert.equal(entryCost(withBudget({...initial,match:{career:false}})),100)
+})
+
+test('parked pub leg survives tour entry and reload without a second pub draw',()=>{
+  const started=pubMatch(withBudget(initial))
+  const parked=reload(pauseFixture(started))
+  assert.equal(parked.match,null)
+  assert.equal(pauseFixture(parked),parked)
+  const paid=enter(parked,true)
+  const tour={...paid,match:{career:true,name:'Rory Flint',wins:[0,1],human:0,goal:2}}
+  const paused=reload(pauseFixture(tour))
+  assert.equal(paused.paused,true)
+  assert.deepEqual(paused.match,tour.match)
+  assert.equal(pubMatch(paused),paused)
+  const returned=pubMatch(reload(continueTour(finish(tour,false))))
+  assert.deepEqual(returned.match,started.match)
+  assert.equal(returned.pubCount,1)
+  assert.equal(returned.parkedPub,null)
 })
