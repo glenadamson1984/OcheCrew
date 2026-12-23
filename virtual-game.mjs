@@ -3,7 +3,7 @@ import {checkout, visit, previewVisit} from './score.mjs'
 export const tour = ['Galway Harbour Cup','Cork City Open','Belfast Masters','Dublin Grand Final']
 export const rounds = ['Quarter-final','Semi-final','Final']
 export const prizes = [100,250,500,1000]
-const rivals = ['Rory Flint','Nina Bell','Finn Lake','Lily Byrne','Max Vale','Kate West','Sam Quinn']
+export const rivals = ['Rory Flint','Nina Bell','Finn Lake','Lily Byrne','Max Vale','Kate West','Sam Quinn']
 
 export function fixture(event, round, target) {
   return {

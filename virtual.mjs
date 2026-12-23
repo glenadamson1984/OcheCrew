@@ -1,3 +1,4 @@
+import {rankings} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
@@ -99,6 +100,28 @@ game.addEventListener('toggle',e=>{
   game.querySelector('#unread').textContent=state.inbox.filter(m=>!m.read).length+' unread'
 },true)
 const euros=n=>'€'+n.toLocaleString('en-IE')
+function movement(change){
+  if(change===null)return '—'
+  return change===0?'Even':change>0?'Up '+change:'Down '+Math.abs(change)
+}
+function rankingView(){
+  const {rows,events,partial,player}=rankings(state)
+  return `<dialog id="rankings" aria-labelledby="ranking-title">
+    <div class="row"><h2 id="ranking-title">World Rankings</h2>${button('close-ranks','Close')}</div>
+    <small>Virtual · Your Irish Tour</small>
+    <h3>${player.rank?'Your rank · #'+player.rank+' · '+euros(player.total):'Finish a tour event to earn your first ranking'}</h3>
+    <p>Only your last four recorded Irish Tour events count, across seasons. Highest gross virtual earnings lead. Equal totals share a place. Movement compares the table before and after the latest event.</p>
+    <p>Opponents are fictional. Other finishes are simulated. This table is private to your save and separate from live standings.</p>
+    ${partial?'<p>Older saves may have gaps. Only recorded events are included.</p>':''}
+    <table class="ladder"><caption>Virtual earnings · ${events.length} of 4 events</caption>
+    <thead><tr><th>#</th><th>Player</th><th>Change</th><th>Total</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr class="${r.name==='You'?'current':''}"><td>${r.rank??'–'}</td><th scope="row">${escape(r.name)}</th><td>${movement(r.change)}</td><td>${euros(r.total)}</td></tr>`).join('')}</tbody></table>
+    ${events.map(({season,event,awards})=>`<details>
+      <summary>S${Number(season)} · ${tour[event]} · ${euros(awards.You)}</summary>
+      ${Object.entries(awards).sort((a,b)=>b[1]-a[1]).map(([name,n])=>`<div class="stop"><b>${escape(name)}</b>${euros(n)}</div>`).join('')}
+    </details>`).join('')}
+  </dialog>`
+}
 function trophyRoom(){
   const {seasons,earnings,titles,partial,badges}=cabinet(state)
   const labels=['Last 8','Last 4','Runner-up','Winner']
@@ -218,7 +241,7 @@ function home(){
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
     <b class="today">Today · ${dateLabel(session?.day??state.matchDay??0)}</b>
-    ${button('room','Trophy Room')}
+    <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${trainingRecord()}
@@ -267,6 +290,7 @@ function summary(r){
     <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
     <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
     <p>${career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
+    ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('home',label,true)}
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
@@ -327,15 +351,17 @@ game.onclick=e=>{
       if(!confirm('Replace this bracket and its results? Your career stays saved.'))return
       save({...fresh,quick:state.pace,start:state.start,goal:state.goal})
       break
+    case 'ranks':
     case 'room':{
-      game.querySelector('#trophies')?.remove()
-      game.insertAdjacentHTML('beforeend',trophyRoom())
-      const room=game.querySelector('#trophies')
+      game.querySelector('dialog')?.remove()
+      game.insertAdjacentHTML('beforeend',action==='ranks'?rankingView():trophyRoom())
+      const room=game.querySelector('dialog')
       room.onclose=()=>room.remove()
       room.showModal()
       return
     }
-    case 'close-room':return game.querySelector('#trophies').close()
+    case 'close-ranks':
+    case 'close-room':return e.target.closest('dialog').close()
     case 'done':
     case 'skip':
     case 'skipAll':return advance(e.target,action)

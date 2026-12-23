@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {eventPayouts,rankings} from '../virtual-rankings.mjs'
+import {fixture,prizes} from '../virtual-game.mjs'
+
+test('all draws pay the correct prize pool and honour actual head-to-head wins and losses',()=>{
+  for(let season=1;season<=12;season++)for(let event=0;event<4;event++)for(let place=0;place<4;place++){
+    const awards=eventPayouts(season,event,place)
+    assert.deepEqual(Object.values(awards).sort((a,b)=>a-b),[100,100,100,100,250,250,500,1000])
+    assert.equal(awards.You,prizes[place])
+    for(let i=0;i<place;i++)assert.equal(awards[fixture(event,i,50).name],prizes[i])
+    if(place<3)assert.ok(awards[fixture(event,place,50).name]>awards.You)
+  }
+})
+
+test('unranked until a completed event and shared ranks for equal cash',()=>{
+  assert.equal(rankings({season:1,results:[],round:2}).player.rank,null)
+  const r=rankings({season:1,results:[0]})
+  assert.deepEqual(r.rows.map(p=>p.rank),[1,2,3,3,5,5,5,5])
+  assert.equal(r.player.change,null)
+})
+
+test('fifth event drops first earnings and movement compares with prior table across seasons',()=>{
+  const results=[3,0,1,2]
+  const before=rankings({season:1,results})
+  const state={season:2,archives:{1:results},results:[0]}
+  const after=rankings(state)
+  assert.equal(after.player.total,950)
+  assert.deepEqual(after.events.slice(1),before.events.slice(0,3))
+  for(const row of after.rows)assert.equal(row.change,before.rows.find(r=>r.name===row.name).rank-row.rank)
+  assert.deepEqual(after,rankings(JSON.parse(JSON.stringify(state))))
+})
+
+test('legacy missing results are excluded and no awards are written by viewing',()=>{
+  const state={season:3,results:[],history:[{season:1,event:2,round:1,won:false,award:250}]}
+  const copy=structuredClone(state)
+  const r=rankings(state)
+  assert.equal(r.partial,true)
+  assert.equal(r.player.total,250)
+  assert.deepEqual(state,copy)
+})
