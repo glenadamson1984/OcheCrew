@@ -1,18 +1,48 @@
-import {tour,rounds,fixture} from './virtual-game.mjs'
+import {tour,rounds,fixture,rivalStyle} from './virtual-game.mjs'
 import {dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
+// Only completed, recorded tour matches count. A pending result is previewed
+// on the result page and enters history once, on Continue.
+function meetings(state,name){
+  return (state.history||[]).filter(g=>g?.name===name&&typeof g.won==='boolean')
+}
+
 export function rivalry(state,name){
-  const games=(state.history||[]).filter(g=>g.name===name)
+  const games=meetings(state,name)
+  if(!games.length)return 'First recorded meeting.'
   const wins=games.filter(g=>g.won).length
   const last=games.at(-1)
-  if(!last)return 'First recorded meeting.'
-  return 'Your record against '+name+' is '+wins+'–'+(games.length-wins)+
-    '. Last time you '+(last.won?'won ':'lost ')+last.wins.join('–')+' at the '+tour[last.event]+'.'
+  const notes=['Your record against '+name+' is '+wins+'–'+(games.length-wins)+'.']
+  if(Array.isArray(last.wins)&&tour[last.event]){
+    notes.push('Last time you '+(last.won?'won ':'lost ')+last.wins.join('–')+' at the '+tour[last.event]+'.')
+  }
+  const run=games.length-1-games.findLastIndex(g=>g.won!==last.won)
+  if(run>=2)notes.push((last.won?'You have':name+' has')+' won the last '+run+' meetings.')
+  const close=games.filter(g=>Array.isArray(g.wins)&&g.wins.includes(1)&&g.wins.includes(2))
+  if(close.length>=2)notes.push(close.length+' meetings went to a deciding leg.')
+  const finals=games.filter(g=>g.round===2)
+  if(finals.length)notes.push('Finals won against each other · You '+finals.filter(g=>g.won).length+' · '+name+' '+finals.filter(g=>!g.won).length+'.')
+  return notes.join(' ')
+}
+
+export function reaction(state,r){
+  const games=meetings(state,r.name)
+  const last=games.at(-1)
+  const finals=games.filter(g=>g.round===2)
+  const run=games.length-1-games.findLastIndex(g=>g.won===r.won)
+  if(r.round===2&&finals.length&&finals.at(-1).won!==r.won){
+    return (r.won?'You reverse':r.name+' reverses')+' the result of your last final together.'
+  }
+  if(run>=2)return (r.won?'You break':r.name+' breaks')+' a run of '+run+' defeats in this rivalry.'
+  if(last&&r.wins.includes(1)&&last.wins?.includes(1))return 'Back-to-back deciding legs against '+r.name+'.'
+  if(!last)return 'First recorded meeting. '+(r.won?'You lead 1–0.':r.name+' leads 1–0.')
+  const wins=games.filter(g=>g.won).length+Number(r.won)
+  return 'Your record against '+r.name+' now stands at '+wins+'–'+(games.length+1-wins)+'.'
 }
 
 function report(state,r){
   const event=tour[r.event]
-  const previous=(state.history||[]).filter(g=>g.name===r.name).at(-1)
+  const previous=meetings(state,r.name).at(-1)
   const decider=r.wins.every(n=>n>0)
   const headline=r.won?
     r.round===2?'You lift the '+event:
@@ -23,7 +53,7 @@ function report(state,r){
   const outcome=r.award?'You earned €'+r.award+' in virtual prize money.':
     'You’re through to the '+rounds[r.round+1].toLowerCase()+'.'
   return {source:'Virtual News',title:headline,day:state.matchDay||0,
-    body:event+' · '+rounds[r.round]+'. '+score+outcome+' '+rivalry(state,r.name)}
+    body:event+' · '+rounds[r.round]+'. '+score+outcome+' '+reaction(state,r)}
 }
 
 // Record the finished fixture and deliver the new draw together on Continue.
@@ -47,7 +77,7 @@ export function continueTour(state){
     mail.unshift({source:'Mick · Manager',title:rounds[next.round]+' against '+rival.name,
       day:session?.day??next.matchDay,fixtureKey:[next.season,event,next.round].join('-'),
       body:advice+training+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
-        '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalry(next,rival.name)})
+        '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalStyle(rival.name)+' '+rivalry(next,rival.name)})
   }
   return {...next,inbox:mail}
 }
@@ -78,7 +108,7 @@ export function advanceOpening(state,season,skip=false){
   const draw={source:'Irish Tour · Draw',day:plan[0]?.day??state.matchDay,
     title:tour[0]+' · '+rounds[0]+' against '+rival.name,
     fixtureKey:[season,0,0].join('-'),
-    body:dateLabel(state.matchDay)+' · First to two legs of 501. Choose your base average before entry. '+rivalry(state,rival.name)}
+    body:dateLabel(state.matchDay)+' · First to two legs of 501. Choose your base average before entry. '+rivalStyle(rival.name)+' '+rivalry(state,rival.name)}
   return {...state,openingDay:null,plan,inbox:[draw,...state.inbox]}
 }
 

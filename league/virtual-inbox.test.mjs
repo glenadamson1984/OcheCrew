@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -85,4 +85,50 @@ test('manager compares only measured results for the same drill, once per decisi
   assert.equal(reviewTraining(prior,day,'log',null),prior)
   assert.match(reviewTraining(prior,day,'done').inbox[0].body,/without a score/)
   for(const action of ['skip','skipAll'])assert.equal(reviewTraining(prior,day,action).inbox,prior.inbox)
+})
+
+import {cpu,rivals,rivalStyle,nextLeg,play} from '../virtual-game.mjs'
+import {visit} from '../score.mjs'
+
+test('rematch preview and result reflect only shared recorded games across seasons',()=>{
+  const loss={name:'Rory Flint',won:false,wins:[1,2],round:2,event:0,season:1}
+  const state=JSON.parse(JSON.stringify({history:[loss,{...loss,name:'Finn Lake'},{...loss,season:2}]}))
+  const brief=rivalry(state,loss.name)
+  assert.match(brief,/0–2/)
+  assert.match(brief,/won the last 2/)
+  assert.match(brief,/2 meetings went to a deciding leg/)
+  assert.match(brief,/Finals won.*You 0 · Rory Flint 2/)
+  const win={...loss,won:true,wins:[2,1]}
+  assert.match(reaction(state,win),/reverse/)
+  assert.match(reaction(state,{...win,round:0}),/break a run of 2 defeats/)
+  assert.match(reaction(state,loss),/Back-to-back/)
+  assert.match(rivalry({history:[{name:loss.name,won:false}]},loss.name),/0–1/)
+  assert.match(rivalry(state,'Nina Bell'),/First recorded/)
+  assert.equal(state.history.length,3)
+})
+
+test('tour styles affect scoring while quick matches retain the original pace',()=>{
+  assert.equal(new Set(rivals.map(rivalStyle)).size,7)
+  const reply=(career,name)=>play(nextLeg({start:501,average:50,wins:[0,0],career,name}),'60',()=>true,()=>0.9).board.visits[1]
+  assert.ok(reply(true,'Rory Flint')<reply(true,'Nina Bell'))
+  assert.equal(reply(false,'Rory Flint'),reply(false,'Nina Bell'))
+  let seed=234
+  const random=()=> (seed=seed*16807%2147483647)/2147483647
+  for(const name of rivals){
+    for(const average of [25,55,90]){
+      let count=0
+      for(let leg=0;leg<150;leg++){
+        let board={left:[501],visits:[]}
+        while(board.left[0]){
+          assert.ok(board.visits.length<150)
+          const points=cpu(board.left[0],average,random,name)
+          board=visit(board,points,true)
+          assert.equal(board.visits.at(-1),points)
+          count++
+        }
+      }
+      const pace=501*150/count
+      assert.ok(Math.abs(average-pace)<6,name+' '+average+' vs '+pace)
+    }
+  }
 })

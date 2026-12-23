@@ -5,10 +5,10 @@ import {rankings} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
+import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const mode=new URLSearchParams(location.search).get('mode')
@@ -329,7 +329,11 @@ function home(){
     ${button('resume','Resume match',true)}
     ${trainingRecord()}`:`
     ${state.openingDay!=null?openingCard():`
-    ${!complete?`<b id="career-next" tabindex="-1">Next fixture · ${tour[event]} · ${rounds[round]} vs ${next.name} · ${dateLabel(state.matchDay||0)}</b>`:''}
+    ${!complete?`<b id="career-next" tabindex="-1">Next fixture · ${tour[event]} · ${rounds[round]} vs ${next.name} · ${dateLabel(state.matchDay||0)}</b>
+    <details><summary>Scout report · ${next.name}</summary>
+      <p>${escape(rivalStyle(next.name))}</p>
+      <p>${escape(rivalry(state,next.name))}</p>
+    </details>`:''}
     ${session?trainingCard(session):''}
     <p>${session?'Complete or skip training to advance to your next date.':'Play your tour fixture and choose Continue after the result to advance the calendar. The Lantern is an optional pub game and keeps the same date.'}</p>
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
@@ -337,7 +341,7 @@ function home(){
     ${trainingRecord()}
     ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${proPanel()}${button('season','Start next season')}`:`
     <small>Match day · ${dateLabel(state.matchDay||0)}</small>
-    ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b><p>${escape(rivalry(state,next.name))}</p>`:slider('base','Tour base average',50)}
+    ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b>`:slider('base','Tour base average',50)}
     <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
     <b>${fee?'Virtual entry fee · '+euros(fee):'Entry paid · No further fee'}</b>
     <p>Virtual prizes · Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000.</p>
@@ -387,6 +391,7 @@ function summary(r){
     <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
     <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
     <p>${r.pub?(r.won?'Virtual prize · '+euros(pubPrize):'No entry fee lost. Try again anytime.'):career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
+    ${career?`<p>${escape(reaction(state,r))}</p>`:''}
     ${career||r.pub?`<b>Career balance · ${euros(balance(state))}</b>`:''}
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}

@@ -5,6 +5,21 @@ export const rounds = ['Quarter-final','Semi-final','Final']
 export const prizes = [100,250,500,1000]
 export const rivals = ['Rory Flint','Nina Bell','Finn Lake','Lily Byrne','Max Vale','Kate West','Sam Quinn']
 
+// Only Irish Tour matches use these small variations around the chosen pace.
+const profiles=new Map([
+  ['Rory Flint',{spread:0.72,setup:24,style:'Steady scorer · Smaller swings between visits.'}],
+  ['Nina Bell',{spread:1.12,setup:24,style:'Streak scorer · Big visits mixed with quieter turns.'}],
+  ['Finn Lake',{spread:0.95,setup:36,style:'Setup specialist · Gives up points to leave a double.'}],
+  ['Lily Byrne',{spread:0.82,setup:30,style:'Patient builder · Steady visits and a preference for double leaves.'}],
+  ['Max Vale',{spread:1.08,setup:14,style:'Power scorer · Chases points even near a finish.'}],
+  ['Kate West',{spread:0.80,setup:16,style:'Rhythm scorer · Keeps an even pace into the finish.'}],
+  ['Sam Quinn',{spread:1.06,setup:32,style:'Change of pace · Swings in scoring, then a focus on leaving a double.'}]
+])
+
+export function rivalStyle(name){
+  return profiles.get(name)?.style||''
+}
+
 export function fixture(event, round, target) {
   return {
     name:rivals[(event*2+round)%rivals.length],
@@ -19,7 +34,8 @@ for(let n=0;n<=180;n++){
   try { visit({left:[501],visits:[]},n); totals.push(n) }
   catch { /* impossible visit */ }
 }
-export function cpu(left, average, random=Math.random){
+export function cpu(left, average, random=Math.random, rival){
+  const profile=profiles.get(rival)
   const route = checkout(left)
   const skill = average/100
   if(route){
@@ -28,17 +44,17 @@ export function cpu(left, average, random=Math.random){
     if(random()<chance)return left
     if(darts===1)return random()<0.65 || left===2 ? 0 : Math.floor(left/2)
   }
-  const aim = average*(0.93+0.0023*average) + (random()+random()-1)*average*0.95
+  const aim = average*(0.93+0.0023*average) + (random()+random()-1)*average*(profile?.spread??0.95)
   const options = totals.filter(n=>n<=left-2)
   // Prefer setting up a double when close enough.
-  const cost = n=>Math.abs(n-aim) - (checkout(left-n,1)?24:0)
+  const cost = n=>Math.abs(n-aim) - (checkout(left-n,1)?(profile?.setup??24):0)
   return options.reduce((a,b)=>cost(b)<cost(a)?b:a)
 }
 
 export function nextLeg(match,random=Math.random){
   const human = (match.wins[0]+match.wins[1])%2
   let board = {left:[match.start,match.start],visits:[]}
-  if(human)board=visit(board,cpu(match.start,match.average,random))
+  if(human)board=visit(board,cpu(match.start,match.average,random,match.career?match.name:undefined))
   return {...match,human,board,previous:null}
 }
 
@@ -48,7 +64,7 @@ export function play(match,raw,approve=()=>true,random=Math.random){
   if((draft.finish||draft.bust)&&!approve(draft))return match
   let next=draft.patch
   if(!draft.finish){
-    const reply=cpu(next.left[1-human],average,random)
+    const reply=cpu(next.left[1-human],average,random,match.career?match.name:undefined)
     next=visit(next,reply,true)
   }
   return {...match,previous:board,board:next}
