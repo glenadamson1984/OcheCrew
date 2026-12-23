@@ -1,0 +1,11 @@
+#standalone,.guided{border:1px solid #ffffff40;border-radius:15px;padding:14px;margin:14px 0;background:#10372f;color:#fbf7e9}
+#standalone summary{cursor:pointer;color:#c3fc83;font-weight:750}
+#standalone select{width:100%;padding:12px;font:inherit;background:#092923;color:inherit;border:1px solid #71948a;border-radius:10px}
+#standalone label{display:block;margin-top:12px}
+.guided strong{font-size:22px;color:#c3fc83;letter-spacing:normal}
+.guided p,#standalone p{margin:8px 0}
+.guided .marks{display:grid;grid-template-columns:repeat(10,1fr);text-align:center;font-size:18px;color:#c3fc83}
+.throw-buttons{display:flex;gap:8px;margin:12px 0}
+.guided button{width:100%;min-width:0}
+.throw-buttons button:first-child{background:#c3fc83;color:#092923}
+@media print{#standalone{display:none}}

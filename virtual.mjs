@@ -1,3 +1,4 @@
+import {guide} from './guided-drills.mjs'
 import {pathway,startPro,settlePro} from './virtual-school.mjs'
 import {withBudget,balance,entryCost,enter,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings} from './virtual-rankings.mjs'
@@ -58,7 +59,9 @@ function trainingCard(session){
     <h2>${drill.name}</h2>
     <p>${previous===undefined?'Let’s set a benchmark before Saturday.':previous===10?'You hit all ten last time. Can you repeat it?':'Last time you got '+previous+'/10. Aim for '+(previous+1)+' today.'}</p>
     <p>${drill.instructions}</p>
-    <details><summary>Start training</summary>
+    <details ${session.attempts?.length?'open':''}><summary>Start training</summary>
+      <div class="guided"></div>
+      <p>Already practised? Enter your total below instead.</p>
       <ul>${drill.targets.map(t=>`<li>${t}</li>`).join('')}</ul>
       <form id="drill"><label>Successes out of 10 (optional)
         <input type="number" min="0" max="10" required inputmode="numeric" name="hits"></label>
@@ -353,6 +356,13 @@ function summary(r){
 }
 function render(){
   game.innerHTML=state.match?matchView(state.match):leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
+  const root=game.querySelector('.guided')
+  if(root){
+    const session=state.plan[0]
+    guide(root,session.id,session.attempts,attempts=>{
+      persist({...state,plan:[{...session,attempts},...state.plan.slice(1)]})
+    },score=>advance(root,'log',score),'Save score and advance')
+  }
 }
 function score(raw,zero=false){
   const field=game.querySelector('input')

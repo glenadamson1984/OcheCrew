@@ -13,6 +13,7 @@
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/guide.css">
 <link rel="stylesheet" href="/tools.css">
+<link rel="stylesheet" href="/guided-drills.css">
 </head>
 <body>
 <header><a href="/"><img src="/favicon.svg" alt="" width="34" height="34"> OcheCrew</a><a href="counties.html">Find your county</a></header>
@@ -25,6 +26,16 @@
 <progress max="32" value="0" aria-label="County finishes completed"></progress>
 <div class="row"><a id="resume">Next finish</a><button id="printCard">Print scorecard</button></div>
 </div>
+<details id="standalone" hidden>
+<summary>Guided training · 10 attempts</summary>
+<label>Choose a drill<select></select></label>
+<p class="instructions"></p>
+<div class="guided"></div>
+<p class="trend" role="status"></p>
+<p class="storage">Saved in this browser. Practice scores stay separate from your career.</p>
+<a href="/virtual.html">Play Virtual</a>
+</details>
+<script type="module" src="/practice-drills.mjs"></script>
 <noscript>Print this scorecard and tick each finish on paper.</noscript>
 <ol id="scorecard">
 <li data-id="0"><b>41</b><a href="/counties/antrim.html#challenge">Antrim</a><span>S9 → D16</span><input type="checkbox" disabled aria-label="Completed Antrim"></li>
