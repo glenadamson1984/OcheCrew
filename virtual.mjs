@@ -39,6 +39,7 @@ function home(){
   const next=fixture(event,round,target||50)
   return `<div class="hero"><small>Solo darts · No sign-in needed</small>
     <h1>OcheCrew <span>Virtual</span></h1>
+    <h2>Real darts. Virtual opponents. Your career.</h2>
     <p>Throw at your own board. Enter each visit and your rival throws back.</p></div>
     <div class="grid">
     <article><small>Play now</small><h2>Quick Match</h2>
@@ -89,7 +90,7 @@ function summary(r){
     <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
     <p>${career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
     ${button('home',career?'View tour':'Play again',true)}
-    <a href="/player.html#register">Ready for a real opponent? Join free</a></section>`
+    <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
 function render(){
   game.innerHTML=state.match?matchView(state.match):state.result?summary(state.result):home()
