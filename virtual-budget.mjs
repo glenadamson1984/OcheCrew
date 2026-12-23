@@ -1,0 +1,74 @@
+import {tour,prizes,nextLeg,settle} from './virtual-game.mjs'
+import {cabinet} from './virtual-trophies.mjs'
+
+export const fees=[100,150,200,250]
+export const pubPrize=50
+export const opening=150
+
+// Migrate only career saves. Honour old results without retroactive entry fees.
+export function withBudget(state){
+  if(state.ledger)return state
+  const ledger=[{id:'opening',label:'Starting funds',amount:opening}]
+  const {earnings}=cabinet(state)
+  if(earnings)ledger.push({id:'legacy',label:'Recorded prizes before budgeting',amount:earnings})
+  if(state.results.length<tour.length&&(state.round>0||state.match?.career)){
+    ledger.push({id:entryKey(state),label:'Existing entry · '+tour[state.results.length],amount:0})
+  }
+  return {...state,ledger}
+}
+
+function entryKey(s){
+  return 'entry-'+s.season+'-'+s.results.length
+}
+
+export function balance(s){
+  return s.ledger.reduce((sum,row)=>sum+row.amount,0)
+}
+
+export function entryCost(s){
+  return s.ledger.some(row=>row.id===entryKey(s))?0:fees[s.results.length]
+}
+
+function post(s,id,label,amount){
+  if(s.ledger.some(row=>row.id===id)||balance(s)+amount<0)return s
+  return {...s,ledger:[...s.ledger,{id,label,amount}]}
+}
+
+export function enter(s,confirmed){
+  if(s.match||s.result||s.plan?.length||s.results.length>=tour.length)return null
+  const fee=entryCost(s)
+  if(!fee)return s
+  if(!confirmed||balance(s)<fee)return null
+  return post(s,entryKey(s),'S'+s.season+' · '+tour[s.results.length]+' entry',-fee)
+}
+
+export function pubMatch(s){
+  if(s.match||s.result)return s
+  const pub=(s.pubCount||0)+1
+  const match=nextLeg({name:'Jo Lane',average:30,pub,start:301,goal:1,wins:[0,0]})
+  return {...s,match,pubCount:pub}
+}
+
+// Record the settlement and ledger entry in the same save as the final leg.
+export function settleBudget(s){
+  if(!s.match?.board.left.includes(0))return s
+  const next=settle(s)
+  const r=next.result
+  if(!r)return next
+  if(s.match.pub){
+    next.result={...r,pub:true}
+    if(!r.won)return next
+    const recovered=balance(next)<entryCost(next)&&balance(next)+pubPrize>=entryCost(next)
+    const paid=post(next,'pub-'+s.match.pub,'Lantern pub · Win '+s.match.pub,pubPrize)
+    if(recovered&&paid!==next){
+      const message={source:'Mick · Manager',title:'Back in the draw',day:s.plan?.[0]?.day??s.matchDay??0,
+        body:'That pub win brings you to €'+balance(paid)+'. You can now afford the '+tour[s.results.length]+' entry. The choice is yours.'}
+      return {...paid,inbox:[message,...(paid.inbox||[])]}
+    }
+    return paid
+  }
+  if(r.event===undefined||!r.award)return next
+  const paid=post(next,'award-'+s.season+'-'+r.event,'S'+s.season+' · '+tour[r.event]+' prize',r.award)
+  if(paid!==next&&r.award===prizes[3])paid.titles++
+  return paid
+}

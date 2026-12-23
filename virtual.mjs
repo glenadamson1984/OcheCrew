@@ -1,3 +1,4 @@
+import {withBudget,balance,entryCost,enter,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
@@ -5,7 +6,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining,resolveTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {tour,rounds,prizes,fixture,nextLeg,play,settle} from './virtual-game.mjs'
+import {tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const mode=new URLSearchParams(location.search).get('mode')
@@ -21,6 +22,8 @@ try{
   const saved=JSON.parse(localStorage.getItem(key))
   if(saved&&Array.isArray(saved.results))state=saved
 }catch{warning()}
+
+if(!cupMode&&!leagueMode)state=withBudget(state)
 
 function persist(next){
   state=next
@@ -216,7 +219,23 @@ function bracket(){
     ${results.slice().reverse().map(ties=>`<div><small>${stage(ties.length*2)} results</small>${rows(ties)}</div>`).join('')}
     ${button('reset-cup',champion?'New tournament':'Discard draw')}</section>`
 }
+function finances(){
+  const funds=balance(state)
+  const cost=entryCost(state)
+  const shortfall=cost-funds
+  return `<section class="wallet">
+    <div class="row"><b>Career balance</b><span>${euros(funds)}</span></div>
+    <details><summary>View transactions</summary>
+      ${state.ledger.slice().reverse().map(row=>`<div class="stop"><b>${escape(row.label)}</b>${row.amount<0?'−':'+'}${euros(Math.abs(row.amount))}</div>`).join('')}
+    </details>
+    <p>Virtual funds only. No purchases or cash value. Fees and pub wins never change your ranking.</p>
+    ${shortfall>0?`<b>Mick · You need ${euros(shortfall)} more for ${tour[state.results.length]}. Try the Lantern for free.</b>`:''}
+    ${button('pub','Play the Lantern · Free')}
+    <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} or try again. Your tour date stays put.</p>
+  </section>`
+}
 function home(){
+  const fee=entryCost(state)
   const session=state.plan?.[0]
   const {results,round,target,season,titles}=state
   const event=results.length
@@ -243,6 +262,7 @@ function home(){
     <b class="today">Today · ${dateLabel(session?.day??state.matchDay??0)}</b>
     <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
+    ${finances()}
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${trainingRecord()}
     <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
@@ -251,8 +271,9 @@ function home(){
     ${session?trainingCard(session):''}
     ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b><p>${escape(rivalry(state,next.name))}</p>`:slider('base','Tour base average',50)}
     <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
-    <details><summary>Virtual prize breakdown</summary>Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000. No cash value.</details>
-    ${session?'':button('career',target?'Play '+rounds[round].toLowerCase()+'':'Enter Galway Harbour Cup',true)}`}
+    <b>${fee?'Virtual entry fee · '+euros(fee):'Entry paid · No further fee'}</b>
+    <p>Virtual prizes · Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000.</p>
+    ${session?'':fee>balance(state)?button('pub-help','Find a free match'):button('career',fee?'Enter '+tour[event]+' · '+euros(fee):'Play '+rounds[round].toLowerCase(),true)}`}
     </article></div>`
 }
 function matchView(m){
@@ -261,7 +282,7 @@ function matchView(m){
   const route=checkout(board.left[human])
   const players=['You',escape(m.name)]
   return `<section class="match panel">
-    <small>${leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    <small>${m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
@@ -283,13 +304,14 @@ function summary(r){
   const career=r.event!==undefined
   const calendar=scheduleTraining(state)
   const nextDay=calendar.plan?.[0]?.day??calendar.matchDay
-  const label=!career?'Play again':state.results.length===tour.length?'View tour':
+  const label=r.pub?'Return to tour':!career?'Play again':state.results.length===tour.length?'View tour':
     'Continue · '+dateLabel(nextDay)+(calendar.plan.length?' · Training':' · Match day')
   const trophy=career&&r.won&&r.round===2
-  return `<section class="match panel"><small>${career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
+  return `<section class="match panel"><small>${r.pub?'The Lantern':career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
     <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
     <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
-    <p>${career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
+    <p>${r.pub?(r.won?'Virtual prize · '+euros(pubPrize):'No entry fee lost. Try again anytime.'):career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
+    ${career||r.pub?`<b>Career balance · ${euros(balance(state))}</b>`:''}
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('home',label,true)}
@@ -365,14 +387,22 @@ game.onclick=e=>{
     case 'done':
     case 'skip':
     case 'skipAll':return advance(e.target,action)
+    case 'pub-help':return game.querySelector('[data-action=pub]').focus()
+    case 'pub':save(pubMatch(state));break
     case 'quick':
     case 'career':{
       const career=action==='career'
+      let ready=state
+      if(career){
+        const fee=entryCost(state)
+        ready=enter(state,!fee||confirm('Spend '+euros(fee)+' in virtual funds to enter '+tour[state.results.length]+'? You will have '+euros(balance(state)-fee)+' left. The fee covers all rounds and retries.'))
+        if(!ready)return
+      }
       const quick=value('pace'),start=value('start'),goal=value('goal')
       const target=career?state.target||value('base'):state.target
       const rival=career?fixture(state.results.length,state.round,target):{name:'CPU',average:quick}
       const match=nextLeg({...rival,career,start:career?501:start,goal:career?2:goal,wins:[0,0]})
-      save({...state,quick,start,goal,target,match})
+      save({...ready,quick,start,goal,target,match})
       break
     }
     case 'zero':return score('0',true)
@@ -380,9 +410,8 @@ game.onclick=e=>{
     case 'accept':{
       if(leagueMode){save(confirmWeek(state));break}
       if(cupMode){save(confirmTie(state));break}
-      const next=settle(state)
+      const next=settleBudget(state)
       if(next.result?.event!==undefined){
-        if(next.result.award===prizes[3])next.titles++
         next.result.unlocks=newlyEarned(state,next)
       }
       save(next)

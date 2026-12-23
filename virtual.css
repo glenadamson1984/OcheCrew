@@ -113,3 +113,8 @@ header a:first-child{font-size:21px}
   #rankings .ladder{font-size:13px}
   #rankings .ladder th,#rankings .ladder td{padding:8px 2px}
 }
+.wallet{display:grid;gap:10px;background:var(--ink);padding:16px;border-radius:16px}
+.wallet .row span{font-size:22px;font-weight:750}
+.wallet summary{cursor:pointer;color:var(--lime)}
+.wallet details[open]{max-height:250px;overflow:auto}
+.wallet p{font-size:14px}
