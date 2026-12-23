@@ -28,6 +28,7 @@ const inviteUrl=county=>{
   link.hash='register'
   return link.href
 }
+const virtualReturn=new URLSearchParams(location.search).get('virtual')==='1'
 const requestedCounty=new URLSearchParams(location.search).get('county')
 const invited=counties.find((name,i)=>String(i)===requestedCounty)
 if(invited)$('county').value=requestedCounty
@@ -155,6 +156,7 @@ function mode(){
   registering=location.hash==='#register'
   $('heading').textContent=registering?(invited?'Join the '+invited+' league':'Join OcheCrew'):'Welcome back'
   $('intro').textContent=registering?'Create your login, verify your email and choose your county.':'Sign in to manage your county entry and playing hours.'
+  if(virtualReturn)$('intro').textContent='Use one OcheCrew account for Live and Virtual. Verify your email to return to Career Mode. No county entry required.'
   if(fixtureFromHash(location.hash))$('intro').textContent='Sign in with the account you used to book this match. You’ll return to the fixture after signing in.'
   if(pairFromHash(location.hash))$('intro').textContent='Sign in with your league account to open your weekly pairing and agree a time.'
   if(registering&&invited)$('intro').textContent='Free registration for players aged 18+. Verify your email, then check or change your county before joining.'
@@ -631,6 +633,10 @@ async function start(){
     $('sent').textContent='Verify '+user.email+' to continue. Look for OcheCrew from noreply@ochecrew.com in your inbox or junk folder. Open the newest verification link, then return to this tab.'
     return
   }
+  if(virtualReturn){
+    location.replace('/virtual.html?mode=career')
+    return
+  }
   getDoc(doc(db,'admins',user.uid)).then(role=>{
     if(!accountChanged()&&role.exists()&&!document.getElementById('adminLink')){
       const link=document.createElement('a')
@@ -763,6 +769,14 @@ action('remove',async()=>{
   batch.delete(player())
   await batch.commit()
   if(accountChanged())return
+  if(user.emailVerified){
+    const response=await fetch('/api/virtual-save',{
+      method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
+      body:JSON.stringify({action:'delete'})
+    })
+    if(!response.ok)return notice('Could not remove your Virtual data. Retry account deletion before signing out.')
+    if(accountChanged())return
+  }
   exitPage='./'
   try{await deleteUser(user)}catch(error){exitPage='player.html';throw error}
   accountChanged()

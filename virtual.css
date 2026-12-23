@@ -118,3 +118,8 @@ header a:first-child{font-size:21px}
 .wallet summary{cursor:pointer;color:var(--lime)}
 .wallet details[open]{max-height:250px;overflow:auto}
 .wallet p{font-size:14px}
+.career{max-width:720px;margin:auto}
+.career-link{background:var(--lime);color:var(--ink);text-align:center;padding:14px;border-radius:14px;text-decoration:none;font-weight:800}
+#cloud{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#sync{color:var(--lime);font-weight:700;margin-top:6px}
+#sync button{margin-top:8px}

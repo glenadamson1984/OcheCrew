@@ -12,16 +12,27 @@ import {tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const mode=new URLSearchParams(location.search).get('mode')
+const careerMode=mode==='career'
 const leagueMode=mode==='league'
 const cupMode=mode==='cup'
-const key=leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.v1'
+const key=leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.quick.v1'
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
-let state=fresh
+let state=fresh,upload,legacy
 function warning(){
   document.querySelector('#save').textContent='Storage unavailable. Progress may be lost on reload.'
 }
 try{
-  const saved=JSON.parse(localStorage.getItem(key))
+  let saved=careerMode?null:JSON.parse(localStorage.getItem(key))
+  if(!cupMode&&!leagueMode&&!saved){
+    const old=JSON.parse(localStorage.getItem('ochecrew.virtual.v1'))
+    if(Array.isArray(old?.results)){
+      const quick=old.match?.career===false&&!old.match.pub
+      if(quick&&!careerMode)saved={...fresh,quick:old.quick,start:old.start,goal:old.goal,match:old.match}
+      if(old.target||old.results.length||old.titles||old.match?.career||old.match?.pub||old.match?.pro||old.ledger?.length>1||old.hideTraining){
+        legacy=quick?{...old,match:null}:old
+      }
+    }
+  }
   if(saved&&Array.isArray(saved.results))state=saved
 }catch{warning()}
 
@@ -29,6 +40,7 @@ if(!cupMode&&!leagueMode)state=withBudget(state)
 
 function persist(next){
   state=next
+  if(careerMode)return upload?.(next)
   try{localStorage.setItem(key,JSON.stringify(state))}catch{warning()}
 }
 function save(next){
@@ -273,11 +285,11 @@ function home(){
   const event=results.length
   const complete=event===tour.length
   const next=fixture(event,round,target||50)
-  return `<div class="hero"><small>Solo darts · No sign-in needed</small>
+  return `<div class="hero"><small>${careerMode?'Career Mode':'Guest play · Quick Match'}</small>
     <h1>OcheCrew <span>Virtual</span></h1>
     <h2>Real darts. Virtual opponents. Your career.</h2>
     <p>Throw at your own board. Enter each visit and your rival throws back.</p></div>
-    <div class="grid ${session?'planned':''}">
+    ${careerMode?'<div class="career">':`<div class="grid">
     <article><small>Play now</small><h2>Quick Match</h2>
     <p>Choose a rival’s target average. Expect streaks, missed doubles and the odd big finish.</p>
     ${slider('pace','CPU average',state.quick)}
@@ -289,6 +301,13 @@ function home(){
     <div class="cup-entry"><small>Full season</small><h2>${leagueLink}</h2>
     <p>Face seven rivals, follow the weekly results and climb the table.</p></div></article>
     <article>
+      <div class="banner">${cup}<small>Irish Tour</small><h2>Career Mode</h2></div>
+      <p>Start on the local circuit and earn your tour card. Follow your rivals, collect trophies and chase the world title.</p>
+      <p>Sign in with your free OcheCrew account to save your progress across devices. Ages 18+.</p>
+      <a class="career-link" href="/virtual.html?mode=career">Open Career Mode →</a>
+      <a href="/player.html?virtual=1#register">Create a free account</a>
+    </article></div>`}
+    ${careerMode?`<article>
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
     <b class="today">Today · ${dateLabel(session?.day??state.matchDay??0)}</b>
@@ -307,7 +326,7 @@ function home(){
     <b>${fee?'Virtual entry fee · '+euros(fee):'Entry paid · No further fee'}</b>
     <p>Virtual prizes · Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000.</p>
     ${session?'':fee>balance(state)?button('pub-help','Find a free match'):button('career',fee?'Enter '+tour[event]+' · '+euros(fee):'Play '+rounds[round].toLowerCase(),true)}`}
-    </article></div>`
+    </article></div>`:''}`
 }
 function matchView(m){
   const {board,human,wins}=m
@@ -352,6 +371,7 @@ function summary(r){
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('home',label,true)}
+    ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
 function render(){
@@ -443,7 +463,7 @@ game.onclick=e=>{
         ready=enter(state,!fee||confirm('Spend '+euros(fee)+' in virtual funds to enter '+tour[state.results.length]+'? You will have '+euros(balance(state)-fee)+' left. The fee covers all rounds and retries.'))
         if(!ready)return
       }
-      const quick=value('pace'),start=value('start'),goal=value('goal')
+      const {quick,start,goal}=career?state:{quick:value('pace'),start:value('start'),goal:value('goal')}
       const target=career?state.target||value('base'):state.target
       const rival=career?fixture(state.results.length,state.round,target):{name:'CPU',average:quick}
       const match=nextLeg({...rival,career,start:career?501:start,goal:career?2:goal,wins:[0,0]})
@@ -482,7 +502,18 @@ game.onclick=e=>{
   }
   window.scrollTo(0,0)
 }
-render()
+if(careerMode){
+  document.querySelector('#cloud').hidden=false
+  document.querySelector('#save').textContent='Private career · Virtual results never affect live standings.'
+  document.querySelector('#sync').textContent='Checking your account…'
+  import('./career-sync.mjs').then(({connect})=>connect(game,(saved,write)=>{
+    state=withBudget(saved)
+    upload=write
+    render()
+  },()=>{state=fresh;upload=null},withBudget(fresh),legacy)).catch(()=>{
+    document.querySelector('#sync').textContent='Sign-in unavailable. Reconnect and reload to open Career Mode.'
+  })
+}else render()
 
 window.addEventListener('pageshow',event=>{
   if(event.persisted)location.reload()

@@ -86,6 +86,7 @@ details{margin-top:25px}
 <header><a href="./"><img alt="" width="34" height="34" style="vertical-align:middle;margin-right:6px" src="/favicon.svg">Oche<strong>Crew</strong></a><button id="logout" hidden>Sign out</button></header>
 <main>
 <small>Player area · All 32 counties</small>
+<p><a href="/virtual.html?mode=career">OcheCrew Virtual · Career Mode</a></p>
 <p id="account" hidden></p>
 <div id="notice" role="status">Connecting to OcheCrew…</div>
 <button type="button" id="retryProfile" hidden>Retry loading my profile</button>
@@ -187,11 +188,11 @@ details{margin-top:25px}
 </div>
 </form>
 <details id="settings" hidden><summary>Account settings</summary>
-<p>Deleting removes your player profile, county entry and login. Existing match records keep your player name and scores for your opponents. Sign in again first if your session is old.</p>
+<p>Deleting removes your saved Virtual career, player profile, county entry and login. Existing match records keep your player name and scores for your opponents. Sign in again first if your session is old.</p>
 <button id="remove">Delete account</button></details>
 <p><a href="guide.html" target="_blank" rel="noopener">Player guide · From registration to your first match ↗</a></p>
 </main>
 <p><a href="play.html">Privacy, terms and reporting</a></p>
 <link rel="stylesheet" href="chat.css">
-<script type="module" src="player.js?v=billing1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
+<script type="module" src="player.js?v=career1" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
 </html>
