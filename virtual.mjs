@@ -5,7 +5,7 @@ import {rankings} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining,resolveTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
@@ -278,6 +278,17 @@ function proRecord(games=[]){
     ${games.slice().reverse().map(g=>`<p>S${Number(g.season)} · ${dateLabel(g.day)} · ${escape(g.title)}<br>You ${escape(g.wins.join('–'))} ${escape(g.name)}</p>`).join('')}
   </details>`
 }
+function openingCard(){
+  const day=state.hideTraining?state.matchDay:state.matchDay-4
+  return `<section class="training" data-opening="${Number(state.season)}">
+    <small>Mick · Manager</small>
+    <h2>${tour[0]} · Invitation</h2>
+    <p>${dateLabel(state.matchDay)} · ${rounds[0]} · ${euros(entryCost(state))} virtual entry</p>
+    <p>Continue to see the draw. You decide on Saturday whether to pay the entry fee.</p>
+    ${button('opening','Continue · '+dateLabel(day)+(state.hideTraining?' · Match day':' · Optional training'),true)}
+    ${state.hideTraining?'':button('direct','Skip to match')}
+  </section>`
+}
 function home(){
   const fee=entryCost(state)
   const session=state.plan?.[0]
@@ -310,25 +321,28 @@ function home(){
     ${careerMode?`<article>
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
-    <b class="today">Today · ${dateLabel(session?.day??state.matchDay??0)}</b>
+    <b class="today">Today · ${dateLabel(state.openingDay??session?.day??state.matchDay??0)}</b>
     <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
     ${state.match?`<p>Paused · You have ${Number(state.match.board.left[state.match.human])} left against ${escape(state.match.name)}. Resume to finish this fixture.</p>
     ${button('resume','Resume match',true)}
     ${trainingRecord()}`:`
+    ${state.openingDay!=null?openingCard():`
+    ${!complete?`<b id="career-next" tabindex="-1">Next fixture · ${tour[event]} · ${rounds[round]} vs ${next.name} · ${dateLabel(state.matchDay||0)}</b>`:''}
+    ${session?trainingCard(session):''}
     <p>${session?'Complete or skip training to advance to your next date.':'Play your tour fixture and choose Continue after the result to advance the calendar. The Lantern is an optional pub game and keeps the same date.'}</p>
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${!complete?proPanel():''}
     ${trainingRecord()}
-    <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
     ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${proPanel()}${button('season','Start next season')}`:`
-    <small id="career-next" tabindex="-1">Match day · ${dateLabel(state.matchDay||0)}</small>
-    ${session?trainingCard(session):''}
+    <small>Match day · ${dateLabel(state.matchDay||0)}</small>
     ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b><p>${escape(rivalry(state,next.name))}</p>`:slider('base','Tour base average',50)}
     <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
     <b>${fee?'Virtual entry fee · '+euros(fee):'Entry paid · No further fee'}</b>
     <p>Virtual prizes · Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000.</p>
     ${session?'':fee>balance(state)?button('pub-help','Find a free match'):button('career',fee?'Enter '+tour[event]+' · '+euros(fee):'Play '+rounds[round].toLowerCase(),true)}`}
+    `}
+    <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
     ${finances()}`}
     </article></div>`:''}`
 }
@@ -406,6 +420,7 @@ game.oninput=e=>{
 game.onchange=e=>{
   if(e.target.id==='hideTraining'){
     persist({...state,hideTraining:e.target.checked})
+    if(state.openingDay!=null)game.querySelector('[data-opening]').outerHTML=openingCard()
   }
 }
 function advance(el,choice,score){
@@ -430,6 +445,16 @@ game.onclick=e=>{
   const value=id=>Number(document.getElementById(id).value)
   if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
   switch(action){
+    case 'opening':
+    case 'direct':{
+      const card=e.target.closest('[data-opening]')
+      if(!card)return
+      const next=advanceOpening(state,Number(card.dataset.opening),action==='direct')
+      if(next===state)return
+      save(next)
+      game.querySelector('.today').scrollIntoView()
+      return
+    }
     case 'pause':
       if(!careerMode||!m)return
       save(pauseFixture(state))
@@ -511,7 +536,7 @@ game.onclick=e=>{
     }
     case 'season':
       if(pathway(state)?.id&&!confirm('End this season and leave its pro fixtures behind? Earn a new card after your next Irish Tour.'))return
-      save(startSeason(state))
+      save(openSeason(startSeason(state)))
       break
     default:return
   }
@@ -525,7 +550,7 @@ if(careerMode){
     state=withBudget(saved)
     upload=write
     render()
-  },()=>{state=fresh;upload=null},withBudget(fresh),legacy)).catch(()=>{
+  },()=>{state=fresh;upload=null},openSeason(withBudget(fresh)),legacy)).catch(()=>{
     document.querySelector('#sync').textContent='Sign-in unavailable. Reconnect and reload to open Career Mode.'
   })
 }else render()

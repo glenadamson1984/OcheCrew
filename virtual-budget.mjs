@@ -35,7 +35,7 @@ export function post(s,id,label,amount){
 }
 
 export function enter(s,confirmed){
-  if(s.match||s.result||s.plan?.length||s.results.length>=tour.length)return null
+  if(s.openingDay!=null||s.match||s.result||s.plan?.length||s.results.length>=tour.length)return null
   const fee=entryCost(s)
   if(!fee)return s
   if(!confirmed||balance(s)<fee)return null
@@ -69,7 +69,7 @@ export function settleBudget(s){
     const recovered=balance(next)<entryCost(next)&&balance(next)+pubPrize>=entryCost(next)
     const paid=post(next,'pub-'+s.match.pub,'Lantern pub · Win '+s.match.pub,pubPrize)
     if(recovered&&paid!==next){
-      const message={source:'Mick · Manager',title:'Back in the draw',day:s.plan?.[0]?.day??s.matchDay??0,
+      const message={source:'Mick · Manager',title:'Back in the draw',day:s.openingDay??s.plan?.[0]?.day??s.matchDay??0,
         body:'That pub win brings you to €'+balance(paid)+'. You can now afford the '+tour[s.results.length]+' entry. The choice is yours.'}
       return {...paid,inbox:[message,...(paid.inbox||[])]}
     }
