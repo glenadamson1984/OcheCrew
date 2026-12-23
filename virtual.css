@@ -70,3 +70,21 @@ header a:first-child{font-size:21px}
 .mail p{margin:10px 0}
 .mail[open]{max-height:380px;overflow:auto}
 #career-next{scroll-margin-top:20px}
+#trophies{width:min(94%,660px);max-height:88dvh;background:var(--ink);color:var(--cream);border:1px solid var(--line);border-radius:20px;padding:clamp(14px,3vw,26px);overscroll-behavior:contain}
+#trophies::backdrop{background:#031510d9}
+#trophies summary{padding:12px 0;cursor:pointer;font-weight:700}
+#trophies p{font-size:14px}
+.honours,.medals{display:grid;gap:10px;grid-template-columns:repeat(3,1fr);margin:14px 0}
+.honours>div,.medals>div,.unlock{background:#10372f;padding:12px;border:1px solid var(--line);border-radius:12px}
+.honours b,.medals b,.unlock b{display:block}
+.honours b{font-size:22px;overflow-wrap:anywhere}
+.medals .earned,.unlock{background:#334329;border-color:#c3fc8380}
+.medals small,.honours small{font-size:10px;letter-spacing:1px}
+.medals div:not(.earned) small{color:#b1c7be}
+@media(max-width:560px){
+  .medals{grid-template-columns:1fr 1fr}
+  .honours{grid-template-columns:1fr}
+  .honours>div{display:flex;align-items:center;justify-content:space-between}
+  .honours b{font-size:18px}
+  #trophies .stop{align-items:start;flex-direction:column;gap:0}
+}

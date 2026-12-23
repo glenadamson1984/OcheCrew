@@ -1,3 +1,4 @@
+import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining,resolveTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
@@ -92,6 +93,33 @@ game.addEventListener('toggle',e=>{
   label.textContent=label.textContent.replace(/^New · /,'')
   game.querySelector('#unread').textContent=state.inbox.filter(m=>!m.read).length+' unread'
 },true)
+const euros=n=>'€'+n.toLocaleString('en-IE')
+function trophyRoom(){
+  const {seasons,earnings,titles,partial,badges}=cabinet(state)
+  const labels=['Last 8','Last 4','Runner-up','Winner']
+  return `<dialog id="trophies" aria-labelledby="room-title">
+    <div class="row"><h2 id="room-title">Trophy Room</h2>${button('close-room','Close')}</div>
+    <div class="honours">
+      <div><small>Titles</small><b>${titles}</b></div>
+      <div><small>${partial?'Recorded':'Lifetime'}</small><b>${euros(earnings)}</b></div>
+      <div><small>Season ${Number(state.season)}</small><b>${euros(seasons[0].earnings)}</b></div>
+    </div>
+    <p>Irish Tour · Virtual prize money only. No cash value.</p>
+    ${partial?'<p>Some older results are missing. Your lifetime title count is preserved. Earnings cover recorded events only.</p>':''}
+    <h3>Badges · ${badges.filter(b=>b.earned).length} of ${badges.length}</h3>
+    <div class="medals">${badges.map(b=>`<div class="${b.earned?'earned':''}">
+      <small>${b.earned?'★ Earned':'Locked'}</small><b>${b.name}</b><p>${b.rule}</p></div>`).join('')}</div>
+    <h3>Season history</h3>
+    ${seasons.map(s=>`<details ${s.season===state.season?'open':''}>
+      <summary>Season ${s.season} · ${s.wins} won · ${euros(s.earnings)}</summary>
+      ${tour.map((city,i)=>{
+        const place=s.results[i]
+        const status=s.season===state.season?(i===s.results.length?'Current':'Upcoming'):'Unrecorded'
+        return `<div class="stop"><b>${city}</b>${place===undefined?status:labels[place]+' · '+euros(prizes[place])}</div>`
+      }).join('')}
+    </details>`).join('')}
+  </dialog>`
+}
 function home(){
   const session=state.plan?.[0]
   const {results,round,target,season,titles}=state
@@ -113,6 +141,7 @@ function home(){
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
     <b class="today">Today · ${dateLabel(session?.day??state.matchDay??0)}</b>
+    ${button('room','Trophy Room')}
     ${inboxView()}
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${trainingRecord()}
@@ -160,6 +189,7 @@ function summary(r){
     <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
     <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
     <p>${career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
+    ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('home',label,true)}
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
@@ -206,6 +236,15 @@ game.onclick=e=>{
   const m=state.match
   const value=id=>Number(document.getElementById(id).value)
   switch(action){
+    case 'room':{
+      game.querySelector('#trophies')?.remove()
+      game.insertAdjacentHTML('beforeend',trophyRoom())
+      const room=game.querySelector('#trophies')
+      room.onclose=()=>room.remove()
+      room.showModal()
+      return
+    }
+    case 'close-room':return game.querySelector('#trophies').close()
     case 'done':
     case 'skip':
     case 'skipAll':return advance(e.target,action)
@@ -223,7 +262,10 @@ game.onclick=e=>{
     case 'undo':return save({...state,match:{...m,board:m.previous,previous:null}})
     case 'accept':{
       const next=settle(state)
-      if(next.result?.award===prizes[3])next.titles++
+      if(next.result?.event!==undefined){
+        if(next.result.award===prizes[3])next.titles++
+        next.result.unlocks=newlyEarned(state,next)
+      }
       save(next)
       break
     }
@@ -236,7 +278,7 @@ game.onclick=e=>{
       if(career)return game.querySelector('.banner').scrollIntoView()
       break
     }
-    case 'season':save({...state,season:state.season+1,matchDay:(state.matchDay||0)+7,target:null,results:[]});break
+    case 'season':save(startSeason(state));break
     default:return
   }
   window.scrollTo(0,0)
