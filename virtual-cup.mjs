@@ -25,7 +25,7 @@ export function startTie(state){
   return {...state,match:nextLeg({...state.players[1],start,goal,wins:[0,0]})}
 }
 
-function simulate(a,b,goal,random){
+export function simulate(a,b,goal,random){
   const wins=[0,0]
   const chance=1/(1+Math.exp((b.average-a.average)/12))
   while(Math.max(...wins)<goal)wins[random()<chance?0:1]++

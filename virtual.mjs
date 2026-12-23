@@ -1,3 +1,4 @@
+import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
@@ -6,8 +7,10 @@ import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {tour,rounds,prizes,fixture,nextLeg,play,settle} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
-const cupMode=new URLSearchParams(location.search).get('mode')==='cup'
-const key=cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.v1'
+const mode=new URLSearchParams(location.search).get('mode')
+const leagueMode=mode==='league'
+const cupMode=mode==='cup'
+const key=leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.v1'
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
 let state=fresh
 function warning(){
@@ -124,6 +127,49 @@ function trophyRoom(){
 }
 const hubLink='<a href="/virtual.html">Back to Virtual</a>'
 const cupLink='<a class="cup-link" href="/virtual.html?mode=cup">Tournaments</a>'
+const leagueLink='<a class="league-link" href="/virtual.html?mode=league">Virtual Leagues</a>'
+function leagueView(){
+  const {archive=[],fixtures,results,players,goal,start}=state
+  const history=archive.length?`<details><summary>Previous seasons · ${archive.length}</summary>
+    ${archive.map((r,i)=>`<p>Season ${i+1} · #${Number(r.rank)} · ${Number(r.won)}/7 wins · ${Number(r.start)} · First to ${Number(r.goal)} · CPU base ${Number(r.pace)}</p>`).reverse().join('')}
+    </details>`:''
+  const title=`<small>Virtual Leagues · Season ${archive.length+1}</small>`
+  if(!fixtures)return `<section class="match panel">${title}<h2>Seven weeks at the oche</h2>
+    <p>Play seven rivals once each, at your pace. Your result settles each week and the other three matches are simulated. This league has its own save and standings.</p>
+    ${slider('pace','CPU base average',state.quick)}
+    <p>Rivals vary by up to five points either side.</p>
+    <div class="fields">${select('start','Game',[301,501],start)}${select('goal','First to (legs)',[1,2,3],goal)}</div>
+    ${button('league-create','Draw fixtures',true)}${history}${hubLink}</section>`
+  const week=results.length
+  const table=standings(state)
+  const player=table.find(r=>r.id===0)
+  const next=fixtures[week]
+  const rival=next&&players[next[0][1]]
+  const champions=table.filter(r=>r.rank===1).map(r=>escape(r.name))
+  return `<section class="match panel">
+    ${title}
+    <progress aria-label="Weeks played" max="7" value="${week}"></progress>
+    ${next?`<h2>Week ${week+1} · ${escape(rival.name)}</h2>
+      <p>CPU target ${Number(rival.average)} · ${Number(start)} · First to ${Number(goal)}</p>
+      ${button('league-play','Play week '+(week+1),true)}`:
+      `<div class="unlock"><small>Final position · #${player.rank}</small>
+      <h2>${champions.length>1?'Joint champions':'Champion'} · ${champions.join(', ')}</h2></div>
+      ${button('league-next','Archive and start next season',true)}`}
+    ${week?`<p>Week ${week} · You ${escape(results[week-1][0].join(' – '))} ${escape(players[fixtures[week-1][0][1]].name)}</p>`:''}
+    ${hubLink}
+    <table class="ladder"><caption>Standings · ${week} of 7 played</caption>
+      <thead><tr><th>#</th><th>Player</th><th>W</th><th>L</th><th>+/−</th><th>Pts</th></tr></thead>
+      <tbody>${table.map(r=>`<tr class="${r.id===0?'current':''}"><td>${week?r.rank:'–'}</td><th scope="row">${escape(r.name)}</th><td>${r.won}</td><td>${week-r.won}</td><td>${r.diff}</td><td>${r.points}</td></tr>`).join('')}</tbody>
+    </table>
+    <p>Two points per win. Ties go to leg difference, then legs won. Identical records share a place.</p>
+    <h2>Fixtures &amp; results</h2>
+    ${fixtures.map((pairs,i)=>`<details ${i===week-1?'open':''}>
+      <summary>Week ${i+1} · ${i<week?'Results':escape(players[pairs[0][1]].name)}</summary>
+      ${pairs.map(([a,b],j)=>`<div class="tie"><b>${escape(players[a].name)}</b><span>${results[i]?escape(results[i][j].join(' – ')):'v'}</span><b>${escape(players[b].name)}</b></div>`).join('')}
+    </details>`).join('')}
+    ${history}
+    ${next?button('league-reset','Discard current season'):''}</section>`
+}
 function bracket(){
   if(!state.size)return `<section class="match panel">
     <small>Standalone knockout</small><h1>Tournaments</h1>
@@ -165,7 +211,9 @@ function home(){
     <p>Straight in · Double out<br>You start, then alternate each leg.</p>
     ${button('quick','Start quick match',true)}
     <div class="cup-entry"><small>Standalone knockout</small><h2>${cupLink}</h2>
-    <p>Choose a 4, 8 or 16-player draw or resume your saved bracket.</p></div></article>
+    <p>Choose a 4, 8 or 16-player draw or resume your saved bracket.</p></div>
+    <div class="cup-entry"><small>Full season</small><h2>${leagueLink}</h2>
+    <p>Face seven rivals, follow the weekly results and climb the table.</p></div></article>
     <article>
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
@@ -190,7 +238,7 @@ function matchView(m){
   const route=checkout(board.left[human])
   const players=['You',escape(m.name)]
   return `<section class="match panel">
-    <small>${cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    <small>${leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
@@ -205,7 +253,7 @@ function matchView(m){
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
     <p>Undo removes your visit and the CPU reply. Close the page to resume here later.</p>
-    ${cupMode?hubLink:cupLink}
+    ${cupMode||leagueMode?hubLink:cupLink+leagueLink}
     </section>`
 }
 function summary(r){
@@ -224,7 +272,7 @@ function summary(r){
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
 function render(){
-  game.innerHTML=state.match?matchView(state.match):cupMode?bracket():state.result?summary(state.result):home()
+  game.innerHTML=state.match?matchView(state.match):leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
 }
 function score(raw,zero=false){
   const field=game.querySelector('input')
@@ -266,6 +314,13 @@ game.onclick=e=>{
   const m=state.match
   const value=id=>Number(document.getElementById(id).value)
   switch(action){
+    case 'league-create':save(newLeague(state.archive||[],value('pace'),value('start'),value('goal')));break
+    case 'league-play':save(playWeek(state));break
+    case 'league-next':save(archiveLeague(state));break
+    case 'league-reset':
+      if(!confirm('Discard this season’s fixtures and scores? Past seasons stay saved.'))return
+      save({...fresh,archive:state.archive,quick:state.pace,start:state.start,goal:state.goal})
+      break
     case 'draw':save(drawCup(value('size'),value('pace'),value('start'),value('goal')));break
     case 'tie':save(startTie(state));break
     case 'reset-cup':
@@ -297,6 +352,7 @@ game.onclick=e=>{
     case 'zero':return score('0',true)
     case 'undo':return save({...state,match:{...m,board:m.previous,previous:null}})
     case 'accept':{
+      if(leagueMode){save(confirmWeek(state));break}
       if(cupMode){save(confirmTie(state));break}
       const next=settle(state)
       if(next.result?.event!==undefined){
@@ -307,7 +363,7 @@ game.onclick=e=>{
       break
     }
     case 'leave':
-      if(confirm(cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
+      if(confirm(leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
     case 'home':{
       const career=state.result?.event!==undefined
