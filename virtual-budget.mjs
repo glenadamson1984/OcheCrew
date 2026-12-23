@@ -29,7 +29,7 @@ export function entryCost(s){
   return s.ledger.some(row=>row.id===entryKey(s))?0:fees[s.results.length]
 }
 
-function post(s,id,label,amount){
+export function post(s,id,label,amount){
   if(s.ledger.some(row=>row.id===id)||balance(s)+amount<0)return s
   return {...s,ledger:[...s.ledger,{id,label,amount}]}
 }

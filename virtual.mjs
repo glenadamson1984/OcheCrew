@@ -1,3 +1,4 @@
+import {pathway,startPro,settlePro} from './virtual-school.mjs'
 import {withBudget,balance,entryCost,enter,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
@@ -80,6 +81,7 @@ function trainingRecord(){
 function inboxView(){
   const messages=state.inbox||[]
   const key=[state.season,state.results.length,state.round].join('-')
+  const proNext=pathway(state)?.id
   const unread=messages.filter(m=>!m.read).length
   return `<details class="mail">
     <summary>Career inbox · <span id="unread">${unread} unread</span></summary>
@@ -88,6 +90,7 @@ function inboxView(){
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b></summary>
       <p>${escape(m.body)}</p>
+      ${proNext&&m.proNext===proNext?'<a href="#pro-next">View next pro fixture</a>':''}
       ${m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
     </details>`).join('')}
   </details>`
@@ -140,6 +143,7 @@ function trophyRoom(){
     <h3>Badges · ${badges.filter(b=>b.earned).length} of ${badges.length}</h3>
     <div class="medals">${badges.map(b=>`<div class="${b.earned?'earned':''}">
       <small>${b.earned?'★ Earned':'Locked'}</small><b>${b.name}</b><p>${b.rule}</p></div>`).join('')}</div>
+    ${proRecord(state.proHistory)}
     <h3>Season history</h3>
     ${seasons.map(s=>`<details ${s.season===state.season?'open':''}>
       <summary>Season ${s.season} · ${s.wins} won · ${euros(s.earnings)}</summary>
@@ -234,6 +238,31 @@ function finances(){
     <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} or try again. Your tour date stays put.</p>
   </section>`
 }
+function proPanel(){
+  const p=pathway(state)
+  if(!p)return '<p>Finish all four Irish Tour events to unlock free Qualifying School. Two wins earn a tour card.</p>'
+  return `<section class="training" id="pro-next" tabindex="-1">
+    <small>Season ${Number(state.season)} · Road to the world title</small>
+    <h2>${p.title||'World champion!'}</h2>
+    ${p.stage<3?`<b>Trial ${p.attempt} · ${p.wins} won · ${p.losses} lost</b>
+    <p>Win twice before two losses to earn a season tour card. After two losses, retry free.</p>`:
+    '<b>Tour card earned · Season '+Number(state.season)+'</b>'}
+    ${p.id?`<p>Win the Pro Masters to unlock the World Championship. Lose there and retry from the semi-final. All entries are free.</p>
+    <b>${escape(p.name)} · CPU target ${p.average}</b>
+    <p>501 · First to ${p.goal} · ${p.award?'Win €'+p.award+' in virtual funds':'No prize money'}. These matches stay outside Irish Tour rankings.</p>
+    ${button('pro','Play · '+dateLabel(p.day),true)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}
+    ${proRecord(p.games)}
+  </section>`
+}
+
+function proRecord(games=[]){
+  if(!games.length)return ''
+  const wins=stage=>games.filter(g=>g.stage===stage&&g.won).length
+  return `<details><summary>Pro record · Masters wins ${wins(3)} · World titles ${wins(5)}</summary>
+    <p>Virtual prizes · ${euros(games.reduce((sum,g)=>sum+Number(g.award),0))}</p>
+    ${games.slice().reverse().map(g=>`<p>S${Number(g.season)} · ${dateLabel(g.day)} · ${escape(g.title)}<br>You ${escape(g.wins.join('–'))} ${escape(g.name)}</p>`).join('')}
+  </details>`
+}
 function home(){
   const fee=entryCost(state)
   const session=state.plan?.[0]
@@ -264,9 +293,10 @@ function home(){
     ${inboxView()}
     ${finances()}
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
+    ${!complete?proPanel():''}
     ${trainingRecord()}
     <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
-    ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${button('season','Start next season',true)}`:`
+    ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${proPanel()}${button('season','Start next season')}`:`
     <small id="career-next" tabindex="-1">Match day · ${dateLabel(state.matchDay||0)}</small>
     ${session?trainingCard(session):''}
     ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b><p>${escape(rivalry(state,next.name))}</p>`:slider('base','Tour base average',50)}
@@ -282,7 +312,7 @@ function matchView(m){
   const route=checkout(board.left[human])
   const players=['You',escape(m.name)]
   return `<section class="match panel">
-    <small>${m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    <small>${m.pro?escape(m.title):m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
@@ -301,6 +331,10 @@ function matchView(m){
     </section>`
 }
 function summary(r){
+  if(r.pro)return `<section class="match panel"><small>Virtual News · ${dateLabel(state.matchDay)}</small>
+    <h2>${escape(r.title)}</h2><p>${escape(r.body)}</p>
+    <b>Career balance · ${euros(balance(state))}</b>
+    ${button('home','Return to career',true)}</section>`
   const career=r.event!==undefined
   const calendar=scheduleTraining(state)
   const nextDay=calendar.plan?.[0]?.day??calendar.matchDay
@@ -387,6 +421,7 @@ game.onclick=e=>{
     case 'done':
     case 'skip':
     case 'skipAll':return advance(e.target,action)
+    case 'pro':save(startPro(state));break
     case 'pub-help':return game.querySelector('[data-action=pub]').focus()
     case 'pub':save(pubMatch(state));break
     case 'quick':
@@ -408,6 +443,7 @@ game.onclick=e=>{
     case 'zero':return score('0',true)
     case 'undo':return save({...state,match:{...m,board:m.previous,previous:null}})
     case 'accept':{
+      if(m?.pro){save(settlePro(state));break}
       if(leagueMode){save(confirmWeek(state));break}
       if(cupMode){save(confirmTie(state));break}
       const next=settleBudget(state)
@@ -421,12 +457,17 @@ game.onclick=e=>{
       if(confirm(leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
     case 'home':{
+      const pro=state.result?.pro
       const career=state.result?.event!==undefined
       save(continueTour(state))
+      if(pro)return game.querySelector('#pro-next').scrollIntoView()
       if(career)return game.querySelector('.banner').scrollIntoView()
       break
     }
-    case 'season':save(startSeason(state));break
+    case 'season':
+      if(pathway(state)?.id&&!confirm('End this season and leave its pro fixtures behind? Earn a new card after your next Irish Tour.'))return
+      save(startSeason(state))
+      break
     default:return
   }
   window.scrollTo(0,0)

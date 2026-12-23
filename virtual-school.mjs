@@ -1,0 +1,69 @@
+import {tour,nextLeg,settle} from './virtual-game.mjs'
+import {post} from './virtual-budget.mjs'
+
+const stages=[
+  ['Qualifying School','Tess Nolan',4,1,0],
+  ['Qualifying School','Conor Reed',6,1,0],
+  ['Qualifying School','Ava Doyle',8,1,0],
+  ['Pro Masters','Remi Laurent',10,2,500],
+  ['World Championship · Semi-final','Luca Moss',12,2,0],
+  ['World Championship · Final','Zara King',14,3,2000]
+]
+
+// Derive the next fixture from confirmed matches. A failed qualifier resets
+// only the trial. A lost world final sends the player back to the semi.
+export function pathway(state){
+  if(state.results.length!==tour.length)return null
+  const games=(state.proHistory||[]).filter(g=>g.season===state.season)
+  let wins=0,losses=0,attempt=1,stage=0
+  for(const g of games){
+    if(stage<3){
+      if(g.won)wins++
+      else losses++
+      if(losses===2){
+        attempt++
+        wins=losses=0
+      }
+      stage=wins===2?3:wins+losses
+    }else if(g.won)stage++
+    else if(stage===5)stage=4
+  }
+  const progress={stage,wins,losses,attempt,games}
+  if(stage===6)return progress
+  const [title,name,offset,goal,award]=stages[stage]
+  return {...progress,title,name,goal,award,average:Math.min(110,(state.target||50)+offset),
+    day:(state.matchDay||0)+7,id:'pro-'+state.season+'-'+games.length}
+}
+
+export function startPro(state){
+  const p=pathway(state)
+  if(!p?.id||state.match||state.result)return state
+  const {name,average,goal,id,title}=p
+  return {...state,match:nextLeg({name,average,goal,pro:id,title,start:501,wins:[0,0]})}
+}
+
+export function settlePro(state){
+  const p=pathway(state)
+  if(!p?.id||p.id!==state.match?.pro||!state.match.board.left.includes(0))return state
+  const next=settle(state)
+  if(next.match)return next
+  const r=next.result
+  const award=r.won?p.award:0
+  const record={...r,id:p.id,season:state.season,stage:p.stage,day:p.day,title:p.title,award}
+  next.matchDay=p.day
+  next.proHistory=[...(state.proHistory||[]),record]
+  const after=pathway(next)
+  const card=p.stage<3&&after.stage===3
+  const title=after.stage===6?'World champion!':card?'Tour card secured!':
+    after.attempt>p.attempt?'A fresh trial awaits':r.won?'Victory over '+r.name:r.name+' wins the match'
+  const detail=after.stage===6?'Your world title is in the Trophy Room.':
+    card?'Your card unlocks the Pro Masters for this season.':
+    after.attempt>p.attempt?'Two losses end this trial. Retry for free with a clean slate.':
+    after.stage<3?'Trial '+after.attempt+' · '+after.wins+' won, '+after.losses+' lost. Two wins earn a card.':
+    'Next up · '+after.title+' against '+after.name+'.'
+  const body=p.title+' · You '+r.wins.join('–')+' '+r.name+'. '+detail+
+    (award?' You earned €'+award+' in virtual funds.':'')
+  next.result={...r,pro:true,title,body}
+  next.inbox=[{source:'Virtual News',title,body,day:p.day,proNext:after.id},...(state.inbox||[])]
+  return award?post(next,p.id,'S'+state.season+' · '+p.title,award):next
+}
