@@ -1,7 +1,7 @@
 import {guide} from './guided-drills.mjs'
 import {pathway,startPro,settlePro} from './virtual-school.mjs'
 import {withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
-import {rankings} from './virtual-rankings.mjs'
+import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
@@ -93,6 +93,19 @@ function trainingRecord(){
     ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>`).join('')}
   </details>`
 }
+function drawView({season,event}){
+  const results=season===state.season?state.results:state.archives?.[season]
+  const place=results?.[event]
+  if(!Number.isInteger(event)||!tour[event]||!Number.isInteger(place)||place<0||place>3)return ''
+  const stages=eventDraw(state,season,event,place)
+  return `<details class="event-draw">
+    <summary>Full draw · ${tour[event]} · Season ${Number(season)}</summary>
+    <p>Winners listed first. Matches between fictional rivals are simulated.</p>
+    ${stages.map((ties,i)=>`<h4>${rounds[i]}</h4>
+      ${ties.map(t=>`<p>${t.simulated?'':'<small>Your match</small> '}<b>${escape(t.winner)}</b> ${escape(t.score??'beat')} ${escape(t.loser)}</p>`).join('')}`).join('')}
+    <p>🏆 ${escape(stages[2][0].winner)} · ${euros(prizes[3])} virtual prize</p>
+  </details>`
+}
 function inboxView(){
   const messages=state.inbox||[]
   const key=[state.season,state.results.length,state.round].join('-')
@@ -105,6 +118,7 @@ function inboxView(){
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b></summary>
       <p>${escape(m.body)}</p>
+      ${m.draw?drawView(m.draw):''}
       ${Number.isInteger(m.drillId)&&drills[m.drillId]?`<p><a href="/darts-practice.html?drill=${m.drillId}#standalone">Practise ${drills[m.drillId].name.toLowerCase()} separately</a></p>`:''}
       ${!state.paused&&proNext&&m.proNext===proNext?'<a href="#pro-next">View next pro fixture</a>':''}
       ${!state.paused&&m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
@@ -140,6 +154,7 @@ function rankingView(){
     <tbody>${rows.map(r=>`<tr class="${r.name==='You'?'current':''}"><td>${r.rank??'–'}</td><th scope="row">${escape(r.name)}</th><td>${movement(r.change)}</td><td>${euros(r.total)}</td></tr>`).join('')}</tbody></table>
     ${events.map(({season,event,awards})=>`<details>
       <summary>S${Number(season)} · ${tour[event]} · ${euros(awards.You)}</summary>
+      ${drawView({season,event})}
       ${Object.entries(awards).sort((a,b)=>b[1]-a[1]).map(([name,n])=>`<div class="stop"><b>${escape(name)}</b>${euros(n)}</div>`).join('')}
     </details>`).join('')}
   </dialog>`
@@ -393,6 +408,7 @@ function summary(r){
     <p>${r.pub?(r.won?'Virtual prize · '+euros(pubPrize):'No entry fee lost. Try again anytime.'):career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
     ${career?`<p>${escape(reaction(state,r))}</p>`:''}
     ${career||r.pub?`<b>Career balance · ${euros(balance(state))}</b>`:''}
+    ${career&&r.award?drawView({season:state.season,event:r.event}):''}
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('home',label,true)}

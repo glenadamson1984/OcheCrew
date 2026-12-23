@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {eventPayouts,rankings} from '../virtual-rankings.mjs'
+import {eventPayouts,rankings,eventDraw} from '../virtual-rankings.mjs'
 import {fixture,prizes} from '../virtual-game.mjs'
 
 test('all draws pay the correct prize pool and honour actual head-to-head wins and losses',()=>{
@@ -38,4 +38,36 @@ test('legacy missing results are excluded and no awards are written by viewing',
   assert.equal(r.partial,true)
   assert.equal(r.player.total,250)
   assert.deepEqual(state,copy)
+})
+
+test('each complete bracket preserves the player route, scores and ranking prizes',()=>{
+  for(let season=1;season<=12;season++)for(let event=0;event<4;event++)for(let place=0;place<=3;place++){
+    const history=[]
+    for(let round=0;round<=Math.min(place,2);round++){
+      const won=round<place
+      history.push({season,event,round,won,name:fixture(event,round,50).name,wins:won?[2,0]:[1,2]})
+    }
+    const state={season,history}
+    const stages=eventDraw(state,season,event,place)
+    assert.deepEqual(stages.map(t=>t.length),[4,2,1])
+    assert.deepEqual(eventDraw(JSON.parse(JSON.stringify(state)),season,event,place),stages)
+    const awards=eventPayouts(season,event,place)
+    for(const [i,ties] of stages.entries()){
+      const field=ties.flatMap(t=>[t.winner,t.loser])
+      assert.equal(new Set(field).size,field.length)
+      if(i)assert.deepEqual(field,stages[i-1].map(t=>t.winner))
+      for(const t of ties){
+        assert.equal(awards[t.loser],prizes[i])
+        assert.ok(awards[t.winner]>awards[t.loser])
+        if(t.simulated)assert.match(t.score,/^2–[01]$/)
+        else{
+          assert.equal(t.score,history[i].won?'2–0':'2–1')
+          assert.equal(t.winner,history[i].won?'You':history[i].name)
+          assert.equal(t.loser,history[i].won?history[i].name:'You')
+        }
+      }
+    }
+    assert.equal(stages.flat().filter(t=>!t.simulated).length,history.length)
+    assert.deepEqual(eventDraw({},season,event,place).flat().filter(t=>!t.simulated).map(t=>t.score),history.map(()=>null))
+  }
 })

@@ -54,3 +54,40 @@ export function rankings(state){
   }
   return {rows,events,partial,player:rows.find(r=>r.name==='You')}
 }
+
+// Build the draw backwards from the existing prize allocation. Pair each
+// winner with a loser from that round, reserving the player's actual route.
+export function eventDraw(state,season,event,place){
+  const awards=eventPayouts(season,event,place)
+  const byPlace=i=>Object.keys(awards).filter(name=>awards[name]===prizes[i])
+  let winners=byPlace(3)
+  const stages=[]
+  for(let round=2;round>=0;round--){
+    const losers=byPlace(round)
+    if(round<=place){
+      const rival=fixture(event,round,0).name
+      const winner=place===round?rival:'You'
+      const loser=place===round?'You':rival
+      const index=winners.indexOf(winner)
+      const other=losers.indexOf(loser)
+      ;[losers[index],losers[other]]=[losers[other],losers[index]]
+    }
+    const ties=winners.map((winner,i)=>{
+      const loser=losers[i]
+      const simulated=winner!=='You'&&loser!=='You'
+      if(simulated){
+        const seed=season*13+event*7+round*3+rivals.indexOf(winner)*5+rivals.indexOf(loser)
+        return {winner,loser,simulated,score:seed%5<3?'2–1':'2–0'}
+      }
+      const result=state.result?.event===event&&season===state.season&&state.result.round===round?
+        state.result:state.history?.find(g=>g.season===season&&g.event===event&&g.round===round)
+      const expected=winner==='You'?loser:winner
+      const wins=result?.name===expected&&result.won===(winner==='You')?result.wins:null
+      const score=Array.isArray(wins)&&wins.length===2?[...wins].sort((a,b)=>b-a).join('–'):null
+      return {winner,loser,simulated,score}
+    })
+    stages.unshift(ties)
+    winners=ties.flatMap(t=>[t.winner,t.loser])
+  }
+  return stages
+}

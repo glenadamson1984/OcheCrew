@@ -1,3 +1,4 @@
+import {eventDraw} from './virtual-rankings.mjs'
 import {tour,rounds,fixture,rivalStyle} from './virtual-game.mjs'
 import {dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
@@ -52,8 +53,18 @@ function report(state,r){
   const score='You '+r.wins.join('–')+' '+r.name+'. '
   const outcome=r.award?'You earned €'+r.award+' in virtual prize money.':
     'You’re through to the '+rounds[r.round+1].toLowerCase()+'.'
-  return {source:'Virtual News',title:headline,day:state.matchDay||0,
+  const story={source:'Virtual News',title:headline,day:state.matchDay||0,
     body:event+' · '+rounds[r.round]+'. '+score+outcome+' '+reaction(state,r)}
+  const place=state.results[r.event]
+  if(r.award&&Number.isInteger(place)){
+    story.draw={season:state.season,event:r.event}
+    if(place<2){
+      const final=eventDraw(state,state.season,r.event,place)[2][0]
+      story.body+=' Simulated final · '+final.winner+' beat '+final.loser+' '+final.score+'.'
+      if(final.winner===r.name)story.body+=' You went out to the eventual champion.'
+    }
+  }
+  return story
 }
 
 // Record the finished fixture and deliver the new draw together on Continue.
