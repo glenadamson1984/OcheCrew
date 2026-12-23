@@ -1,3 +1,4 @@
+import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining,resolveTraining} from './virtual-calendar.mjs'
@@ -5,7 +6,8 @@ import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {tour,rounds,prizes,fixture,nextLeg,play,settle} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
-const key='ochecrew.virtual.v1'
+const cupMode=new URLSearchParams(location.search).get('mode')==='cup'
+const key=cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.v1'
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
 let state=fresh
 function warning(){
@@ -120,6 +122,31 @@ function trophyRoom(){
     </details>`).join('')}
   </dialog>`
 }
+const hubLink='<a href="/virtual.html">Back to Virtual</a>'
+const cupLink='<a class="cup-link" href="/virtual.html?mode=cup">Tournaments</a>'
+function bracket(){
+  if(!state.size)return `<section class="match panel">
+    <small>Standalone knockout</small><h1>Tournaments</h1>
+    <p>Choose your field. Lose once and you’re out. Other results are simulated. Your Irish Tour stays untouched.</p>
+    <label>Competition<select id="size">${Object.entries(cups).map(([n,name])=>`<option value="${n}">${name} · ${n} players</option>`).join('')}</select></label>
+    ${slider('pace','CPU base average',state.quick)}
+    <p>Rivals vary by up to five points either side.</p>
+    <div class="fields">${select('start','Game',[301,501],state.start)}${select('goal','First to (legs)',[1,2,3],state.goal)}</div>
+    ${button('draw','Make the draw',true)}${hubLink}</section>`
+  const {size,players,results,start,goal,champion}=state
+  const rows=ties=>ties.map(({a,b,wins})=>`<div class="tie"><b>${escape(a)}</b><span>${wins?escape(wins.join(' – ')):'v'}</span><b>${escape(b)}</b></div>`).join('')
+  const pending=[]
+  for(let i=0;i+1<players.length;i+=2)pending.push({a:players[i].name,b:players[i+1].name})
+  return `<section class="match panel">
+    <small>Tournaments · ${Number(start)} · First to ${Number(goal)}</small><h2>${escape(cups[size])}</h2>
+    ${champion?`<div class="unlock"><small>Champion</small><h2>${escape(champion)}</h2></div>`:
+    `<p>Next opponent · ${escape(players[1].name)} · Target ${Number(players[1].average)}</p>
+    ${button('tie','Play '+stage(players.length).toLowerCase(),true)}`}
+    ${hubLink}
+    ${pending.length?`<div><small>${stage(players.length)} draw</small>${rows(pending)}</div>`:''}
+    ${results.slice().reverse().map(ties=>`<div><small>${stage(ties.length*2)} results</small>${rows(ties)}</div>`).join('')}
+    ${button('reset-cup',champion?'New tournament':'Discard draw')}</section>`
+}
 function home(){
   const session=state.plan?.[0]
   const {results,round,target,season,titles}=state
@@ -136,7 +163,9 @@ function home(){
     ${slider('pace','CPU average',state.quick)}
     <div class="fields">${select('start','Game',[301,501],state.start)}${select('goal','First to (legs)',[1,2,3,5],state.goal)}</div>
     <p>Straight in · Double out<br>You start, then alternate each leg.</p>
-    ${button('quick','Start quick match',true)}</article>
+    ${button('quick','Start quick match',true)}
+    <div class="cup-entry"><small>Standalone knockout</small><h2>${cupLink}</h2>
+    <p>Choose a 4, 8 or 16-player draw or resume your saved bracket.</p></div></article>
     <article>
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
@@ -161,7 +190,7 @@ function matchView(m){
   const route=checkout(board.left[human])
   const players=['You',escape(m.name)]
   return `<section class="match panel">
-    <small>${m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    <small>${cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
@@ -176,6 +205,7 @@ function matchView(m){
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
     <p>Undo removes your visit and the CPU reply. Close the page to resume here later.</p>
+    ${cupMode?hubLink:cupLink}
     </section>`
 }
 function summary(r){
@@ -194,7 +224,7 @@ function summary(r){
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
 function render(){
-  game.innerHTML=state.match?matchView(state.match):state.result?summary(state.result):home()
+  game.innerHTML=state.match?matchView(state.match):cupMode?bracket():state.result?summary(state.result):home()
 }
 function score(raw,zero=false){
   const field=game.querySelector('input')
@@ -236,6 +266,12 @@ game.onclick=e=>{
   const m=state.match
   const value=id=>Number(document.getElementById(id).value)
   switch(action){
+    case 'draw':save(drawCup(value('size'),value('pace'),value('start'),value('goal')));break
+    case 'tie':save(startTie(state));break
+    case 'reset-cup':
+      if(!confirm('Replace this bracket and its results? Your career stays saved.'))return
+      save({...fresh,quick:state.pace,start:state.start,goal:state.goal})
+      break
     case 'room':{
       game.querySelector('#trophies')?.remove()
       game.insertAdjacentHTML('beforeend',trophyRoom())
@@ -261,6 +297,7 @@ game.onclick=e=>{
     case 'zero':return score('0',true)
     case 'undo':return save({...state,match:{...m,board:m.previous,previous:null}})
     case 'accept':{
+      if(cupMode){save(confirmTie(state));break}
       const next=settle(state)
       if(next.result?.event!==undefined){
         if(next.result.award===prizes[3])next.titles++
@@ -270,7 +307,7 @@ game.onclick=e=>{
       break
     }
     case 'leave':
-      if(confirm('Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
+      if(confirm(cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
     case 'home':{
       const career=state.result?.event!==undefined
@@ -284,3 +321,7 @@ game.onclick=e=>{
   window.scrollTo(0,0)
 }
 render()
+
+window.addEventListener('pageshow',event=>{
+  if(event.persisted)location.reload()
+})
