@@ -1,3 +1,4 @@
+import {continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining,resolveTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {tour,rounds,prizes,fixture,nextLeg,play,settle} from './virtual-game.mjs'
@@ -66,6 +67,31 @@ function trainingRecord(){
     ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>`).join('')}
   </details>`
 }
+function inboxView(){
+  const messages=state.inbox||[]
+  const key=[state.season,state.results.length,state.round].join('-')
+  const unread=messages.filter(m=>!m.read).length
+  return `<details class="mail">
+    <summary>Career inbox · <span id="unread">${unread} unread</span></summary>
+    ${messages.length?'':'<p>Your manager’s updates and Virtual News reports arrive after your first tour match.</p>'}
+    ${messages.map((m,i)=>`<details data-message="${i}">
+      <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
+        <b>${escape(m.title)}</b></summary>
+      <p>${escape(m.body)}</p>
+      ${m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
+    </details>`).join('')}
+  </details>`
+}
+game.addEventListener('toggle',e=>{
+  const el=e.target
+  if(!el.open||!el.matches('[data-message]')||!game.contains(el))return
+  const next=readMessage(state,Number(el.dataset.message))
+  if(next===state)return
+  persist(next)
+  const label=el.querySelector('small')
+  label.textContent=label.textContent.replace(/^New · /,'')
+  game.querySelector('#unread').textContent=state.inbox.filter(m=>!m.read).length+' unread'
+},true)
 function home(){
   const session=state.plan?.[0]
   const {results,round,target,season,titles}=state
@@ -86,13 +112,15 @@ function home(){
     <article>
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
+    <b class="today">Today · ${dateLabel(session?.day??state.matchDay??0)}</b>
+    ${inboxView()}
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${trainingRecord()}
     <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
     ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${button('season','Start next season',true)}`:`
-    <small>Match day · ${dateLabel(state.matchDay||0)}</small>
+    <small id="career-next" tabindex="-1">Match day · ${dateLabel(state.matchDay||0)}</small>
     ${session?trainingCard(session):''}
-    ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b>`:slider('base','Tour base average',50)}
+    ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b><p>${escape(rivalry(state,next.name))}</p>`:slider('base','Tour base average',50)}
     <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
     <details><summary>Virtual prize breakdown</summary>Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000. No cash value.</details>
     ${session?'':button('career',target?'Play '+rounds[round].toLowerCase()+'':'Enter Galway Harbour Cup',true)}`}
@@ -202,7 +230,12 @@ game.onclick=e=>{
     case 'leave':
       if(confirm('Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
-    case 'home':save({...scheduleTraining(state),result:null});break
+    case 'home':{
+      const career=state.result?.event!==undefined
+      save(continueTour(state))
+      if(career)return game.querySelector('.banner').scrollIntoView()
+      break
+    }
     case 'season':save({...state,season:state.season+1,matchDay:(state.matchDay||0)+7,target:null,results:[]});break
     default:return
   }

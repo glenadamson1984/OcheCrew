@@ -61,3 +61,12 @@ header a:first-child{font-size:21px}
 .preference{display:flex;align-items:center;gap:10px;font-size:14px}
 .preference input{width:20px;min-height:20px;accent-color:var(--lime)}
 @media(max-width:720px){.grid.planned article:last-child{order:-1}}
+.today{font-size:20px;letter-spacing:-.5px}
+.mail{background:var(--ink);padding:13px 16px;border-radius:14px}
+.mail summary{cursor:pointer;font-weight:700}
+.mail details{padding:12px 0;border-top:1px solid var(--line);margin-top:10px}
+.mail small{font-size:11px;letter-spacing:1px}
+.mail b{display:block;margin-top:4px}
+.mail p{margin:10px 0}
+.mail[open]{max-height:380px;overflow:auto}
+#career-next{scroll-margin-top:20px}
