@@ -43,6 +43,15 @@ function show(){
 }
 
 drills.forEach((d,i)=>picker.add(new Option(d.name,i)))
+const requested=new URLSearchParams(location.search).get('drill')
+const fromCareer=drills.some((_,i)=>String(i)===requested)
+if(fromCareer){
+  active=Number(requested)
+  const back=document.createElement('a')
+  back.href='/virtual.html?mode=career'
+  back.textContent='Return to Career Mode'
+  panel.append(document.createElement('br'),back)
+}
 picker.value=String(active)
 picker.onchange=()=>{
   active=Number(picker.value)
@@ -50,5 +59,5 @@ picker.onchange=()=>{
   show()
 }
 panel.hidden=false
-panel.open=data[active].attempts.length>0
+panel.open=fromCareer||data[active].attempts.length>0
 show()

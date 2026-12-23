@@ -5,8 +5,8 @@ import {rankings} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {dateLabel,drills,scores,scheduleTraining,resolveTraining} from './virtual-calendar.mjs'
+import {reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
 
@@ -105,6 +105,7 @@ function inboxView(){
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b></summary>
       <p>${escape(m.body)}</p>
+      ${Number.isInteger(m.drillId)&&drills[m.drillId]?`<p><a href="/darts-practice.html?drill=${m.drillId}#standalone">Practise ${drills[m.drillId].name.toLowerCase()} separately</a></p>`:''}
       ${!state.paused&&proNext&&m.proNext===proNext?'<a href="#pro-next">View next pro fixture</a>':''}
       ${!state.paused&&m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
     </details>`).join('')}
@@ -424,9 +425,14 @@ game.onchange=e=>{
   }
 }
 function advance(el,choice,score){
-  const next=resolveTraining(state,Number(el.closest('[data-day]').dataset.day),choice,score)
+  const next=reviewTraining(state,Number(el.closest('[data-day]').dataset.day),choice,score)
   if(next!==state){
     save(next)
+    if(choice==='log'||choice==='done'){
+      const mail=game.querySelector('.mail')
+      mail.open=true
+      mail.querySelector('summary').focus({preventScroll:true})
+    }
     // A double tap must not skip the following session.
     const controls=game.querySelectorAll('.training button')
     controls.forEach(b=>b.disabled=true)

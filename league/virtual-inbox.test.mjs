@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -65,4 +65,24 @@ test('opening invitation, draw and optional practice stop before paid entry',()=
     assert.equal(advanceOpening(next,1),next)
     assert.equal(next.inbox.length,3)
   }
+})
+
+test('manager compares only measured results for the same drill, once per decision',()=>{
+  const tuesday=advanceOpening(openSeason(withBudget({season:1,round:0,results:[]})),1)
+  const day=tuesday.plan[0].day
+  const prior={...tuesday,sessions:[{id:0,choice:'log',score:3},{id:1,score:8},{id:0,choice:'done',score:null}]}
+  for(const [score,description] of [[0,/Down 3/],[3,/matched/],[10,/Up 7/]]){
+    const ready=JSON.parse(JSON.stringify(reviewTraining(prior,day,'log',score)))
+    assert.match(ready.inbox[0].body,description)
+    assert.match(ready.inbox[0].body,/Rory Flint/)
+    assert.equal(ready.inbox[0].day,day)
+    assert.equal(ready.inbox.length,tuesday.inbox.length+1)
+    assert.equal(reviewTraining(ready,day,'log',score),ready)
+    assert.equal(readMessage(ready,0).matchDay,ready.matchDay)
+    assert.deepEqual(ready.ledger,prior.ledger)
+  }
+  assert.match(reviewTraining(tuesday,day,'log',0).inbox[0].body,/first measured/)
+  assert.equal(reviewTraining(prior,day,'log',null),prior)
+  assert.match(reviewTraining(prior,day,'done').inbox[0].body,/without a score/)
+  for(const action of ['skip','skipAll'])assert.equal(reviewTraining(prior,day,action).inbox,prior.inbox)
 })

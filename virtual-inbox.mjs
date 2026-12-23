@@ -1,5 +1,5 @@
 import {tour,rounds,fixture} from './virtual-game.mjs'
-import {dateLabel,scheduleTraining,drills} from './virtual-calendar.mjs'
+import {dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 export function rivalry(state,name){
   const games=(state.history||[]).filter(g=>g.name===name)
@@ -80,4 +80,36 @@ export function advanceOpening(state,season,skip=false){
     fixtureKey:[season,0,0].join('-'),
     body:dateLabel(state.matchDay)+' · First to two legs of 501. Choose your base average before entry. '+rivalry(state,rival.name)}
   return {...state,openingDay:null,plan,inbox:[draw,...state.inbox]}
+}
+
+// Resolve the decision and record its feedback in one account save.
+export function reviewTraining(state,day,choice,score){
+  const next=resolveTraining(state,day,choice,score)
+  if(next===state||choice==='skip'||choice==='skipAll')return next
+  const {id}=state.plan[0]
+  const drill=drills[id]
+  const previous=scores(state,id).at(-1)
+  let review='You marked this session complete without a score. Your measured trend stays the same.'
+  if(choice==='log'){
+    const change=score-previous
+    const comparison=previous===undefined?'This is your first measured session.':
+      change===0?'You matched your last score.':
+      (change>0?'Up ':'Down ')+Math.abs(change)+' from your last '+previous+'/10.'
+    const cue=[
+      'Call the route before you throw and leave a double you like.',
+      'Reset your stance before each turn at a new double.',
+      'Pick a small spot in the segment and keep the same rhythm when you switch to 19s.'
+    ][id]
+    const goal=score===10?'Try to repeat a perfect ten.':'Aim for '+(score+1)+'/10 next time.'
+    review=score+'/10. '+comparison+' '+cue+' '+goal
+  }
+  const event=state.results.length
+  const opponent=fixture(event,state.round,state.target||50)
+  const report={
+    source:'Mick · Manager',day,drillId:id,
+    title:drill.name+' · '+(choice==='log'?score+'/10':'Self-reported'),
+    fixtureKey:[state.season,event,state.round].join('-'),
+    body:review+' '+tour[event]+' · '+rounds[state.round]+' against '+opponent.name+' on '+dateLabel(state.matchDay)+'.'
+  }
+  return {...next,inbox:[report,...(state.inbox||[])]}
 }
