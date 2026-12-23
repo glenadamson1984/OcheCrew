@@ -54,3 +54,10 @@ header a:first-child{font-size:21px}
 .scores>div{padding:10px}
 .stop{font-size:13px;gap:6px}
 }
+.training{background:#092923;border-radius:16px;padding:16px;display:grid;gap:12px}
+.training ul{margin:8px 0;padding-left:22px}
+.training summary{cursor:pointer;color:var(--lime);font-weight:700}
+.training button{width:100%}
+.preference{display:flex;align-items:center;gap:10px;font-size:14px}
+.preference input{width:20px;min-height:20px;accent-color:var(--lime)}
+@media(max-width:720px){.grid.planned article:last-child{order:-1}}

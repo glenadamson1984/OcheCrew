@@ -1,3 +1,4 @@
+import {dateLabel,drills,scores,scheduleTraining,resolveTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {tour,rounds,prizes,fixture,nextLeg,play,settle} from './virtual-game.mjs'
 
@@ -13,9 +14,12 @@ try{
   if(saved&&Array.isArray(saved.results))state=saved
 }catch{warning()}
 
-function save(next){
+function persist(next){
   state=next
   try{localStorage.setItem(key,JSON.stringify(state))}catch{warning()}
+}
+function save(next){
+  persist(next)
   render()
 }
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -32,7 +36,38 @@ function slider(id,title,n){
 function select(id,title,options,current){
   return `<label>${title}<select id="${id}">${options.map(n=>`<option ${n===current?'selected':''}>${n}</option>`).join('')}</select></label>`
 }
+function trainingCard(session){
+  const {day,id}=session
+  const drill=drills[id]
+  const history=scores(state,id)
+  const previous=history.at(-1)
+  return `<section class="training" data-day="${Number(day)}">
+    <small>${dateLabel(day)} · Manager Mick</small>
+    <h2>${drill.name}</h2>
+    <p>${previous===undefined?'Let’s set a benchmark before Saturday.':previous===10?'You hit all ten last time. Can you repeat it?':'Last time you got '+previous+'/10. Aim for '+(previous+1)+' today.'}</p>
+    <p>${drill.instructions}</p>
+    <details><summary>Start training</summary>
+      <ul>${drill.targets.map(t=>`<li>${t}</li>`).join('')}</ul>
+      <form id="drill"><label>Successes out of 10 (optional)
+        <input type="number" min="0" max="10" required inputmode="numeric" name="hits"></label>
+        <button class="primary">Save score and continue</button>
+      </form>
+    </details>
+    ${button('done','I did the training')}
+    ${button('skip','Skip training')}
+    ${state.plan.length>1?button('skipAll','Skip to match'):''}
+    <p>Next · ${state.plan[1]?dateLabel(state.plan[1].day)+' training':dateLabel(state.matchDay)+' match day'}. No penalty for skipping.</p>
+  </section>`
+}
+function trainingRecord(){
+  const entries=state.sessions||[]
+  return `<details><summary>Training record · ${entries.filter(s=>s.choice!=='skip').length} completed</summary>
+    <p>${entries.filter(s=>s.choice==='done').length} self-reported without scores. Only recorded scores count towards trends.</p>
+    ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>`).join('')}
+  </details>`
+}
 function home(){
+  const session=state.plan?.[0]
   const {results,round,target,season,titles}=state
   const event=results.length
   const complete=event===tour.length
@@ -41,7 +76,7 @@ function home(){
     <h1>OcheCrew <span>Virtual</span></h1>
     <h2>Real darts. Virtual opponents. Your career.</h2>
     <p>Throw at your own board. Enter each visit and your rival throws back.</p></div>
-    <div class="grid">
+    <div class="grid ${session?'planned':''}">
     <article><small>Play now</small><h2>Quick Match</h2>
     <p>Choose a rival’s target average. Expect streaks, missed doubles and the odd big finish.</p>
     ${slider('pace','CPU average',state.quick)}
@@ -49,14 +84,18 @@ function home(){
     <p>Straight in · Double out<br>You start, then alternate each leg.</p>
     ${button('quick','Start quick match',true)}</article>
     <article>
-    <div class="banner">${cup}<small>Career · Season ${escape(season)}</small><h2>Irish Tour</h2>
+    <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
+    ${trainingRecord()}
+    <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
     ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${button('season','Start next season',true)}`:`
+    <small>Match day · ${dateLabel(state.matchDay||0)}</small>
+    ${session?trainingCard(session):''}
     ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b>`:slider('base','Tour base average',50)}
     <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
     <details><summary>Virtual prize breakdown</summary>Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000. No cash value.</details>
-    ${button('career',target?'Play '+rounds[round].toLowerCase()+'':'Enter Galway Harbour Cup',true)}`}
+    ${session?'':button('career',target?'Play '+rounds[round].toLowerCase()+'':'Enter Galway Harbour Cup',true)}`}
     </article></div>`
 }
 function matchView(m){
@@ -84,12 +123,16 @@ function matchView(m){
 }
 function summary(r){
   const career=r.event!==undefined
+  const calendar=scheduleTraining(state)
+  const nextDay=calendar.plan?.[0]?.day??calendar.matchDay
+  const label=!career?'Play again':state.results.length===tour.length?'View tour':
+    'Continue · '+dateLabel(nextDay)+(calendar.plan.length?' · Training':' · Match day')
   const trophy=career&&r.won&&r.round===2
   return `<section class="match panel"><small>${career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
     <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
     <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
     <p>${career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
-    ${button('home',career?'View tour':'Play again',true)}
+    ${button('home',label,true)}
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
 function render(){
@@ -109,12 +152,35 @@ function score(raw,zero=false){
 game.oninput=e=>{
   if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
 }
-game.onsubmit=e=>{e.preventDefault();score(e.target.elements.points.value.trim())}
+game.onchange=e=>{
+  if(e.target.id==='hideTraining'){
+    persist({...state,hideTraining:e.target.checked})
+  }
+}
+function advance(el,choice,score){
+  const next=resolveTraining(state,Number(el.closest('[data-day]').dataset.day),choice,score)
+  if(next!==state){
+    save(next)
+    // A double tap must not skip the following session.
+    const controls=game.querySelectorAll('.training button')
+    controls.forEach(b=>b.disabled=true)
+    setTimeout(()=>controls.forEach(b=>b.disabled=false),350)
+    game.querySelector('.banner').scrollIntoView()
+  }
+}
+game.onsubmit=e=>{
+  e.preventDefault()
+  if(e.target.id==='drill')return advance(e.target,'log',e.target.elements.hits.valueAsNumber)
+  score(e.target.elements.points.value.trim())
+}
 game.onclick=e=>{
   const action=e.target.dataset.action
   const m=state.match
   const value=id=>Number(document.getElementById(id).value)
   switch(action){
+    case 'done':
+    case 'skip':
+    case 'skipAll':return advance(e.target,action)
     case 'quick':
     case 'career':{
       const career=action==='career'
@@ -136,8 +202,8 @@ game.onclick=e=>{
     case 'leave':
       if(confirm('Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
-    case 'home':save({...state,result:null});break
-    case 'season':save({...state,season:state.season+1,target:null,results:[]});break
+    case 'home':save({...scheduleTraining(state),result:null});break
+    case 'season':save({...state,season:state.season+1,matchDay:(state.matchDay||0)+7,target:null,results:[]});break
     default:return
   }
   window.scrollTo(0,0)
