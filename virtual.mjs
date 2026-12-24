@@ -1,4 +1,4 @@
-import {trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
@@ -93,6 +93,16 @@ function trainingOptions(session){
 }
 
 function updateTrainingOptions(){
+  const resume=game.querySelector('#pending-training')
+  if(resume){
+    const info=pendingTraining(state.plan[0])
+    resume.hidden=!info
+    resume.classList.toggle("training",!!info)
+    resume.innerHTML=info?`<b>${escape(info.name)} · In progress</b>
+      ${info.guide?button('resume-guide',escape(info.guide)):''}
+      ${info.manual?button('resume-total',escape(info.manual)):''}
+      <p>${info.guide&&info.manual?'Choose one result to save. Saving it clears the other draft.':'Your training record changes only when you confirm.'}</p>`:''
+  }
   const options=game.querySelector('#training-options')
   if(!options)return
   const field=game.querySelector('#drill input')
@@ -114,7 +124,7 @@ function trainingCard(session){
     <p>${drill.instructions}</p>
     ${id===2?'<a href="/darts-practice.html?drill=3#standalone">Practise T20, T19 and T18 separately</a>':''}
     <details ${session.attempts?.length||validTotal(session.draft)?'open':''}><summary>Start training</summary>
-      <div class="guided"></div>
+      <div class="guided" tabindex="-1" role="group" aria-label="Guided attempts"></div>
       <p>Already practised? Enter your total below instead.</p>
       <ul>${drill.targets.map(t=>`<li>${t}</li>`).join('')}</ul>
       <form id="drill"><label>Successes out of 10 (optional)
@@ -646,6 +656,7 @@ function home(){
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime Irish Tour titles</b></div>
     <b class="today">Today · ${dateLabel(state.openingDay??session?.day??state.matchDay??0)}</b>
+    ${session&&!state.match?'<div id="pending-training" hidden></div>':''}
     <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
     ${state.match?`<p>Paused · Legs ${escape(state.match.wins.join('–'))} · First to ${Number(state.match.goal)}<br>
@@ -800,6 +811,7 @@ function render(){
   const root=game.querySelector('.guided')
   if(root){
     const session=state.plan[0]
+    updateTrainingOptions()
     guide(root,session.id,session.attempts,attempts=>{
       persist({...state,plan:[{...state.plan[0],attempts},...state.plan.slice(1)]})
       updateTrainingOptions()
@@ -869,6 +881,15 @@ game.onclick=e=>{
   const value=id=>Number(document.getElementById(id).value)
   if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
   switch(action){
+    case 'resume-guide':
+    case 'resume-total':{
+      const target=game.querySelector(action==='resume-guide'?'.guided':'#drill input')
+      if(!target)return
+      target.closest('details').open=true
+      target.focus({preventScroll:true})
+      target.scrollIntoView({block:'center'})
+      return
+    }
     case 'swap-drill':{
       const card=e.target.closest('[data-day]')
       if(!card||card.querySelector('#training-options').hidden)return

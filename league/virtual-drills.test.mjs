@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {guardNextTap,savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
+import {pendingTraining,guardNextTap,savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
 import {resolveTraining,scores} from '../virtual-calendar.mjs'
 
 test('follow real checkout routes, doubles and scoring targets',()=>{
@@ -209,4 +209,24 @@ test('scoring cues compare five visits on each number',()=>{
     attempts:[...Array(5).fill(false),...Array(5).fill(true)]}]},2)
   assert.match(targetBenchmark(p,4),/0\/5 on this target. Aim for 1\/5/)
   assert.match(targetBenchmark(p,5),/5\/5 on this target/)
+})
+
+test('resume shows the next target and keeps a manual zero distinct from guided attempts',()=>{
+  const session={id:0,attempts:[false,true],draft:0}
+  const before=JSON.stringify(session)
+  const info=pendingTraining(session)
+  assert.match(info.guide,/2 of 10 attempts logged · Next 52 · S20 → D16/)
+  assert.match(info.manual,/0\/10/)
+  assert.equal(JSON.stringify(session),before)
+  assert.match(pendingTraining({id:2,attempts:Array(5).fill(false)}).guide,/19s/)
+  assert.equal(pendingTraining({id:0,attempts:[],draft:11}),null)
+  assert.equal(pendingTraining({id:0}),null)
+})
+
+test('a complete guided zero is ready for review but earns no credit until confirmed',()=>{
+  const state={plan:[{day:3,id:1,attempts:Array(10).fill(false)}]}
+  assert.equal(pendingTraining(state.plan[0]).guide,'Review guided score · 0/10')
+  assert.deepEqual(scores(state,1),[])
+  assert.deepEqual(scores(resolveTraining(state,3,'done'),1),[])
+  assert.deepEqual(scores(resolveTraining(state,3,'log',0),1),[0])
 })

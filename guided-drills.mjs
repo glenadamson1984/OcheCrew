@@ -1,4 +1,4 @@
-import {drills} from './virtual-calendar.mjs'
+import {drills,validTotal} from './virtual-calendar.mjs'
 
 const trebles=['T20','T19','T18']
 const sizes=[4,3,3]
@@ -155,4 +155,21 @@ export function trainingJournal(state,id){
       detail?'Guided':measured?'Recorded total':'No score'
     return {day:s.day,matchDay:s.matchDay,status,score,change,targets:detail?.targets||[]}
   }).slice(-5).reverse()
+}
+
+// Summarise only the current session. Pending totals never enter scored history.
+export function pendingTraining(session){
+  const {id,attempts=[],draft}=session
+  const guided=Array.isArray(attempts)&&attempts.length>0&&attempts.length<=10&&
+    attempts.every(mark=>typeof mark==='boolean')
+  const manual=validTotal(draft)
+  if(!guided&&!manual)return null
+  const score=guided?sessionScore(attempts):null
+  return {
+    name:drills[id].name,
+    guide:!guided?'':score===null?
+      `Resume · ${attempts.length} of 10 attempts logged · Next ${drillStep(id,attempts)}`:
+      `Review guided score · ${score}/10`,
+    manual:manual?`Review manual draft · ${draft}/10`:''
+  }
 }
