@@ -2,7 +2,7 @@ import {guide,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
-import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
+import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
@@ -258,10 +258,50 @@ function trophyRoom(){
 const hubLink='<a href="/virtual.html">Back to Virtual</a>'
 const cupLink='<a class="cup-link" href="/virtual.html?mode=cup">Tournaments</a>'
 const leagueLink='<a class="league-link" href="/virtual.html?mode=league">Virtual Leagues</a>'
+function leagueTable({fixtures,players,results},table,archived=false){
+  const week=results.length
+  return `
+    <table class="ladder" style="width:100%"><caption>Standings · ${week} of 7 played</caption>
+      <thead><tr><th>#</th><th>Player</th><th>W</th><th>L</th><th>+/−</th><th>Pts</th></tr></thead>
+      <tbody>${table.map(r=>`<tr class="${r.id===0?'current':''}"><td>${week?r.rank:'–'}</td><th scope="row">${escape(r.name)}</th><td>${r.won}</td><td>${week-r.won}</td><td>${r.diff}</td><td>${r.points}</td></tr>`).join('')}</tbody>
+    </table>
+    <p>Two points per win. Ties go to leg difference, then legs won. Identical records share a place.</p>
+    <h2>Fixtures &amp; results</h2>
+    ${fixtures.map((pairs,i)=>`<details ${!archived&&i===week-1?'open':''}>
+      <summary>Week ${i+1} · ${i<week?'Results':escape(players[pairs[0][1]].name)}</summary>
+      ${pairs.map(([a,b],j)=>`<div class="tie"><b>${escape(players[a].name)}</b><span>${results[i]?escape(results[i][j].join(' – ')):'v'}</span><b>${escape(players[b].name)}</b></div>`).join('')}
+    </details>`).join('')}
+  `
+}
+
+// Render older tables only when requested, including on small screens.
+game.addEventListener('toggle',e=>{
+  const el=e.target
+  if(!leagueMode||!el.open||!el.matches('[data-league-season]')||!game.contains(el)||el.querySelector('table'))return
+  const season=state.archive[Number(el.dataset.leagueSeason)]
+  if(!season?.fixtures)return
+  const rows=standings(season)
+  const leaders=rows.filter(row=>row.rank===1).map(row=>escape(row.name))
+  el.insertAdjacentHTML('beforeend',`<p>${leaders.length>1?'Joint champions':'Champion'} · ${leaders.join(', ')}</p>
+    ${leagueTable(season,rows,true)}`)
+},true)
+
+function leaguePreview(archive,name){
+  const games=leagueMeetings(archive,name)
+  if(!games.length)return ''
+  const wins=games.filter(g=>g.won).length
+  const last=games.at(-1)
+  return `<p>League record against ${escape(name)} · ${wins} won, ${games.length-wins} lost.
+    Last meeting · Season ${last.season} · You ${Number(last.you)}–${Number(last.rival)} ${escape(name)}</p>`
+}
+
 function leagueView(){
   const {archive=[],fixtures,results,players,goal,start}=state
   const history=archive.length?`<details><summary>Previous seasons · ${archive.length}</summary>
-    ${archive.map((r,i)=>`<p>Season ${i+1} · #${Number(r.rank)} · ${Number(r.won)}/7 wins · ${Number(r.start)} · First to ${Number(r.goal)} · CPU base ${Number(r.pace)}</p>`).reverse().join('')}
+    ${archive.map((r,i)=>{
+      const summary=`Season ${i+1} · #${Number(r.rank)} · ${Number(r.won)}/7 wins · ${Number(r.start)} · First to ${Number(r.goal)} · CPU base ${Number(r.pace)}`
+      return r.fixtures?`<details data-league-season="${i}"><summary>${summary}</summary></details>`:`<p>${summary} · Summary only</p>`
+    }).reverse().join('')}
     </details>`:''
   const title=`<small>Virtual Leagues · Season ${archive.length+1}</small>`
   if(!fixtures)return `<section class="match panel">${title}<h2>Seven weeks at the oche</h2>
@@ -281,22 +321,14 @@ function leagueView(){
     <progress aria-label="Weeks played" max="7" value="${week}"></progress>
     ${next?`<h2>Week ${week+1} · ${escape(rival.name)}</h2>
       <p>CPU target ${Number(rival.average)} · ${Number(start)} · First to ${Number(goal)}</p>
+      ${leaguePreview(archive,rival.name)}
       ${button('league-play','Play week '+(week+1),true)}`:
       `<div class="unlock"><small>Final position · #${player.rank}</small>
       <h2>${champions.length>1?'Joint champions':'Champion'} · ${champions.join(', ')}</h2></div>
       ${button('league-next','Archive and start next season',true)}`}
     ${week?`<p>Week ${week} · You ${escape(results[week-1][0].join(' – '))} ${escape(players[fixtures[week-1][0][1]].name)}</p>`:''}
     ${hubLink}
-    <table class="ladder"><caption>Standings · ${week} of 7 played</caption>
-      <thead><tr><th>#</th><th>Player</th><th>W</th><th>L</th><th>+/−</th><th>Pts</th></tr></thead>
-      <tbody>${table.map(r=>`<tr class="${r.id===0?'current':''}"><td>${week?r.rank:'–'}</td><th scope="row">${escape(r.name)}</th><td>${r.won}</td><td>${week-r.won}</td><td>${r.diff}</td><td>${r.points}</td></tr>`).join('')}</tbody>
-    </table>
-    <p>Two points per win. Ties go to leg difference, then legs won. Identical records share a place.</p>
-    <h2>Fixtures &amp; results</h2>
-    ${fixtures.map((pairs,i)=>`<details ${i===week-1?'open':''}>
-      <summary>Week ${i+1} · ${i<week?'Results':escape(players[pairs[0][1]].name)}</summary>
-      ${pairs.map(([a,b],j)=>`<div class="tie"><b>${escape(players[a].name)}</b><span>${results[i]?escape(results[i][j].join(' – ')):'v'}</span><b>${escape(players[b].name)}</b></div>`).join('')}
-    </details>`).join('')}
+    ${leagueTable(state,table)}
     ${history}
     ${next?button('league-reset','Discard current season'):''}</section>`
 }

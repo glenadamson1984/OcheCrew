@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from '../virtual-league.mjs'
+import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from '../virtual-league.mjs'
 
 const draw=(goal=1)=>newLeague([],50,301,goal,()=>0.25)
 function finish(s,win){
@@ -53,4 +53,24 @@ test('season reload, 28 settled matches, archive once',()=>{
   assert.equal(next.archive[0].rank,1)
   assert.equal(archiveLeague(next),next)
   assert.equal(newLeague(next.archive,60,501,2).archive[0].won,7)
+})
+
+test('archive preserves all scores and counts rematches only from detailed seasons',()=>{
+  const legacy={rank:2,won:5,start:501,goal:1,pace:45}
+  let state={...draw(),archive:[legacy]}
+  const name=state.players[state.fixtures[0][0][1]].name
+  assert.deepEqual(leagueMeetings(state.archive,name),[])
+  for(let week=0;week<7;week++)state=finish(playWeek(state),week!==0)
+  const saved=JSON.parse(JSON.stringify(archiveLeague(state)))
+  const archived=saved.archive[1]
+  assert.deepEqual(standings(archived),standings(state))
+  assert.deepEqual(archived.results,state.results)
+  assert.equal(archived.results.flat().length,28)
+  assert.deepEqual(leagueMeetings(saved.archive,name),[{season:2,you:0,rival:1,won:false}])
+  let next=newLeague(saved.archive,50,301,1,()=>0.25)
+  for(let week=0;week<7;week++)next=finish(playWeek(next),true)
+  const again=archiveLeague(next)
+  assert.deepEqual(leagueMeetings(again.archive,name).map(g=>g.won),[false,true])
+  assert.deepEqual(again.archive[1],archived)
+  assert.deepEqual(leagueMeetings(again.archive,'Unknown'),[])
 })

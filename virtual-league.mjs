@@ -60,6 +60,21 @@ export function archiveLeague(state){
   if(!state.fixtures||state.results.length!==state.fixtures.length)return state
   const table=standings(state)
   const player=table.find(r=>r.id===0)
-  const record={...player,start:state.start,goal:state.goal,pace:state.pace}
+  const record={...player,start:state.start,goal:state.goal,pace:state.pace,
+    players:state.players,fixtures:state.fixtures,results:state.results}
   return {archive:[...state.archive,record],results:[],quick:state.pace,start:state.start,goal:state.goal}
+}
+
+// Older archives contain only the player's final position. Never recreate
+// opponents or results from those totals.
+export function leagueMeetings(archive,name){
+  const games=[]
+  archive.forEach((season,i)=>{
+    if(!season.fixtures)return
+    const week=season.fixtures.findIndex(pairs=>season.players[pairs[0][1]].name===name)
+    if(week<0)return
+    const [you,rival]=season.results[week][0]
+    games.push({season:i+1,you,rival,won:you>rival})
+  })
+  return games
 }
