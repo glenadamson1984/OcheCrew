@@ -84,7 +84,10 @@ export function eventDraw(state,season,event,place){
       const expected=winner==='You'?loser:winner
       const wins=result?.name===expected&&result.won===(winner==='You')?result.wins:null
       const score=Array.isArray(wins)&&wins.length===2?[...wins].sort((a,b)=>b-a).join('–'):null
-      return {winner,loser,simulated,score}
+      const scoring=score&&result.scoring
+      const average=scoring?.visits>0&&Number.isFinite(scoring.points)?
+        (scoring.points/scoring.visits).toFixed(1):null
+      return {winner,loser,simulated,score,average}
     })
     stages.unshift(ties)
     winners=ties.flatMap(t=>[t.winner,t.loser])

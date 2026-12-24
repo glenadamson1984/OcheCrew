@@ -71,3 +71,15 @@ test('each complete bracket preserves the player route, scores and ranking prize
     assert.deepEqual(eventDraw({},season,event,place).flat().filter(t=>!t.simulated).map(t=>t.score),history.map(()=>null))
   }
 })
+
+test('archived draws keep player scoring separate across seasons and omit missing stats',()=>{
+  const game={season:1,event:0,round:0,name:'Rory Flint',won:true,wins:[2,1],scoring:{points:1002,visits:16}}
+  const state={season:6,history:[game],result:{...game,season:6,scoring:{points:1002,visits:6}}}
+  const player=(s,season)=>eventDraw(s,season,0,1)[0].find(t=>!t.simulated)
+  assert.equal(player(state,1).average,'62.6')
+  assert.equal(player(state,6).average,'167.0')
+  assert.equal(player(state,2).average,null)
+  assert.equal(player({...state,history:[{...game,name:'Another rival'}]},1).average,null)
+  assert.equal(player({...state,history:[{...game,scoring:{points:0,visits:0}}]},1).average,null)
+  assert.equal(player(JSON.parse(JSON.stringify(state)),1).score,'2–1')
+})

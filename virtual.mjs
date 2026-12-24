@@ -144,14 +144,18 @@ function drawView({season,event}){
   const results=season===state.season?state.results:state.archives?.[season]
   const place=results?.[event]
   if(!Number.isInteger(event)||!tour[event]||!Number.isInteger(place)||place<0||place>3)return ''
-  const stages=eventDraw(state,season,event,place)
   return `<details class="event-draw">
     <summary>Full draw · ${tour[event]} · Season ${Number(season)}</summary>
-    <p>Winners listed first. Matches between fictional rivals are simulated.</p>
-    ${stages.map((ties,i)=>`<h4>${rounds[i]}</h4>
-      ${ties.map(t=>`<p>${t.simulated?'':'<small>Your match</small> '}<b>${escape(t.winner)}</b> ${escape(t.score??'beat')} ${escape(t.loser)}</p>`).join('')}`).join('')}
-    <p>🏆 ${escape(stages[2][0].winner)} · ${euros(prizes[3])} virtual prize</p>
+    ${drawBody(season,event,place)}
   </details>`
+}
+
+function drawBody(season,event,place){
+  const stages=eventDraw(state,season,event,place)
+  return `<p>Winners listed first. Matches between fictional rivals are simulated.</p>
+    ${stages.map((ties,i)=>`<h4>${rounds[i]}</h4>
+      ${ties.map(t=>`<p>${t.simulated?'':'<small>Your match</small> '}<b>${escape(t.winner)}</b> ${escape(t.score??'beat')} ${escape(t.loser)}${t.average?`<br>Your average · ${t.average} points per visit`:''}</p>`).join('')}`).join('')}
+    <p>🏆 ${escape(stages[2][0].winner)} · ${euros(prizes[3])} virtual prize</p>`
 }
 function inboxView(){
   const messages=state.inbox||[]
@@ -279,7 +283,10 @@ function trophyRoom(){
       ${tour.map((city,i)=>{
         const place=s.results[i]
         const status=s.season===state.season?(i===s.results.length?'Current':'Upcoming'):'Unrecorded'
-        return `<div class="stop"><b>${city}</b>${place===undefined?status:labels[place]+' · '+euros(prizes[place])}</div>`
+        if(!Number.isInteger(place)||!labels[place])return `<div class="stop"><b>${city}</b>${status}</div>`
+        return `<details class="event-draw" data-season="${Number(s.season)}" data-event="${i}" data-place="${place}">
+          <summary>${city} · ${labels[place]} · ${euros(prizes[place])} · Full draw</summary>
+        </details>`
       }).join('')}
     </details>`).join('')}
   </dialog>`
@@ -642,6 +649,15 @@ function showRecord(view){
   game.querySelector('dialog')?.remove()
   game.insertAdjacentHTML('beforeend',view==='ranks'?rankingView():trophyRoom())
   const room=game.querySelector('dialog')
+  // Build archived brackets on demand, even for careers spanning many seasons.
+  for(const draw of room.querySelectorAll('.event-draw[data-season]')){
+    draw.ontoggle=()=>{
+      if(!draw.open)return
+      const {season,event,place}=draw.dataset
+      draw.insertAdjacentHTML('beforeend',drawBody(Number(season),Number(event),Number(place)))
+      draw.ontoggle=null
+    }
+  }
   room.onclose=()=>room.remove()
   room.showModal()
 }
