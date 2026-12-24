@@ -28,12 +28,19 @@ export function rivalStyle(name){
   return profiles.get(name)?.style||''
 }
 
-// Callers supply only confirmed meetings with this rival, in play order.
-// Sum visits before rounding so short matches carry their actual weight.
-export function rivalScoring(games,result){
-  const valid=s=>Number.isSafeInteger(s?.visits)&&s.visits>0&&
+function validScoring(s){
+  return Number.isSafeInteger(s?.visits)&&s.visits>0&&
     Number.isSafeInteger(s.points)&&s.points>=0&&s.points<=180*s.visits
-  const recent=games.map(g=>g.scoring).filter(valid).slice(-3)
+}
+
+// Both the briefing and its breakdown use the last three measured meetings.
+export function rivalSample(games,name){
+  return (games||[]).filter(g=>typeof g?.won==='boolean'&&(name===undefined||g.name===name)&&validScoring(g.scoring)).slice(-3)
+}
+
+// Callers supply confirmed meetings with one rival, in play order.
+export function rivalScoring(games,result){
+  const recent=rivalSample(games,result?.name).map(g=>g.scoring)
   if(!recent.length)return ''
   const visits=recent.reduce((sum,s)=>sum+s.visits,0)
   const points=recent.reduce((sum,s)=>sum+s.points,0)
@@ -41,7 +48,7 @@ export function rivalScoring(games,result){
   const span=recent.length===1?'last measured meeting':'last '+recent.length+' measured meetings'
   if(!result)return 'You averaged '+average+' points per visit across '+visits+
     (visits===1?' visit':' visits')+' in your '+span+' with this rival.'
-  if(!valid(result.scoring))return ''
+  if(!validScoring(result.scoring))return ''
   const current=(result.scoring.points/result.scoring.visits).toFixed(1)
   const trend=current===average?'level with':Number(current)>Number(average)?'above':'below'
   return 'You averaged '+current+' points per visit, '+trend+' your '+average+

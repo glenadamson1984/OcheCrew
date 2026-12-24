@@ -8,7 +8,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {rivalSample,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -189,6 +189,24 @@ function trainingRecord(){
     }).join('')}
   </details>`
 }
+function rivalBreakdown(history,name){
+  const sample=rivalSample(history,name)
+  if(!sample.length)return ''
+  return `<details class="rival-sample">
+    <summary>Your scoring against ${escape(name)}</summary>
+    <p>Latest measured meetings first. Your average uses total points divided by total visits.</p>
+    ${sample.reverse().map(g=>{
+      const {points,visits}=g.scoring
+      const event=g.title||[tour[g.event],rounds[g.round]].filter(Boolean).join(' · ')||'Career match'
+      const date=Number.isInteger(g.day)?dateLabel(g.day):'Date unrecorded'
+      const score=Array.isArray(g.wins)&&g.wins.length===2?' '+escape(g.wins.join('–')):''
+      return `<p><small>${Number.isInteger(g.season)?'Season '+g.season+' · ':''}${date}</small><br>
+        <b>${escape(event)} · ${g.won?'Won':'Lost'}${score}</b><br>
+        ${points} points in ${visits} ${visits===1?'visit':'visits'} · ${(points/visits).toFixed(1)} per visit</p>`
+    }).join('')}
+  </details>`
+}
+
 function rivalFormView(name){
   const form=rivalForm(state,name)
   if(!form)return ''
@@ -596,6 +614,7 @@ function proPanel(){
       <p><b>If you lose</b> · ${escape(stakes.loss)}</p>
     </div>
     <p class="pro-scout"><small>Mick · Scout report</small><br>${escape(proScout(state,p.name))}</p>
+    ${rivalBreakdown(state.proHistory,p.name)}
     ${rehearsalLink(p)}
     ${proAction(p)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}
     ${proRecord(p.games)}
@@ -758,6 +777,7 @@ function home(){
     <details><summary>Scout report · ${next.name}</summary>
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>
+      ${rivalBreakdown(state.history,next.name)}
       ${rivalFormView(next.name)}
       ${target||(!session&&entryCost(state)<=balance(state))?rehearsalLink(next):''}
       ${exhibition?`<p><small>Recent form · ${dateLabel(exhibition.day)}</small><br>${escape(exhibition.body)}</p>`:''}

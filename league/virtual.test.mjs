@@ -152,3 +152,22 @@ test('practice form keeps only recent comparable legs and never invents a win',(
   assert.equal(form.best,null)
   assert.deepEqual(form.trend,['19.2','19.4','19.6','19.8','20.0'])
 })
+
+import {rivalSample,rivalScoring} from '../virtual-game.mjs'
+
+test('scout breakdown uses the same three confirmed meetings as the weighted average',()=>{
+  const name='Rory Flint'
+  const game=(day,points,visits)=>({name,day,won:day===14,scoring:{points,visits}})
+  const history=[game(0,180,1),game(7,0,2),game(14,300,4),game(21,400,4),
+    {...game(28,180,1),name:'Nina Bell'},{...game(35,150,1),won:undefined},
+    {name,won:true},game(42,181,1),game(49,0,0),null]
+  const saved=JSON.stringify(history)
+  const sample=rivalSample(JSON.parse(saved),name)
+  assert.deepEqual(sample.map(g=>g.day),[7,14,21])
+  assert.match(rivalScoring(sample),/70.0 points per visit across 10 visits/)
+  assert.match(rivalScoring(history,game(56,70,1)),/level with your 70.0 average/)
+  assert.deepEqual(rivalSample(history,'Sam Quinn'),[])
+  assert.deepEqual(rivalSample(null,name),[])
+  rivalSample(history,name).reverse()
+  assert.equal(JSON.stringify(history),saved)
+})
