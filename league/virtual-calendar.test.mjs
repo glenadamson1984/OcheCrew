@@ -52,3 +52,22 @@ test('two-week plan tracks only the selected fixture and distinguishes scores fr
   assert.equal(fixturePlan(direct).days,0)
   assert.equal(fixturePlan(direct).rows.filter(r=>r.status==='Skipped').length,3)
 })
+
+test('Mick’s scoring advice leads the next week, with checkout practice reserved for finals',()=>{
+  const state={...round,round:1,history:[{scoring:{points:600,visits:10}}],
+    sessions:[{id:1,score:2},{id:2,score:7}],
+    result:{event:1,round:0,scoring:{points:400,visits:10,high:90}}}
+  assert.deepEqual(scheduleTraining(state).plan,[{day:10,id:2}])
+  assert.deepEqual(scheduleTraining({...state,round:2}).plan,[{day:10,id:0}])
+  assert.deepEqual(scheduleTraining({...state,hideTraining:true}).plan,[])
+})
+
+test('two-week plans put measured practice needs first without losing or repeating drills',()=>{
+  const state={...round,round:0,sessions:[{id:1,score:0},{id:0,choice:'done',score:null}],
+    result:{event:1,scoring:{points:450,visits:10,high:60}}}
+  const plan=scheduleTraining(state).plan
+  assert.deepEqual(plan,[{day:10,id:1},{day:14,id:2},{day:17,id:0}])
+  const reloaded=JSON.parse(JSON.stringify({...state,plan,result:null}))
+  assert.deepEqual(resolveTraining(reloaded,10,'skip').plan,plan.slice(1))
+  assert.deepEqual(scheduleTraining({...state,result:{event:1},sessions:[]}).plan.map(s=>s.id),[2,1,0])
+})

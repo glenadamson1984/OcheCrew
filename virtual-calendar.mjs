@@ -15,15 +15,25 @@ export function scores(state,id){
   return (state.sessions||[]).filter(s=>s.id===id&&Number.isInteger(s.score)).map(s=>s.score)
 }
 
+// Use the same evidence as Mick's match review. When a save lacks visit
+// totals, rely on measured practice or keep the calendar's default drill.
+export function trainingFocus(state,result,history,fallback=0){
+  const review=result&&formReport(state,result,history)
+  if(review)return review.drillId
+  const measured=drills.map((_,id)=>scores(state,id).at(-1)??11)
+  const low=Math.min(...measured)
+  return low===11?fallback:measured.indexOf(low)
+}
+
 export function scheduleTraining(state){
   if(state.result?.event===undefined || state.results.length===4)return state
   const day=state.matchDay||0
   const newCity=state.round===0
   const matchDay=day+(newCity?14:7)
-  const weakest=drills.map((_,id)=>scores(state,id).at(-1)??11)
-  const focus=weakest.indexOf(Math.min(...weakest))
-  const plan=newCity?[[3,2],[7,1],[10,0]]:[[3,state.round===2?0:focus]]
-  return {...state,matchDay,plan:state.hideTraining?[]:plan.map(([offset,id])=>({day:day+offset,id}))}
+  const focus=state.round===2?0:trainingFocus(state,state.result,state.history,newCity?2:0)
+  const order=newCity?[focus,...[2,1,0].filter(id=>id!==focus)]:[focus]
+  const offsets=[3,7,10]
+  return {...state,matchDay,plan:state.hideTraining?[]:order.map((id,i)=>({day:day+offsets[i],id}))}
 }
 
 export function resolveTraining(state,day,choice,score=null){

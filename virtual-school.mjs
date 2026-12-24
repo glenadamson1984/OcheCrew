@@ -1,5 +1,5 @@
 import {newlyEarned} from './virtual-trophies.mjs'
-import {dateLabel,drills,scores,formReport} from './virtual-calendar.mjs'
+import {dateLabel,drills,trainingFocus,formReport} from './virtual-calendar.mjs'
 import {tour,nextLeg,settle} from './virtual-game.mjs'
 import {post} from './virtual-budget.mjs'
 
@@ -43,8 +43,8 @@ export function pathway(state){
 export function preparePro(state,fixtureId,skip=false){
   const p=pathway(state)
   if(!p?.id||p.id!==fixtureId||p.ready||state.match||state.result||state.plan?.length)return state
-  const recent=drills.map((_,id)=>scores(state,id).at(-1)??11)
-  const focus=p.stage===5?0:recent.indexOf(Math.min(...recent))
+  // The last result is already in proHistory. Exclude it from its own baseline.
+  const focus=p.stage===5?0:trainingFocus(state,p.games.at(-1),state.proHistory?.slice(0,-1))
   const plan=skip||state.hideTraining?[]:[{day:p.day-4,id:focus}]
   const note={source:'Mick · Manager',title:p.title+' · '+p.name,day:plan[0]?.day??p.day,
     proNext:p.id,body:(plan.length?'Optional session · '+drills[focus].name+'. ':'')+

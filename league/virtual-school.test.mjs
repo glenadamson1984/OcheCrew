@@ -139,3 +139,17 @@ test('a loss records zero visits and offers a drill without inventing missed dou
   assert.doesNotMatch(next.result.form.body,/missed/)
   assert.equal(next.proHistory[0].scoring.high,0)
 })
+
+test('qualifying practice follows the latest pro review across reloads and respects skip',()=>{
+  const state={...initial,sessions:[{id:1,score:1}],proHistory:[
+    {season:1,won:true,scoring:{points:500,visits:10,high:100}},
+    {season:1,won:false,scoring:{points:400,visits:10,high:80}}
+  ]}
+  const id=pathway(state).id
+  const ready=preparePro(JSON.parse(JSON.stringify(state)),id)
+  assert.equal(ready.plan[0].id,2)
+  assert.match(ready.inbox[0].body,/Scoring rhythm/)
+  assert.equal(preparePro(ready,id),ready)
+  assert.deepEqual(preparePro(state,id,true).plan,[])
+  assert.equal(preparePro({...state,season:2},pathway({...state,season:2}).id).plan[0].id,1)
+})
