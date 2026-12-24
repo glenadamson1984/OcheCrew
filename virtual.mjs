@@ -803,7 +803,7 @@ function home(){
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime Irish Tour titles</b></div>
     <b class="today">Today · ${dateLabel(state.openingDay??session?.day??state.matchDay??0)}</b>
-    ${session&&!state.match?'<div id="pending-training" hidden></div>':''}
+    ${session&&!state.match?'<div id="pending-training" tabindex="-1" hidden></div>':''}
     <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
     ${state.match?`<p>Paused · Legs ${escape(state.match.wins.join('–'))} · First to ${Number(state.match.goal)}<br>
@@ -921,7 +921,10 @@ function summary(r){
     <p>You vs ${escape(fixture(state.results.length,state.round,state.target).name)} · ${state.round===0?'Choose whether to enter on match day.':'Entry paid.'}</p>
     ${session?`<p>${calendar.plan.length===1?'One optional session':'Three optional sessions'}. Skip without penalty or keep your training plan.</p>`:''}
   </section>`:''
-  const label=r.pub?'Return to tour':!career?'Play again':invitation?'View Qualifying School':state.results.length===tour.length?'View tour':
+  const waiting=r.pub&&state.plan?.[0]
+  const draft=waiting&&pendingTraining(waiting)
+  const label=waiting?'Return to '+drills[waiting.id].name+' · '+dateLabel(waiting.day):
+    r.pub?'Return to tour':!career?'Play again':invitation?'View Qualifying School':state.results.length===tour.length?'View tour':
     'Continue · '+dateLabel(nextDay)+(session?' · '+drills[session.id].name:' · Match day')
   const review=career&&halfwayReview(state)
   const trophy=career&&r.won&&r.round===2
@@ -938,6 +941,7 @@ function summary(r){
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${!careerMode&&r.card?quickCard(r.card):''}
     ${preview}
+    ${draft?`<p class="waiting-drill">Training in progress<br>${[draft.guide,draft.manual].filter(Boolean).map(escape).join('<br>')}</p>`:''}
     ${button('home',label,true)}
     ${session?button('skip-gap','Skip to match · '+dateLabel(calendar.matchDay)):''}
     ${matchReview(form)}
@@ -1196,11 +1200,19 @@ game.onclick=e=>{
       break
     case 'skip-gap':
     case 'home':{
+      const returningToTraining=state.result?.pub&&state.plan?.length
       const pro=state.result?.pro||qualifyingInvitation(state)
       const career=state.result?.event!==undefined
       if(action==='skip-gap'&&(!careerMode||!career))return
       if(careerMode)saveDecision(continueTour(state,action==='skip-gap'))
       else save(continueTour(state))
+      if(returningToTraining){
+        const target=game.querySelector('#pending-training:not([hidden])')||game.querySelector('[data-day] h2')
+        if(target){
+          target.focus({preventScroll:true})
+          return target.scrollIntoView({block:'center'})
+        }
+      }
       if(pro)return game.querySelector('#pro-next').scrollIntoView()
       if(career)return game.querySelector('.banner').scrollIntoView()
       break

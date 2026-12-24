@@ -214,3 +214,24 @@ test('ignore invalid pace changes and preserve locked or unavailable fixtures',(
     assert.equal(draftPace(state,70),state)
   }
 })
+
+test('side match results return to the same training decision with both drafts and the draw intact',()=>{
+  const plan=[{day:10,id:0,attempts:[false,true],draft:0}]
+  const start=withBudget({...initial,round:2,matchDay:14,plan,target:45,
+    sessions:[{day:3,id:1,choice:'done'}],history:[{round:1,won:true}]})
+  for(const play of [pubMatch,localMatch]){
+    for(const won of [true,false]){
+      const paused=reload(pauseFixture(play(start,true)))
+      const result=reload(finish(play(paused,true),won))
+      assert.ok(result.result.pub)
+      const returned=continueTour(result)
+      for(const key of ['plan','sessions','round','results','target','history','matchDay']){
+        assert.deepEqual(returned[key],start[key])
+      }
+      assert.equal(returned.match,null)
+      assert.equal(returned.result,null)
+      assert.equal(continueTour(returned),returned)
+      assert.equal(balance(returned),balance(result))
+    }
+  }
+})
