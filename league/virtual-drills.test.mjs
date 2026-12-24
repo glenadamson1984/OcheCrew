@@ -56,3 +56,35 @@ test('standalone target windows roll over independently of lifetime scores',()=>
   assert.equal(doubles.targets[0].name,'D20')
   assert.equal(doubles.targets.length,5)
 })
+
+import {careerTargets,targetAdvice} from '../guided-drills.mjs'
+import {reviewTraining} from '../virtual-inbox.mjs'
+
+test('career advice follows only confirmed, complete guided sessions in the same drill',()=>{
+  const attempts=[false,false,...Array(8).fill(true)]
+  const initial={season:1,results:[],round:0,matchDay:7,plan:[{day:3,id:0,attempts}]}
+  const first=reviewTraining(initial,3,'log',8,true)
+  assert.equal(initial.plan[0].guided,undefined)
+  assert.equal(targetAdvice(careerTargets(first,0)),'')
+  assert.equal(reviewTraining(first,3,'log',8,true),first)
+  const before={...first,matchDay:14,plan:[{day:10,id:0,attempts:[true,...attempts.slice(1)]}]}
+  assert.equal(reviewTraining(before,10,'log',8,true),before)
+  const second=JSON.parse(JSON.stringify(reviewTraining(before,10,'log',9,true)))
+  assert.equal(careerTargets(second,1),null)
+  const progress=careerTargets(second,0)
+  assert.equal(progress.targets[0].change,1)
+  assert.match(progress.focus,/41/)
+  assert.match(second.inbox[0].body,/1 of 4 attempts/)
+  assert.match(targetAdvice(progress),/1 of 4 attempts/)
+})
+
+test('manual, incomplete, self-reported, skipped and legacy sets give no target credit',()=>{
+  const attempts=Array(10).fill(true)
+  const state={season:1,results:[],round:0,matchDay:7,plan:[{day:3,id:1,attempts}]}
+  for(const choice of ['done','skip','log']){
+    assert.equal(careerTargets(reviewTraining(state,3,choice,10),1),null)
+  }
+  const partial={...state,plan:[{day:3,id:1,attempts:[true]}]}
+  assert.equal(reviewTraining(partial,3,'log',1,true),partial)
+  assert.equal(careerTargets({sessions:[{id:1,attempts,score:10,choice:'log'}]},1),null)
+})

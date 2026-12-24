@@ -1,3 +1,4 @@
+import {careerTargets,sessionScore,targetAdvice} from './guided-drills.mjs'
 import {pathway} from './virtual-school.mjs'
 import {eventDraw} from './virtual-rankings.mjs'
 import {tour,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
@@ -185,7 +186,8 @@ export function advanceOpening(state,season,skip=false){
 }
 
 // Resolve the decision and record its feedback in one account save.
-export function reviewTraining(state,day,choice,score){
+export function reviewTraining(state,day,choice,score,guided=false){
+  if(guided&&(choice!=='log'||sessionScore(state.plan?.[0]?.attempts||[])!==score))return state
   const next=resolveTraining(state,day,choice,score)
   if(next===state)return state
   if(choice==='skip'||choice==='skipAll')return worldUpdate(day,next)
@@ -204,7 +206,12 @@ export function reviewTraining(state,day,choice,score){
       'Pick a small spot in the segment and keep the same rhythm when you switch to 19s.'
     ][id]
     const goal=score===10?'Try to repeat a perfect ten.':'Aim for '+(score+1)+'/10 next time.'
-    review=score+'/10. '+comparison+' '+cue+' '+goal
+    let advice=''
+    if(guided){
+      next.sessions.at(-1).guided=true
+      advice=targetAdvice(careerTargets(next,id))
+    }
+    review=score+'/10. '+comparison+' '+(advice||cue)+' '+goal
   }
   const event=state.results.length
   const pro=pathway(state)

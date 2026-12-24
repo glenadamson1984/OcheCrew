@@ -76,3 +76,19 @@ export function targetProgress(id,record){
   const focus=sets.length>=2&&weakest.length===1?weakest[0].name:null
   return {targets,size,count:sets.length,focus}
 }
+
+// Manual totals, skipped sessions and older records cannot establish which
+// targets were successful, even if an unfinished guide was open at the time.
+export function careerTargets(state,id){
+  const sets=(state.sessions||[]).filter(s=>s.id===id&&s.choice==='log'&&s.guided===true&&
+    Array.isArray(s.attempts)&&Number.isInteger(s.score)&&sessionScore(s.attempts)===s.score)
+    .slice(-5).map(s=>s.attempts)
+  return targetProgress(id,{sets})
+}
+
+export function targetAdvice(progress){
+  if(!progress?.focus)return ''
+  const target=progress.targets.find(t=>t.name===progress.focus)
+  return 'Give '+target.name+' extra attention. You hit '+target.total+' of '+
+    (progress.count*progress.size)+' attempts across your last '+progress.count+' guided sessions.'
+}

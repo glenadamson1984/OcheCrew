@@ -1,4 +1,4 @@
-import {guide} from './guided-drills.mjs'
+import {guide,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
@@ -82,10 +82,12 @@ function trainingCard(session){
   const drill=drills[id]
   const history=scores(state,id)
   const previous=history.at(-1)
+  const focus=targetAdvice(careerTargets(state,id))
   return `<section class="training" data-day="${Number(day)}">
     <small>${dateLabel(day)} · Manager Mick</small>
     <h2>${drill.name}</h2>
     <p>${previous===undefined?'Let’s set a benchmark before Saturday.':previous===10?'You hit all ten last time. Can you repeat it?':'Last time you got '+previous+'/10. Aim for '+(previous+1)+' today.'}</p>
+    ${focus?`<p><b>Mick’s tip</b> · ${escape(focus)}</p>`:''}
     <p>${drill.instructions}</p>
     <details ${session.attempts?.length?'open':''}><summary>Start training</summary>
       <div class="guided"></div>
@@ -102,11 +104,21 @@ function trainingCard(session){
     <p>Next · ${state.plan[1]?dateLabel(state.plan[1].day)+' · '+drills[state.plan[1].id].name:dateLabel(state.matchDay)+' · Match day'}</p>
   </section>`
 }
+function targetRecord(id){
+  const progress=careerTargets(state,id)
+  if(!progress)return ''
+  const {targets,count,size}=progress
+  return `<details><summary>${drills[id].name} · Results by target</summary>
+    <p>Last ${count} guided ${count===1?'session':'sessions'} · Career only</p>
+    ${targets.map(t=>`<p><b>${escape(t.name)}</b> · ${t.total}/${count*size} overall<br>Latest · ${t.latest}/${size}${t.change===null?'':t.change===0?' · Unchanged':' · '+Math.abs(t.change)+(t.change>0?' more':' fewer')+' than last time'}</p>`).join('')}
+    ${progress.focus?`<p>${escape(targetAdvice(progress))}</p>`:''}
+  </details>`
+}
 function trainingRecord(){
   const entries=state.sessions||[]
   return `<details><summary>Training record · ${entries.filter(s=>s.choice!=='skip').length} completed</summary>
     <p>${entries.filter(s=>s.choice==='done').length} self-reported without scores. Only recorded scores count towards trends.</p>
-    ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>`).join('')}
+    ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>${targetRecord(id)}`).join('')}
   </details>`
 }
 function drawView({season,event}){
@@ -528,7 +540,7 @@ function render(){
     const session=state.plan[0]
     guide(root,session.id,session.attempts,attempts=>{
       persist({...state,plan:[{...session,attempts},...state.plan.slice(1)]})
-    },score=>advance(root,'log',score),'Save score and advance')
+    },score=>advance(root,'log',score,true),'Save score and advance')
   }
 }
 function score(raw,zero=false){
@@ -555,8 +567,8 @@ game.onchange=e=>{
     if(week)week.outerHTML=proAction(pathway(state))
   }
 }
-function advance(el,choice,score){
-  const next=reviewTraining(state,Number(el.closest('[data-day]').dataset.day),choice,score)
+function advance(el,choice,score,guided=false){
+  const next=reviewTraining(state,Number(el.closest('[data-day]').dataset.day),choice,score,guided)
   if(next!==state){
     save(next)
     if(choice==='log'||choice==='done'){
