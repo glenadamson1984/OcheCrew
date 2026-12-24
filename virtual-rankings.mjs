@@ -117,3 +117,27 @@ export function eventDraw(state,season,event,place){
   }
   return stages
 }
+
+// Use the same completed draws as World Rankings. The current draw is
+// unresolved and must never contribute a predicted result to a briefing.
+export function rivalForm(state,name){
+  if(!rivals.includes(name))return null
+  const {events,rows}=rankings(state)
+  if(!events.length)return null
+  const row=rows.find(r=>r.name===name)
+  const tied=rows.some(r=>r!==row&&r.rank===row.rank)
+  const finishes=events.map(({season,event,awards})=>{
+    const place=prizes.indexOf(awards[name])
+    return {season,event,label:['Quarter-finalist','Semi-finalist','Runner-up','Champion'][place],award:awards[name]}
+  })
+  const {season,event,awards}=events[0]
+  const tie=eventDraw(state,season,event,prizes.indexOf(awards.You)).flat()
+    .filter(t=>t.winner===name||t.loser===name).at(-1)
+  const opponent=tie.winner===name?tie.loser:tie.winner
+  const outcome=(tie.winner===name?'beat ':'lost to ')+(opponent==='You'?'you':opponent)
+  const result=outcome+(tie.score?' '+tie.score:'')
+  const note=name+' is '+(tied?'joint ':'')+'#'+row.rank+' in your virtual rankings. '+
+    'At the '+tour[event]+' (season '+season+'), '+name+' '+result+
+    (tie.simulated?' (simulated).':'.')
+  return {note,finishes,total:row.total}
+}

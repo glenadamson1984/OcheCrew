@@ -1,7 +1,7 @@
 import {trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
-import {rankings,eventDraw} from './virtual-rankings.mjs'
+import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
@@ -139,6 +139,16 @@ function trainingRecord(){
     <p>${entries.filter(s=>s.choice==='done').length} self-reported without scores. Only recorded scores count towards trends.</p>
     ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>${targetRecord(id)}${drillJournal(id)}`).join('')}
   </details>`
+}
+function rivalFormView(name){
+  const form=rivalForm(state,name)
+  if(!form)return ''
+  return `<div class="rival-form">
+    <p><small>Irish Tour · Recent finishes</small><br>${escape(form.note)}</p>
+    ${form.finishes.map(f=>`<p>S${Number(f.season)} · ${tour[f.event]}<br><b>${f.label}</b> · ${euros(f.award)}</p>`).join('')}
+    <p>Ranking total · ${euros(form.total)} in virtual prizes from up to four recorded events.</p>
+    ${button('ranks','Compare virtual rankings')}
+  </div>`
 }
 function routeView(){
   const route=tourRoute(state)
@@ -615,6 +625,7 @@ function home(){
     <details><summary>Scout report · ${next.name}</summary>
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>
+      ${rivalFormView(next.name)}
       ${exhibition?`<p><small>Recent form · ${dateLabel(exhibition.day)}</small><br>${escape(exhibition.body)}</p>`:''}
     </details>`:''}
     ${complete?proPanel():scheduleView()+(session?trainingCard(session):'')}

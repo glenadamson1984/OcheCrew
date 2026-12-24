@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {eventPayouts,rankings,eventDraw} from '../virtual-rankings.mjs'
+import {eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
 import {fixture,prizes} from '../virtual-game.mjs'
 
 test('all draws pay the correct prize pool and honour actual head-to-head wins and losses',()=>{
@@ -96,4 +96,32 @@ test('ranking reports explain ties, rival gaps and expiring prizes without chang
   assert.match(next.update,/€100 from Galway Harbour Cup \(season 2\) replaced €1,000 from Galway Harbour Cup \(season 1\)/)
   assert.match(next.update,/Next to drop out .*€100 from Cork City Open/)
   assert.match(rankings({season:3,results:[1]}).update,/Recorded events only/)
+})
+
+test('scouting uses completed draws and the same four events as the rankings',()=>{
+  assert.equal(rivalForm({season:1,results:[]},'Finn Lake'),null)
+  const state={season:2,results:[1],archives:{1:[3,2,0,1]}}
+  const snapshot=JSON.stringify(state)
+  const {rows}=rankings(state)
+  for(const row of rows){
+    const form=rivalForm(state,row.name)
+    if(row.name==='You'){
+      assert.equal(form,null)
+      continue
+    }
+    assert.deepEqual(form.finishes.map(f=>[f.season,f.event]),[[2,0],[1,3],[1,2],[1,1]])
+    assert.equal(form.total,row.total)
+    assert.equal(form.finishes.reduce((n,f)=>n+f.award,0),row.total)
+    assert.ok(form.note.includes('#'+row.rank+' in your virtual rankings'))
+    assert.deepEqual(rivalForm(JSON.parse(snapshot),row.name),form)
+  }
+  assert.equal(JSON.stringify(state),snapshot)
+})
+
+test('scouting distinguishes simulated finishes and missing or recorded player scores',()=>{
+  const state={season:1,results:[1]}
+  assert.match(rivalForm(state,'Finn Lake').note,/lost to Nina Bell 2–1 \(simulated\)/)
+  assert.match(rivalForm(state,'Rory Flint').note,/lost to you\.$/)
+  state.history=[{season:1,event:0,round:0,name:'Rory Flint',won:true,wins:[2,1]}]
+  assert.match(rivalForm(state,'Rory Flint').note,/lost to you 2–1\.$/)
 })
