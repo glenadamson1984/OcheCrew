@@ -65,6 +65,36 @@ function nextStage({wins,losses,attempt,stage},won){
   return {wins,losses,attempt,stage}
 }
 
+// Rebuild trials from confirmed fixtures without changing saves or granting cards.
+// Stage zero starts a fresh trial. A gap in older records cannot prove an outcome.
+export function qualifyingTrials(games,season,currentSeason){
+  const trials=[]
+  const seen=new Set()
+  let trial
+  for(const game of games){
+    if(game.season!==season||![0,1,2].includes(game.stage))continue
+    if(game.id!=null){
+      if(seen.has(game.id))continue
+      seen.add(game.id)
+    }
+    if(!trial||game.stage===0){
+      trial={wins:0,losses:0,matches:[],status:'Incomplete record'}
+      trials.push(trial)
+    }
+    trial.matches.push(game)
+  }
+  for(const t of trials){
+    const complete=t.matches.every((g,i)=>g.stage===i&&typeof g.won==='boolean')
+    t.wins=t.matches.filter(g=>g.won===true).length
+    t.losses=t.matches.filter(g=>g.won===false).length
+    if(!complete||t.matches.length===3&&t.matches[0].won===t.matches[1].won)continue
+    if(t.wins===2)t.status='Tour card earned'
+    else if(t.losses===2)t.status='Trial lost'
+    else if(t===trials.at(-1))t.status=season===currentSeason?'In progress':'Unfinished'
+  }
+  return trials
+}
+
 export function proStakes(p){
   if(!p?.id)return null
   function outcome(won){

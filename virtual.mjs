@@ -1,5 +1,5 @@
 import {scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
-import {continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
+import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
@@ -393,6 +393,7 @@ function trophyRoom(){
     ${seasons.map(s=>`<details ${s.season===state.season?'open':''}>
       <summary>Season ${s.season} · ${s.wins+s.pro.masters+s.pro.worlds} titles · ${euros(s.earnings+s.pro.prizes)}</summary>
       ${recordView(s.record,s.previousRate)}
+      ${trialView(proHistory,s.season)}
       ${s.pro.card?`<p>Tour card earned · Masters wins ${s.pro.masters} · World titles ${s.pro.worlds} · ${euros(s.pro.prizes)} professional prizes</p>`:''}
       ${tour.map((city,i)=>{
         const place=s.results[i]
@@ -598,15 +599,29 @@ function proPanel(){
     ${rehearsalLink(p)}
     ${proAction(p)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}
     ${proRecord(p.games)}
+    ${trialView(p.games,state.season)}
   </section>`
+}
+
+function trialView(games,season){
+  const trials=qualifyingTrials(games,season,state.season)
+  if(!trials.length)return ''
+  return `<details class="trial-history">
+    <summary>Qualifying School · ${trials.length} ${trials.length===1?'trial':'trials'}</summary>
+    ${trials.map((trial,i)=>`<section>
+      <h4>Trial ${i+1} · ${trial.status}</h4>
+      <p>${trial.wins} won · ${trial.losses} lost</p>
+      <ol>${trial.matches.map(g=>`<li>${Number.isInteger(g.day)?dateLabel(g.day)+' · ':''}${escape(g.name||'Opponent unrecorded')} · ${g.won===true?'Won':g.won===false?'Lost':'Result missing'}</li>`).join('')}</ol>
+    </section>`).reverse().join('')}
+  </details>`
 }
 
 function proRecord(games=[]){
   if(!games.length)return ''
   const wins=stage=>games.filter(g=>g.stage===stage&&g.won).length
   return `<details><summary>Pro record · Masters wins ${wins(3)} · World titles ${wins(5)}</summary>
-    <p>Virtual prizes · ${euros(games.reduce((sum,g)=>sum+Number(g.award),0))}</p>
-    ${games.slice().reverse().map(g=>`<p>S${Number(g.season)} · ${dateLabel(g.day)} · ${escape(g.title)}<br>You ${escape(g.wins.join('–'))} ${escape(g.name)}${g.scoring?.visits?`<br>${(g.scoring.points/g.scoring.visits).toFixed(1)} points per visit · Best ${Number(g.scoring.high)}`:''}</p>`).join('')}
+    <p>Virtual prizes · ${euros(games.reduce((sum,g)=>sum+Number(g.award??0),0))}</p>
+    ${games.slice().reverse().map(g=>`<p>S${Number(g.season)} · ${Number.isInteger(g.day)?dateLabel(g.day):'Date unrecorded'} · ${escape(g.title||(g.stage<3?'Qualifying School':'Pro circuit'))}<br>You ${Array.isArray(g.wins)&&g.wins.length===2?escape(g.wins.join('–')):'vs'} ${escape(g.name||'Opponent unrecorded')}${g.scoring?.visits?`<br>${(g.scoring.points/g.scoring.visits).toFixed(1)} points per visit · Best ${Number(g.scoring.high)}`:''}</p>`).join('')}
   </details>`
 }
 function openingCard(){

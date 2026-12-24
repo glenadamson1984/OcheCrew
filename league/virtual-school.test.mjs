@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {continueProResult,proSession,proStakes,proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
+import {qualifyingTrials,continueProResult,proSession,proStakes,proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
 import {balance} from '../virtual-budget.mjs'
 import {briefingStatus,reviewTraining,continueTour} from '../virtual-inbox.mjs'
 import {startSeason} from '../virtual-trophies.mjs'
@@ -250,4 +250,31 @@ test('result shortcuts match Career home across retries, qualification and the w
     state=continueTour(pending)
     assert.equal(continueProResult(state,p.id),state)
   }
+})
+
+test('qualifying history separates failed trials, deciding legs and new seasons without changing saves',()=>{
+  const retry=play(play(initial,false),false)
+  const active=play(play(retry,true),false)
+  const snapshot=JSON.stringify(active)
+  const rows=qualifyingTrials(active.proHistory,1,1)
+  assert.deepEqual(rows.map(t=>[t.status,t.wins,t.losses]),[['Trial lost',0,2],['In progress',1,1]])
+  assert.equal(JSON.stringify(active),snapshot)
+  assert.equal(qualifyingTrials(startSeason(active).proHistory,1,2)[1].status,'Unfinished')
+  const earned=play(play(JSON.parse(snapshot),true),true)
+  const archived=startSeason(earned)
+  const next=play({...archived,results:initial.results},false)
+  const history=JSON.parse(JSON.stringify(next.proHistory))
+  const trials=qualifyingTrials(history,1,2)
+  assert.deepEqual(trials.map(t=>t.status),['Trial lost','Tour card earned'])
+  assert.deepEqual(trials[1].matches.map(g=>g.name),['Tess Nolan','Conor Reed','Ava Doyle'])
+  assert.deepEqual(trials[1].matches.map(g=>g.day),[91,98,105])
+  assert.deepEqual(qualifyingTrials(history,2,2).map(t=>[t.status,t.losses]),[['In progress',1]])
+  assert.deepEqual(qualifyingTrials([...history,...history],1,2),trials)
+})
+
+test('incomplete qualifying records never imply a card or a failed trial',()=>{
+  const games=[{season:1,stage:1,won:true},{season:1,stage:2,won:true},
+    {season:1,stage:0,won:false},{season:1,stage:1},{season:1,stage:2,won:false}]
+  assert.deepEqual(qualifyingTrials(games,1,1).map(t=>t.status),['Incomplete record','Incomplete record'])
+  assert.deepEqual(qualifyingTrials(games,2,2),[])
 })
