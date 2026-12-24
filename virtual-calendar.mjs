@@ -15,8 +15,14 @@ export const drills=[
   {name:'Scoring rhythm',instructions:'Throw ten visits of three darts. Count how many visits score 60 or more.',targets:['Aim for 20s for five visits, then 19s for five.']}
 ]
 
+// Early saves stored totals without a choice. Explicit skips and self-reports
+// never supply a benchmark, even if an old draft total is still present.
+function measured(s){
+  return (s.choice==='log'||s.choice===undefined)&&validTotal(s.score)
+}
+
 export function scores(state,id){
-  return (state.sessions||[]).filter(s=>s.id===id&&Number.isInteger(s.score)).map(s=>s.score)
+  return (state.sessions||[]).filter(s=>s.id===id&&measured(s)).map(s=>s.score)
 }
 
 // Snapshot the scheduled drill in the dated briefing. Later scores or swaps
@@ -127,11 +133,26 @@ export function formReport(state,r,history=state.history){
 export function fixturePlan(state){
   const {matchDay,plan=[],sessions=[]}=state
   if(!Number.isInteger(matchDay))return null
-  const past=sessions.filter(s=>s.matchDay===matchDay)
-  if(!past.length&&!plan.length)return null
+  const rows=[]
+  const latest=new Map()
+  for(const s of sessions){
+    const previous=latest.get(s.id)
+    const logged=measured(s)
+    if(logged)latest.set(s.id,s.score)
+    if(s.matchDay!==matchDay||!drills[s.id])continue
+    const status=logged?s.score+'/10':s.choice==='skip'?'Skipped':
+      s.choice==='done'?'Self-reported':'No score'
+    const row={day:s.day,name:drills[s.id].name,status}
+    if(logged){
+      const change=s.score-previous
+      row.comparison=previous===undefined?'First recorded score':
+        change===0?'Matched your previous score':
+        (change>0?'Up ':'Down ')+Math.abs(change)+' from '+previous+'/10'
+    }
+    rows.push(row)
+  }
+  if(!rows.length&&!plan.length)return null
   const days=matchDay-(plan[0]?.day??matchDay)
-  const rows=past.map(s=>({day:s.day,name:drills[s.id].name,
-    status:s.choice==='skip'?'Skipped':Number.isInteger(s.score)?s.score+'/10':'Self-reported'}))
   for(const [i,s] of plan.entries()){
     rows.push({day:s.day,name:drills[s.id].name,status:i?'Optional':'Today',current:i===0})
   }

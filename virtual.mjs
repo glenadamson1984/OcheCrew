@@ -72,7 +72,8 @@ function scheduleView(){
   return `<section class="fixture-plan" aria-label="Training and fixture dates">
     <b>${days?days+' virtual '+(days===1?'day':'days')+' to match day':'Match day is here'}</b>
     <ol>${rows.map(row=>`<li ${row.current?'aria-current="date"':''}>
-      <div><small>${dateLabel(row.day)}</small><br>${row.name}</div>
+      <div><small>${dateLabel(row.day)}</small><br>${row.name}
+        ${row.comparison?`<br><small>${escape(row.comparison)}</small>`:''}</div>
       <span>${row.status}</span>
     </li>`).join('')}</ol>
     ${days?'<p>Advance whenever you’re ready. Skipping has no penalty.</p>':''}

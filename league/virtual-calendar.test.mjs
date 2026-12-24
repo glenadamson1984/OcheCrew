@@ -132,3 +132,35 @@ test('draft alone prevents a swap until cleared and cannot follow a swapped dril
   assert.equal(swapped.plan[0].id,1)
   assert.equal(draftTraining(swapped,10,0,4),swapped)
 })
+
+test('fixture comparisons use only earlier measured results for the same drill',()=>{
+  const state={matchDay:21,sessions:[
+    {id:0,score:4},
+    {id:0,day:3,matchDay:7,choice:'skip',score:9},
+    {id:0,day:10,matchDay:14,choice:'done',score:0},
+    {id:0,day:11,matchDay:14,choice:'log',score:12},
+    {id:1,day:12,matchDay:14,choice:'log',score:0},
+    {id:2,day:13,matchDay:14,choice:'log',score:8},
+    {id:0,day:14,matchDay:21,choice:'log',score:0},
+    {id:1,day:16,matchDay:21,choice:'log',score:2},
+    {id:2,day:17,matchDay:21,choice:'log',score:8}
+  ]}
+  assert.deepEqual(scores(state,0),[4,0])
+  const copy=structuredClone(state)
+  const rows=fixturePlan(state).rows
+  assert.deepEqual(rows.map(r=>r.comparison),[
+    'Down 4 from 4/10','Up 2 from 0/10','Matched your previous score',undefined])
+  assert.deepEqual(fixturePlan(JSON.parse(JSON.stringify(state))).rows,rows)
+  assert.deepEqual(state,copy)
+})
+
+test('a first recorded zero is a benchmark and unmeasured decisions have no comparison',()=>{
+  const state={matchDay:14,sessions:[
+    {id:1,day:3,matchDay:14,choice:'done',score:5},
+    {id:2,day:7,matchDay:14,choice:'skip',score:7},
+    {id:0,day:10,matchDay:14,choice:'log',score:0}
+  ]}
+  const {rows}=fixturePlan(state)
+  assert.deepEqual(rows.map(r=>r.status),['Self-reported','Skipped','0/10','Today'])
+  assert.deepEqual(rows.map(r=>r.comparison),[undefined,undefined,'First recorded score',undefined])
+})
