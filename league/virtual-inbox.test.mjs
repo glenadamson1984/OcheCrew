@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -368,4 +368,24 @@ test('swaps keep one revised plan per day without losing news or changing the fi
   assert.equal(changed.inbox.filter(m=>m.exhibition).length,1)
   assert.equal(reviseTraining(changed,10,1,0),changed)
   assert.equal(reviseTraining({...start,hideTraining:true},10,2,1).inbox,start.inbox)
+})
+
+test('briefing outcomes follow the scheduled slot through swaps, reload and later dates',()=>{
+  const draw=continueTour({...first,round:0,results:[0],matchDay:7,
+    result:{...first.result,won:false,wins:[0,2],award:100}})
+  const original=draw.inbox[0]
+  assert.equal(briefingStatus(draw,original),'Today’s drill')
+  const edited=reviseTraining(draw,10,2,1)
+  const revision=edited.inbox[0]
+  assert.equal(briefingStatus(edited,original),'Swapped to Doubles ladder · Today’s drill')
+  assert.equal(briefingStatus(edited,revision),'Today’s drill')
+  for(const [choice,label] of Object.entries({skip:'Skipped',skipAll:'Skipped',done:'Self-reported · No score',log:'Recorded 0/10'})){
+    const next=JSON.parse(JSON.stringify(reviewTraining(edited,10,choice,0)))
+    const before=structuredClone(next)
+    assert.equal(briefingStatus(next,revision),label)
+    assert.equal(briefingStatus(next,original),'Swapped to Doubles ladder · '+label)
+    assert.equal(briefingStatus(next,{...original,trainingFor:undefined}),'')
+    assert.equal(briefingStatus(next,{...original,trainingFor:28}),'')
+    assert.deepEqual(next,before)
+  }
 })

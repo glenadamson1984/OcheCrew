@@ -106,7 +106,7 @@ export function preparePro(state,fixtureId,skip=false){
   const plan=skip||state.hideTraining?[]:[{day:p.day-4,id:focus}]
   const stakes=proStakes(p)
   const note={source:'Mick · Manager',title:p.title+' · '+p.name,day:plan[0]?.day??p.day,
-    proNext:p.id,...(plan.length?{drillId:focus}:{}),body:
+    proNext:p.id,...(plan.length?{drillId:focus,trainingFor:p.day}:{}),body:
       'You face '+p.name+' on '+dateLabel(p.day)+'. First to '+p.goal+' in 501. Entry is free. '+proScout(state,p.name)+
       ' If you win · '+stakes.win+' If you lose · '+stakes.loss+(plan.length?' '+trainingBrief(state,focus):'')}
   return {...state,plan,matchDay:p.day,proReady:p.id,inbox:[note,...(state.inbox||[])]}

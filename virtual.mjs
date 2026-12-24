@@ -5,7 +5,7 @@ import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
@@ -251,15 +251,19 @@ function updateInbox(append=false,limit=10){
   const html=page.map(i=>{
     const m=messages[i]
     const linked=!state.paused&&current(m)
+    const status=briefingStatus(state,m)
+    const today=state.plan?.[0]
+    const trainingLink=Number.isInteger(m.drillId)&&today&&(m.day!==today.day||m.drillId!==today.id)
+      ?'View today’s drill · '+drills[today.id].name:'View training'
     return `<details data-message="${i}">
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
-        <b>${escape(m.title)}</b></summary>
+        <b>${escape(m.title)}</b>${status?'<small>'+escape(status)+'</small>':''}</summary>
       <p>${escape(m.body)}</p>
       ${m.draw?drawView(m.draw):''}
       ${Number.isInteger(m.drillId)&&drills[m.drillId]?`<p><a href="/darts-practice.html?drill=${m.drillId}#standalone">Practise ${drills[m.drillId].name.toLowerCase()} separately</a></p>`:''}
       ${linked&&state.openingDay!=null?'<a href="#opening">View invitation</a>':''}
       ${linked&&m.proNext?'<a href="#pro-next">View next pro fixture</a>':''}
-      ${linked&&state.openingDay==null&&m.fixtureKey?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
+      ${linked&&state.openingDay==null&&m.fixtureKey?`<a href="#career-next">${today?trainingLink:'View fixture'}</a>`:''}
     </details>`
   }).join('')
   list.insertAdjacentHTML('beforeend',html)

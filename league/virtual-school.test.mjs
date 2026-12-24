@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {proStakes,proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
 import {balance} from '../virtual-budget.mjs'
-import {reviewTraining,continueTour} from '../virtual-inbox.mjs'
+import {briefingStatus,reviewTraining,continueTour} from '../virtual-inbox.mjs'
 import {startSeason} from '../virtual-trophies.mjs'
 
 const initial={results:[0,0,0,0],target:50,ledger:[],season:1,matchDay:70}
@@ -71,6 +71,7 @@ test('Tuesday drill or skip leads to the same unpaid Saturday qualifier exactly 
     assert.equal(reviewTraining(ready,73,choice,4),ready)
     assert.equal(ready.sessions[0].score,choice==='log'?4:null)
     assert.equal(ready.inbox[0].proNext,id)
+    assert.equal(briefingStatus(ready,tuesday.inbox[0]),{done:'Self-reported · No score',skip:'Skipped',log:'Recorded 4/10'}[choice])
     assert.match(ready.inbox[0].body,/Tess Nolan/)
     assert.doesNotMatch(ready.inbox[0].body,/undefined/)
     assert.equal(pathway(ready).day,77)

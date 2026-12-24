@@ -3,7 +3,7 @@ import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
 import {eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
 import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
-import {swapTraining,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
+import {validTotal,swapTraining,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
 // on the result page and enters history once, on Continue.
@@ -195,7 +195,7 @@ export function continueTour(state){
     const training=session?' '+trainingBrief(next,session.id):''
     mail.unshift({source:'Mick · Manager',title:rounds[next.round]+' against '+rival.name,
       day:session?.day??next.matchDay,fixtureKey:[next.season,event,next.round].join('-'),
-      ...(session?{drillId:session.id}:{}),
+      ...(session?{drillId:session.id,trainingFor:next.matchDay}:{}),
       body:advice+(form?' '+form.summary:'')+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
         '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalStyle(rival.name)+' '+rivalry(next,rival.name)+(scout?' '+scout.note:'')+training})
   }
@@ -245,7 +245,7 @@ export function reviseTraining(state,day,current,requested){
   const later=next.plan.slice(1).map(s=>dateLabel(s.day)+' · '+drills[s.id].name)
   const rival=fixture(event,state.round,state.target)
   const note={
-    source:'Mick · Manager',day,fixtureKey,drillId:requested,planUpdate:true,
+    source:'Mick · Manager',day,fixtureKey,drillId:requested,trainingFor:next.matchDay,planUpdate:true,
     title:'Updated plan · '+drills[requested].name,
     body:trainingBrief(next,requested)+' Still to come · '+later.join('. ')+
       '. You face '+rival.name+' at the '+tour[event]+' on '+dateLabel(state.matchDay)+'.'
@@ -263,7 +263,7 @@ function advanceTraining(day,next){
   if(!session||updated.hideTraining||event>=tour.length)return updated
   const {name}=fixture(event,updated.round,updated.target)
   const note={
-    source:'Mick · Manager',day:session.day,drillId:session.id,
+    source:'Mick · Manager',day:session.day,drillId:session.id,trainingFor:updated.matchDay,
     fixtureKey:[updated.season,event,updated.round].join('-'),
     title:drills[session.id].name+' · '+(updated.matchDay-session.day)+' days to '+tour[event],
     body:'You face '+name+' in the '+rounds[updated.round].toLowerCase()+' on '+dateLabel(updated.matchDay)+
@@ -320,6 +320,23 @@ export function reviewTraining(state,day,choice,score,guided=false){
     body:review+' '+title+' against '+opponent.name+' on '+dateLabel(state.matchDay)+'.'
   }
   return advanceTraining(day,{...next,inbox:[report,...(state.inbox||[])]})
+}
+
+// A briefing is a snapshot. Derive its outcome from the actual session,
+// leaving feedback, older unlinked messages and the unread count alone.
+export function briefingStatus(state,message){
+  const {trainingFor,day,drillId}=message
+  if(!Number.isInteger(trainingFor)||!Number.isInteger(day)||!drills[drillId])return ''
+  const record=state.sessions?.find(s=>s.matchDay===trainingFor&&s.day===day)
+  const active=state.matchDay===trainingFor&&state.plan?.[0]?.day===day?state.plan[0]:null
+  const session=record||active
+  if(!session||!drills[session.id])return ''
+  const change=session.id===drillId?'':'Swapped to '+drills[session.id].name+' · '
+  if(!record)return change+'Today’s drill'
+  if(record.choice==='skip')return change+'Skipped'
+  if(record.choice==='done')return change+'Self-reported · No score'
+  if(record.choice==='log'&&validTotal(record.score))return change+'Recorded '+record.score+'/10'
+  return ''
 }
 
 // Keep original positions so two messages from the same day remain distinct.
