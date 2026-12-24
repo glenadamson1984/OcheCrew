@@ -235,12 +235,30 @@ export function advanceOpening(state,season,skip=false){
   return {...state,openingDay:null,plan,inbox:[draw,...state.inbox]}
 }
 
+// Only announce the drill reached by this decision. The order may have
+// changed since the draw, and an exhibition can fall on the same Saturday.
+function advanceTraining(day,next){
+  const updated=worldUpdate(day,next)
+  const session=updated.plan[0]
+  const event=updated.results.length
+  if(!session||updated.hideTraining||event>=tour.length)return updated
+  const {name}=fixture(event,updated.round,updated.target)
+  const note={
+    source:'Mick · Manager',day:session.day,drillId:session.id,
+    fixtureKey:[updated.season,event,updated.round].join('-'),
+    title:drills[session.id].name+' · '+(updated.matchDay-session.day)+' days to '+tour[event],
+    body:'You face '+name+' in the '+rounds[updated.round].toLowerCase()+' on '+dateLabel(updated.matchDay)+
+      '. '+trainingBrief(updated,session.id)
+  }
+  return {...updated,inbox:[note,...(updated.inbox||[])]}
+}
+
 // Resolve the decision and record its feedback in one account save.
 export function reviewTraining(state,day,choice,score,guided=false){
   if(guided&&(choice!=='log'||sessionScore(state.plan?.[0]?.attempts||[])!==score))return state
   const next=resolveTraining(state,day,choice,score)
   if(next===state)return state
-  if(choice==='skip'||choice==='skipAll')return worldUpdate(day,next)
+  if(choice==='skip'||choice==='skipAll')return advanceTraining(day,next)
   const {id}=state.plan[0]
   const drill=drills[id]
   const previous=scores(state,id).at(-1)
@@ -282,7 +300,7 @@ export function reviewTraining(state,day,choice,score,guided=false){
     ...(pro?{proNext:pro.id}:{fixtureKey:[state.season,event,state.round].join('-')}),
     body:review+' '+title+' against '+opponent.name+' on '+dateLabel(state.matchDay)+'.'
   }
-  return worldUpdate(day,{...next,inbox:[report,...(state.inbox||[])]})
+  return advanceTraining(day,{...next,inbox:[report,...(state.inbox||[])]})
 }
 
 // Keep original positions so two messages from the same day remain distinct.

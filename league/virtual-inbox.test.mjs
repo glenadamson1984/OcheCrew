@@ -29,7 +29,7 @@ test('quick results do not create career mail or change time',()=>{
   assert.deepEqual(continueTour({result:{won:true},matchDay:7}),{result:null,matchDay:7})
 })
 
-import {resolveTraining,dateLabel} from '../virtual-calendar.mjs'
+import {resolveTraining,dateLabel,swapTraining} from '../virtual-calendar.mjs'
 import {withBudget,balance,enter} from '../virtual-budget.mjs'
 import {startSeason} from '../virtual-trophies.mjs'
 
@@ -306,4 +306,40 @@ test('final briefing follows the actual checkout plan even after a scoring slump
   const hidden=continueTour({...won,hideTraining:true}).inbox[0]
   assert.equal(hidden.drillId,undefined)
   assert.doesNotMatch(hidden.body,/Optional session|rebuild your scoring/)
+})
+
+test('later training dates announce the reordered drill once alongside same-day news',()=>{
+  const draw=continueTour({...first,round:0,results:[0],matchDay:7,
+    result:{...first.result,won:false,wins:[0,2],award:100}})
+  const start=swapTraining(draw,10,2,1)
+  assert.deepEqual(start.plan.map(s=>s.id),[1,2,0])
+  const reload=s=>JSON.parse(JSON.stringify(s))
+  for(const choice of ['skip','done','log']){
+    const saturday=reload(reviewTraining(start,10,choice,5))
+    const [note,news]=saturday.inbox
+    assert.equal(note.day,14)
+    assert.equal(news.day,14)
+    assert.ok(news.exhibition)
+    assert.match(note.title,/Scoring rhythm · 7 days to Cork City Open/)
+    assert.match(note.body,/Finn Lake.*Sat.*10 attempts.*20s.*19s/)
+    assert.equal(note.drillId,2)
+    assert.ok(fixtureMail(saturday)(note))
+    assert.equal(reviewTraining(saturday,10,choice,5),saturday)
+    const read=reload(readMessage(saturday,0))
+    assert.deepEqual(read.plan,saturday.plan)
+    assert.equal(read.inbox[1].read,undefined)
+    const tuesday=reload(reviewTraining(read,14,'skip'))
+    assert.equal(tuesday.inbox[0].day,17)
+    assert.match(tuesday.inbox[0].body,/Checkout combinations.*41 · S9 → D16/)
+    assert.equal(tuesday.inbox[1].read,true)
+    assert.equal(tuesday.inbox.filter(m=>m.exhibition).length,1)
+    const ready=reviewTraining(tuesday,17,'skip')
+    assert.deepEqual(ready.inbox,tuesday.inbox)
+    assert.deepEqual(ready.results,start.results)
+    assert.equal(ready.matchDay,21)
+    assert.ok(!ready.match)
+  }
+  for(const next of [reviewTraining(start,10,'skipAll'),reviewTraining({...start,hideTraining:true},10,'skip')]){
+    assert.deepEqual(next.inbox.filter(m=>!m.exhibition),start.inbox)
+  }
 })
