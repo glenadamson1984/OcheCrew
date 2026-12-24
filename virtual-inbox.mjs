@@ -334,6 +334,7 @@ export function reviewTraining(state,day,choice,score,guided=false){
   const {id}=state.plan[0]
   const drill=drills[id]
   const previous=scores(state,id).at(-1)
+  let guidedResults=''
   let review='You marked this session complete without a score. Your measured trend stays the same.'
   if(choice==='log'){
     const change=score-previous
@@ -352,6 +353,10 @@ export function reviewTraining(state,day,choice,score,guided=false){
       next.sessions.at(-1).guided=true
       const focus=careerTargets(state,id)?.focus
       const progress=careerTargets(next,id)
+      // Freeze the comparison here so future practice cannot rewrite old reports.
+      guidedResults=progress.targets.map(({name,latest,attempts,change})=>
+        name+' · '+latest+'/'+attempts+(change===null?'':' · Previously '+(latest-change)+'/'+attempts)
+      ).join('\n')
       const target=progress.targets.find(t=>t.name===focus)
       if(target){
         const trend=target.change===0?'Held steady at':target.change>0?'Improved to':'Dropped to'
@@ -372,6 +377,7 @@ export function reviewTraining(state,day,choice,score,guided=false){
     source:'Mick · Manager',day,drillId:id,
     title:drill.name+' · '+(choice==='log'?score+'/10':'Self-reported'),
     ...(pro?{proNext:pro.id}:{fixtureKey:[state.season,event,state.round].join('-')}),
+    ...(guidedResults?{guidedResults}:{}),
     body:review+' '+title+' against '+opponent.name+' on '+dateLabel(state.matchDay)+'.'
   }
   return advanceTraining(day,{...next,inbox:[report,...(state.inbox||[])]})
@@ -451,7 +457,7 @@ export function inboxMatches(messages,filter='all',query='',current,state={},ind
     if(filter==='news'&&m.source!=='Virtual News')return
     if(filter==='draws'&&!m.draw&&!m.openingDraw&&!m.drawProgress&&m.source!=='Irish Tour · Draw')return
     if(terms.length){
-      const text=[m.source,m.title,m.body,m.drawProgress,m.openingDraw?.near,m.openingDraw?.far,dateLabel(m.day),briefingStatus(state,m,index)].join(' ').toLowerCase()
+      const text=[m.source,m.title,m.body,m.guidedResults,m.drawProgress,m.openingDraw?.near,m.openingDraw?.far,dateLabel(m.day),briefingStatus(state,m,index)].join(' ').toLowerCase()
       if(!terms.every(term=>text.includes(term)))return
     }
     indices.push(i)

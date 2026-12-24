@@ -319,6 +319,8 @@ function updateInbox(append=false,limit=10){
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b>${status?'<small>'+escape(status)+'</small>':''}</summary>
       <p>${escape(m.body)}</p>
+      ${typeof m.guidedResults==='string'&&m.guidedResults?`<div class="mail-draw"><b>Guided results by target</b>
+        <ul>${m.guidedResults.split('\n').map(row=>`<li>${escape(row)}</li>`).join('')}</ul></div>`:''}
       ${m.openingDraw?`<div class="mail-draw"><b>Quarter-final draw</b>
         <p>Your half<br>${escape(m.openingDraw.near)}</p>
         <p>Other half<br>${escape(m.openingDraw.far)}</p></div>`:''}

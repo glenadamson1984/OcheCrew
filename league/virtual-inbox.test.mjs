@@ -666,3 +666,29 @@ test('training summary compares matching scores across pages and separates parti
     {id:1,measured:0,latest:null,previous:null,best:null,reported:0,skipped:1}
   ])
 })
+
+test('guided manager mail keeps a searchable snapshot of each target and its last guided result',()=>{
+  const start=advanceOpening(openSeason(withBudget({season:1,round:0,results:[]})),1)
+  const day=start.plan[0].day
+  for(const id of [0,1,2]){
+    const attempts=Array(10).fill(false)
+    const state={...start,plan:[{day,id,attempts}],sessions:[]}
+    const first=reviewTraining(state,day,'log',0,true)
+    assert.doesNotMatch(first.inbox[0].guidedResults,/Previously/)
+    const prior={...state,sessions:[
+      {id,choice:'log',guided:true,attempts:Array(10).fill(true),score:10},
+      {id,choice:'log',attempts,score:0},{id,choice:'done'},
+      {id:(id+1)%3,choice:'log',guided:true,attempts,score:0}
+    ]}
+    const saved=JSON.parse(JSON.stringify(reviewTraining(prior,day,'log',0,true)))
+    saved.sessions.push(saved.sessions.at(-1))
+    const size=id===2?5:2
+    const rows=saved.inbox[0].guidedResults.split('\n')
+    assert.equal(rows.length,10/size)
+    for(const row of rows)assert.ok(row.endsWith('0/'+size+' · Previously '+size+'/'+size))
+    assert.deepEqual(inboxMatches(saved.inbox,'manager',rows[0]),[0])
+    assert.equal(reviewTraining(saved,day,'log',0,true),saved)
+    assert.equal(reviewTraining(prior,day,'log',0).inbox[0].guidedResults,undefined)
+    assert.equal(reviewTraining(prior,day,'done').inbox[0].guidedResults,undefined)
+  }
+})
