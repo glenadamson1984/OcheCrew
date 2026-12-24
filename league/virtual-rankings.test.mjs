@@ -126,7 +126,7 @@ test('scouting distinguishes simulated finishes and missing or recorded player s
   assert.match(rivalForm(state,'Rory Flint').note,/lost to you 2–1\.$/)
 })
 
-import {continueTour,reviewTraining} from '../virtual-inbox.mjs'
+import {continueTour,reviewTraining,fixtureMail,inboxMatches,readMessage} from '../virtual-inbox.mjs'
 
 test('both final outcomes preserve the simulated road to the final and ranking payouts',()=>{
   for(let season=1;season<=5;season++)for(let event=0;event<4;event++){
@@ -216,4 +216,34 @@ test('published quarter-finals survive an opening loss, reload and archive witho
     delete end.result.fixedDraw
     assert.deepEqual(rankings(end).events[0].awards,eventPayouts(season,event,0))
   }
+})
+
+test('later draws keep the route as published and only link the current fixture',()=>{
+  for(let event=0;event<4;event++){
+    const results=Array(event).fill(0)
+    const [opening,semi,final]=[0,1,2].map(i=>fixture(event,i,50).name)
+    const result={event,round:0,won:true,name:opening,wins:[2,0],award:0}
+    const next=continueTour({season:2,results,round:1,matchDay:7,target:50,result,
+      history:[{season:1,event,round:0,won:true,name:opening,wins:[2,1]}]})
+    const preview='Quarter-final · You 2–0 '+opening+'\nSemi-final · You vs '+semi
+    assert.equal(next.inbox[0].drawProgress,preview)
+    const ready=reviewTraining(next,10,event%2?'done':'skip')
+    const finalist=JSON.parse(JSON.stringify(continueTour({...ready,round:2,
+      result:{...result,round:1,name:semi,wins:[2,1]}})))
+    const draws=inboxMatches(finalist.inbox,'draws',opening).map(i=>finalist.inbox[i])
+    assert.equal(draws.length,2)
+    assert.equal(draws[1].drawProgress,preview)
+    assert.equal(draws[0].drawProgress,'Quarter-final · You 2–0 '+opening+
+      '\nSemi-final · You 2–1 '+semi+'\nFinal · You vs '+final)
+    assert.deepEqual(draws.filter(fixtureMail(finalist)),[draws[0]])
+    const read=readMessage(finalist,finalist.inbox.indexOf(draws[1]))
+    assert.deepEqual({...read,inbox:finalist.inbox},finalist)
+    assert.equal(continueTour(read),read)
+  }
+})
+
+test('missing earlier history never invents a quarter-final win in the final briefing',()=>{
+  const next=continueTour({season:1,results:[],round:2,matchDay:14,target:50,
+    result:{event:0,round:1,won:true,name:'Nina Bell',wins:[2,1],award:0}})
+  assert.equal(next.inbox[0].drawProgress,'Semi-final · You 2–1 Nina Bell\nFinal · You vs Finn Lake')
 })

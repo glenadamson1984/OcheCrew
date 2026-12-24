@@ -171,13 +171,26 @@ export function halfwayReview(state){
     day:state.matchDay??0,fixtureKey:[state.season,2,0].join('-'),body:[record,advice,budget].join(' ')}
 }
 
-// Record the finished fixture and deliver the new draw together on Continue.
 // Snapshot the published ties so archived mail never changes with a later draw.
 function drawBrief(season,event){
   const pairs=openingPairs(season,event).map(pair=>pair.join(' vs '))
   return {near:pairs.slice(0,2).join(' · '),far:pairs.slice(2).join(' · ')}
 }
 
+// A dated briefing only includes wins already recorded at that point.
+function drawProgress(state,event,rival){
+  const lines=[]
+  for(let round=0;round<state.round;round++){
+    const win=state.history.find(g=>g.season===state.season&&g.event===event&&g.round===round&&g.won)
+    if(!win)continue
+    const score=Array.isArray(win.wins)&&win.wins.length===2?win.wins.join('–'):'beat'
+    lines.push(rounds[round]+' · You '+score+' '+win.name)
+  }
+  lines.push(rounds[state.round]+' · You vs '+rival.name)
+  return lines.join('\n')
+}
+
+// Record the finished fixture and deliver the new draw together on Continue.
 // Older browser saves may have a pending result but no inbox or match history.
 export function continueTour(state){
   const r=state.result
@@ -204,7 +217,8 @@ export function continueTour(state){
     mail.unshift({source:'Mick · Manager',title:rounds[next.round]+' against '+rival.name,
       day:session?.day??next.matchDay,fixtureKey:[next.season,event,next.round].join('-'),
       ...(session?{drillId:session.id,trainingFor:next.matchDay}:{}),
-      ...(next.round===0?{openingDraw:drawBrief(next.season,event)}:{}),
+      ...(next.round===0?{openingDraw:drawBrief(next.season,event)}:
+        route?{drawProgress:drawProgress(next,event,rival)}:{}),
       body:advice+(form?' '+form.summary:'')+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
         '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalStyle(rival.name)+' '+rivalry(next,rival.name)+(scout?' '+scout.note:'')+(route?' '+route:'')+training})
   }
@@ -415,9 +429,9 @@ export function inboxMatches(messages,filter='all',query='',current,state={},ind
     if(filter==='unread'&&m.read)return
     if(filter==='manager'&&m.source!=='Mick · Manager')return
     if(filter==='news'&&m.source!=='Virtual News')return
-    if(filter==='draws'&&!m.draw&&!m.openingDraw&&m.source!=='Irish Tour · Draw')return
+    if(filter==='draws'&&!m.draw&&!m.openingDraw&&!m.drawProgress&&m.source!=='Irish Tour · Draw')return
     if(terms.length){
-      const text=[m.source,m.title,m.body,m.openingDraw?.near,m.openingDraw?.far,dateLabel(m.day),briefingStatus(state,m,index)].join(' ').toLowerCase()
+      const text=[m.source,m.title,m.body,m.drawProgress,m.openingDraw?.near,m.openingDraw?.far,dateLabel(m.day),briefingStatus(state,m,index)].join(' ').toLowerCase()
       if(!terms.every(term=>text.includes(term)))return
     }
     indices.push(i)
