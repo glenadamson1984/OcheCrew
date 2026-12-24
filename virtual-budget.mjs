@@ -1,4 +1,4 @@
-import {tour,prizes,nextLeg,settle} from './virtual-game.mjs'
+import {tour,rounds,fixture,prizes,nextLeg,settle} from './virtual-game.mjs'
 import {cabinet} from './virtual-trophies.mjs'
 
 export const fees=[100,150,200,250]
@@ -53,6 +53,22 @@ export function balance(s){
 
 export function entryCost(s){
   return s.ledger.some(row=>row.id===entryKey(s))?0:fees[s.results.length]
+}
+
+// Preview the active event without posting any prize or simulating future ties.
+export function tourRoute(s){
+  const event=s.results.length
+  if(!tour[event]||s.openingDay!=null||s.result)return null
+  const paid=s.ledger.find(row=>row.id===entryKey(s))
+  const fee=paid?Math.abs(paid.amount):entryCost(s)
+  const stages=rounds.map((label,index)=>{
+    const game=index<s.round?s.history?.find(g=>g.season===s.season&&g.event===event&&g.round===index&&g.won):null
+    const current=index===s.round
+    const day=current||index>s.round?(s.matchDay??0)+7*(index-s.round):game?.day
+    const name=current?fixture(event,index,s.target||50).name:game?.name
+    return {label,day,name,current,completed:index<s.round,score:game?.wins?.join('–')}
+  })
+  return {stages,fee,paid:!!paid,exit:prizes[s.round],advance:prizes[s.round+1]}
 }
 
 export function post(s,id,label,amount){

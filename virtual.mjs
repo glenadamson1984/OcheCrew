@@ -1,6 +1,6 @@
 import {guide,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
-import {local,localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
+import {local,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
@@ -121,6 +121,25 @@ function trainingRecord(){
     ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>${targetRecord(id)}`).join('')}
   </details>`
 }
+function routeView(){
+  const route=tourRoute(state)
+  if(!route)return ''
+  const {stages,fee,paid,exit,advance}=route
+  const net=amount=>amount===fee?'break even':euros(Math.abs(amount-fee))+(amount>fee?' gain':' loss')
+  return `<details class="tour-route">
+    <summary>Road to the final · ${tour[state.results.length]}</summary>
+    ${stages.map(stage=>`<div class="stop ${stage.current?'current':''}">
+      <b>${stage.label}<br>${stage.name?escape(stage.name):stage.completed?'Advanced':'If you advance'}</b>
+      <span>${stage.completed?'Won '+escape(stage.score||''):stage.current?'Next match':'Possible date'}
+        ${Number.isInteger(stage.day)?'<br>'+dateLabel(stage.day):''}</span>
+    </div>`).join('')}
+    <p>Entry · ${euros(fee)} ${paid?'paid':'due'}<br>
+      Lose this round · ${euros(exit)} prize (${net(exit)})<br>
+      Win this round · ${state.round===2?'Winner’s prize':'Minimum prize'} ${euros(advance)} (${net(advance)})</p>
+    <small>One virtual prize when your run ends. Gains and losses include the entry fee. No cash value.</small>
+  </details>`
+}
+
 function drawView({season,event}){
   const results=season===state.season?state.results:state.archives?.[season]
   const place=results?.[event]
@@ -498,9 +517,11 @@ function home(){
     ${state.match.board.left.includes(0)?'Resume to review the finish.':'Your throw when you resume.'}</p>
     ${button('resume','Resume match',true)}
     ${visitLog(state.match)}
+    ${routeView()}
     ${trainingRecord()}`:`
     ${state.openingDay!=null?openingCard():`
     ${!complete?`<b id="career-next" tabindex="-1">Next fixture · ${tour[event]} · ${rounds[round]} vs ${next.name} · ${dateLabel(state.matchDay||0)}</b>
+    ${routeView()}
     <details><summary>Scout report · ${next.name}</summary>
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>

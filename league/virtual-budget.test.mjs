@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
+import {localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
 import {continueTour} from '../virtual-inbox.mjs'
 import {rankings} from '../virtual-rankings.mjs'
 
@@ -106,4 +106,31 @@ test('paid challenge and free pub leg pause independently without moving the cal
   assert.equal(won.matchDay,7)
   assert.deepEqual(rankings(s),rankings(won))
   assert.deepEqual(pubMatch(continueTour(won)).match,free.match)
+})
+
+test('tour route previews the fee and conditional dates without resolving or spending',()=>{
+  const s=withBudget({...initial,matchDay:7})
+  const before=structuredClone(s)
+  const route=tourRoute(s)
+  assert.deepEqual(route.stages.map(g=>g.day),[7,14,21])
+  assert.deepEqual(route.stages.map(g=>g.name),['Rory Flint',undefined,undefined])
+  assert.deepEqual([route.paid,route.fee,route.exit,route.advance],[false,100,100,250])
+  assert.deepEqual(s,before)
+  assert.equal(tourRoute({...s,openingDay:0}),null)
+  assert.equal(tourRoute({...s,results:[0,0,0,0]}),null)
+})
+
+test('road to the final uses paid fees and confirmed current-season scores only',()=>{
+  const s=reload({...enter(withBudget(initial),true),round:2,matchDay:21,history:[
+    {season:0,event:0,round:0,name:'Rory Flint',won:true,wins:[2,0]},
+    {season:1,event:0,round:0,name:'Rory Flint',day:7,won:true,wins:[2,1]}
+  ]})
+  const route=tourRoute(s)
+  assert.deepEqual([route.paid,route.fee,route.exit,route.advance],[true,100,500,1000])
+  assert.equal(route.stages[0].score,'2–1')
+  assert.equal(route.stages[1].score,undefined)
+  assert.equal(route.stages[1].day,undefined)
+  assert.equal(route.stages[2].name,'Finn Lake')
+  assert.equal(balance(s),50)
+  assert.equal(tourRoute(withBudget({...initial,round:1})).fee,0)
 })
