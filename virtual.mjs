@@ -5,7 +5,7 @@ import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} 
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {qualifyingInvitation,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalSample,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
@@ -276,6 +276,7 @@ function inboxView(){
         <option value="all">All messages</option><option value="unread">Unread</option>
         <option value="fixture">Current fixture</option>
         <option value="training">Training plans</option><option value="measured">Measured training</option>
+        <option value="guided">Guided reports</option>
         <option value="manager">Manager</option><option value="news">Virtual News</option>
         <option value="draws">Draws</option>
       </select></label>
@@ -291,7 +292,7 @@ function inboxView(){
 function updateInbox(append=false,limit=10){
   const list=game.querySelector('#mail-list')
   if(!list)return
-  const messages=state.inbox
+  const messages=inboxReports(state)
   const current=fixtureMail(state)
   const index=trainingIndex(state)
   const filter=game.querySelector('#mail-filter').value

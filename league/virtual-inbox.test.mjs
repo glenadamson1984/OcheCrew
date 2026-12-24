@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {qualifyingInvitation,trainingSummary,trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {qualifyingInvitation,inboxReports,trainingSummary,trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -691,4 +691,22 @@ test('guided manager mail keeps a searchable snapshot of each target and its las
     assert.equal(reviewTraining(prior,day,'log',0).inbox[0].guidedResults,undefined)
     assert.equal(reviewTraining(prior,day,'done').inbox[0].guidedResults,undefined)
   }
+})
+
+test('guided filter restores old reports from matching attempts without changing saved mail',()=>{
+  const set=(day,hit)=>({day,id:1,choice:'log',guided:true,score:hit?10:0,attempts:Array(10).fill(hit)})
+  const report={day:10,source:'Mick · Manager',drillId:1,title:'Doubles ladder · 0/10'}
+  const state={sessions:[set(3,true),{...set(4,false),guided:false},set(10,false),set(17,false)],
+    inbox:[{...report,day:17,guidedResults:'Original'},report,{...report,day:4},
+      {...report,trainingFor:14},{...report,day:3},{...report,source:'Virtual News'}]}
+  const before=structuredClone(state)
+  const view=inboxReports(state)
+  assert.deepEqual(inboxMatches(view,'guided'),[0,1])
+  assert.deepEqual(inboxMatches(view,'guided','D20 previously 2/2'),[1])
+  assert.equal(view[0].guidedResults,'Original')
+  assert.equal(view[1].guidedResults.split('\n')[0],'D20 · 0/2 · Previously 2/2')
+  assert.deepEqual(state,before)
+  assert.equal(inboxReports({...state,sessions:[{...set(10,false),attempts:[false]}]})[1].guidedResults,undefined)
+  assert.equal(inboxReports({...state,sessions:[set(10,false),set(10,false)]})[1].guidedResults,undefined)
+  assert.equal(inboxReports({...state,inbox:[report,report]})[0].guidedResults,undefined)
 })

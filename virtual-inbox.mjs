@@ -325,6 +325,45 @@ function advanceTraining(day,next){
   return {...updated,inbox:[note,...(updated.inbox||[])]}
 }
 
+function formatTargets(progress){
+  return progress.targets.map(({name,latest,attempts,change})=>
+    name+' · '+latest+'/'+attempts+(change===null?'':' · Previously '+(latest-change)+'/'+attempts)
+  ).join('\n')
+}
+
+// Older reports saved only the total. Rebuild their view from complete sets
+// in play order, keeping the original message indices and saved data intact.
+export function inboxReports(state){
+  const messages=state.inbox||[]
+  const pending=new Map()
+  messages.forEach((m,i)=>{
+    if(m.guidedResults||m.source!=='Mick · Manager'||!Number.isInteger(m.day)||
+      !Number.isInteger(m.drillId)||!drills[m.drillId]||m.trainingFor!=null||!String(m.title).endsWith('/10'))return
+    const key=m.day+'-'+m.drillId+'-'+m.title
+    pending.set(key,pending.has(key)?null:i)
+  })
+  if(!pending.size)return messages
+  const view=messages.slice()
+  const last=new Map()
+  for(const record of state.sessions||[]){
+    const {id,day,score,attempts}=record
+    if(!drills[id]||record.choice!=='log'||record.guided!==true||!Number.isInteger(score)||
+      !Array.isArray(attempts)||sessionScore(attempts)!==score)continue
+    const key=day+'-'+id+'-'+drills[id].name+' · '+score+'/10'
+    const i=pending.get(key)
+    if(i!=null&&view[i]!==messages[i]){
+      // Two matching saved sessions leave no reliable link to this report.
+      view[i]=messages[i]
+      pending.delete(key)
+    }else if(i!=null){
+      const sessions=last.has(id)?[last.get(id),record]:[record]
+      view[i]={...messages[i],guidedResults:formatTargets(careerTargets({sessions},id))}
+    }
+    last.set(id,record)
+  }
+  return view
+}
+
 // Resolve the decision and record its feedback in one account save.
 export function reviewTraining(state,day,choice,score,guided=false){
   if(guided&&(choice!=='log'||sessionScore(state.plan?.[0]?.attempts||[])!==score))return state
@@ -354,9 +393,7 @@ export function reviewTraining(state,day,choice,score,guided=false){
       const focus=careerTargets(state,id)?.focus
       const progress=careerTargets(next,id)
       // Freeze the comparison here so future practice cannot rewrite old reports.
-      guidedResults=progress.targets.map(({name,latest,attempts,change})=>
-        name+' · '+latest+'/'+attempts+(change===null?'':' · Previously '+(latest-change)+'/'+attempts)
-      ).join('\n')
+      guidedResults=formatTargets(progress)
       const target=progress.targets.find(t=>t.name===focus)
       if(target){
         const trend=target.change===0?'Held steady at':target.change>0?'Improved to':'Dropped to'
@@ -453,6 +490,7 @@ export function inboxMatches(messages,filter='all',query='',current,state={},ind
     }
     if(filter==='fixture'&&!current?.(m))return
     if(filter==='unread'&&m.read)return
+    if(filter==='guided'&&!(typeof m.guidedResults==='string'&&m.guidedResults))return
     if(filter==='manager'&&m.source!=='Mick · Manager')return
     if(filter==='news'&&m.source!=='Virtual News')return
     if(filter==='draws'&&!m.draw&&!m.openingDraw&&!m.drawProgress&&m.source!=='Irish Tour · Draw')return
