@@ -23,18 +23,41 @@ export function eventPayouts(season,event,place){
   return awards
 }
 
-// New semi-final wins fix the other half of the draw before the final.
+// Only rounds reached after a saved draw marker use the fixed bracket.
 // Legacy results retain their original draw and ranking payouts.
-function fixedDraw(state,season,event){
-  return state.history?.some(g=>g.season===season&&g.event===event&&g.round===1&&g.won&&g.fixedDraw)
+function fixedDraw(state,season,event,round=1){
+  return state.history?.some(g=>g.season===season&&g.event===event&&g.round===round&&g.won&&g.fixedDraw)
 }
 
 function drawAwards(state,season,event,place){
+  if(place===1&&fixedDraw(state,season,event,0)){
+    // The same four quarter-final winners advance regardless of the player's
+    // semi-final result. Simulate the title only after the player goes out.
+    const awards=eventPayouts(season,event,3)
+    const near=fixture(event,1,0).name
+    const far=fixture(event,2,0).name
+    const nearWins=eventPayouts(season,event,1)[near]===prizes[3]
+    awards.You=prizes[1]
+    awards[near]=prizes[nearWins?3:2]
+    awards[far]=prizes[nearWins?2:3]
+    return awards
+  }
   if(place!==2||!fixedDraw(state,season,event))return eventPayouts(season,event,place)
   const awards=eventPayouts(season,event,3)
   awards.You=prizes[2]
   awards[fixture(event,2,0).name]=prizes[3]
   return awards
+}
+
+export function opponentPreview(state){
+  if(state.round!==1)return finalistRoute(state)
+  const {season,results}=state
+  const event=results.length
+  if(event>=tour.length||!fixedDraw(state,season,event,0))return ''
+  const [quarter]=eventDraw(state,season,event,3)
+  const scores=quarter.filter(t=>t.simulated).map(t=>t.winner+' '+t.score+' '+t.loser)
+  return 'Simulated quarter-finals · '+scores.join(' · ')+
+    '. Other semi-final · '+quarter[2].winner+' vs '+quarter[3].winner+'.'
 }
 
 export function finalistRoute(state){
@@ -106,6 +129,7 @@ function rankingUpdate(rows,player,recent,partial){
 // Build the draw backwards from the existing prize allocation. Pair each
 // winner with a loser from that round, reserving the player's actual route.
 export function eventDraw(state,season,event,place){
+  const fixedSemi=place===1&&fixedDraw(state,season,event,0)
   const awards=drawAwards(state,season,event,place)
   const byPlace=i=>Object.keys(awards).filter(name=>awards[name]===prizes[i])
   let winners=byPlace(3)
@@ -141,6 +165,9 @@ export function eventDraw(state,season,event,place){
     winners=ties.flatMap(t=>[t.winner,t.loser])
     // Keep the player's half first whichever finalist won.
     if(round===2&&place===2&&fixedDraw(state,season,event))winners.reverse()
+    if(fixedSemi&&round===2&&winners[0]!==fixture(event,1,0).name)winners.reverse()
+    // Rebuild the opening pairs in their original order, player first.
+    if(fixedSemi&&round===1)winners.splice(0,2,'You',fixture(event,1,0).name)
   }
   return stages
 }

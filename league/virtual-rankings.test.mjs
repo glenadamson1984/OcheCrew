@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {finalistRoute,eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
+import {opponentPreview,finalistRoute,eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
 import {fixture,prizes} from '../virtual-game.mjs'
 
 test('all draws pay the correct prize pool and honour actual head-to-head wins and losses',()=>{
@@ -153,6 +153,36 @@ test('both final outcomes preserve the simulated road to the final and ranking p
       const draw=eventDraw(end,season,event,place)
       assert.deepEqual(draw.slice(0,2),earlier)
       assert.equal(draw[2][0].winner,place===3?'You':name)
+      const awards=rankings(end).events[0].awards
+      for(const [i,ties] of draw.entries())for(const t of ties)assert.equal(awards[t.loser],prizes[i])
+      assert.equal(awards[draw[2][0].winner],prizes[3])
+      assert.deepEqual(rankings({...end,history:[]}).events[0].awards,eventPayouts(season,event,place))
+    }
+  }
+})
+
+test('semi-final preview preserves all four opening ties through elimination or a title run',()=>{
+  for(let season=1;season<=12;season++)for(let event=0;event<4;event++){
+    const results=Array(event).fill(0)
+    const win={event,round:0,won:true,name:fixture(event,0,50).name,wins:[2,0],award:0}
+    const next=continueTour({season,results,round:1,matchDay:7,target:50,result:win})
+    const preview=opponentPreview(next)
+    assert.ok(preview&&next.inbox[0].body.includes(preview))
+    assert.equal(opponentPreview({...next,history:[]}),'')
+    const ready=JSON.parse(JSON.stringify(reviewTraining(next,10,'skip')))
+    assert.equal(opponentPreview(ready),preview)
+    assert.equal(rankings(ready).events.length,event)
+    const [opening]=eventDraw(ready,season,event,3)
+    for(const t of opening.slice(1))assert.ok(preview.includes(t.winner+' '+t.score+' '+t.loser))
+    assert.ok(preview.includes(opening[2].winner+' vs '+opening[3].winner))
+    const semi={...win,round:1,name:fixture(event,1,50).name}
+    const finalist=continueTour({...ready,round:2,result:semi})
+    for(const place of [1,2,3]){
+      const end={...(place===1?ready:finalist),round:0,results:[...results,place]}
+      const draw=eventDraw(end,season,event,place)
+      assert.deepEqual(draw[0],opening)
+      assert.equal(draw[1][1].winner,opening[2].winner)
+      assert.equal(draw[1][1].loser,opening[3].winner)
       const awards=rankings(end).events[0].awards
       for(const [i,ties] of draw.entries())for(const t of ties)assert.equal(awards[t.loser],prizes[i])
       assert.equal(awards[draw[2][0].winner],prizes[3])

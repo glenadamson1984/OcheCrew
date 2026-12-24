@@ -1,7 +1,7 @@
 import {careerTargets,sessionScore,targetAdvice} from './guided-drills.mjs'
 import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
-import {finalistRoute,eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
+import {opponentPreview,eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
 import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
 import {validTotal,swapTraining,trainingFocus,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
@@ -180,7 +180,7 @@ export function continueTour(state){
   const id=[state.season,r.event,r.round].join('-')
   if(state.history?.some(g=>g.id===id))return {...state,result:null}
   const game={...r,id,season:state.season,day:state.matchDay||0}
-  if(r.round===1&&r.won&&state.round===2)game.fixedDraw=true
+  if(r.won&&state.round===r.round+1&&r.round<2)game.fixedDraw=true
   const next={...scheduleTraining(state),result:null,history:[...(state.history||[]),game]}
   const mail=[report(state,r),...(state.inbox||[])]
   const review=halfwayReview(state)
@@ -191,7 +191,7 @@ export function continueTour(state){
     const session=next.plan?.[0]
     const rival=fixture(event,next.round,next.target)
     const scout=rivalForm(next,rival.name)
-    const route=finalistRoute(next)
+    const route=opponentPreview(next)
     const advice=r.won?(r.wins[1]?'You held your nerve in the decider.':'A clean sweep. Keep that rhythm.'):
       r.wins[0]?'One leg separated you. Let’s build on that.':'Tough loss. Let’s reset for the next draw.'
     const training=session?' '+trainingBrief(next,session.id):''

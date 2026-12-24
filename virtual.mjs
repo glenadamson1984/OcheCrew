@@ -1,7 +1,7 @@
 import {scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
-import {finalistRoute,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
+import {opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
@@ -187,7 +187,7 @@ function routeView(){
   const route=tourRoute(state)
   if(!route)return ''
   const {stages,fee,paid,exit,advance}=route
-  const opponentPath=finalistRoute(state)
+  const opponentPath=opponentPreview(state)
   const net=amount=>amount===fee?'break even':euros(Math.abs(amount-fee))+(amount>fee?' gain':' loss')
   return `<details class="tour-route">
     <summary>Road to the final · ${tour[state.results.length]}</summary>
