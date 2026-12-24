@@ -140,7 +140,8 @@ export function careerCheckout(state){
   const m=state.match
   if(!m||!(m.career||m.pro)||m.board.left.includes(0))return null
   const points=m.board.left[m.human]
-  const route=checkoutRoutes.get(points)
+  const direct=drills[1].targets.find(name=>name==='D'+(points/2))
+  const route=checkoutRoutes.get(points)??direct
   if(!route)return null
   const hint={route}
   if(state.hideTraining||!Number.isInteger(state.matchDay))return hint
@@ -148,6 +149,13 @@ export function careerCheckout(state){
   const set=careerTargets({sessions},0)
   const target=set?.targets.find(t=>t.name===points+' · '+route)
   if(target)hint.note='Guided practice for this match · '+points+' finished '+target.latest+' of '+target.attempts+' times'
+  else{
+    // A ladder turn can take three darts. Never present it as a completed
+    // combination or a per-dart checkout rate.
+    const finish=route.split(' → ').at(-1)
+    const double=careerTargets({sessions},1)?.targets.find(t=>t.name===finish)
+    if(double)hint.note='Doubles ladder for this match · '+finish+' hit in '+double.latest+' of '+double.attempts+' turns'
+  }
   return hint
 }
 

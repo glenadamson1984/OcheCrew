@@ -254,3 +254,29 @@ test('Career checkout hints use the drill routes and only this fixture’s confi
   }
   assert.deepEqual(careerCheckout({...state,match:{pro:'final',human:0,board:{left:[41,170]}}}),careerCheckout(state))
 })
+
+test('Career doubles ladder reminders count turns and never claim a combination checkout',()=>{
+  const ladder={matchDay:21,id:1,choice:'log',guided:true,score:6,
+    attempts:[true,true,false,true,false,false,true,true,true,false]}
+  const state={matchDay:21,sessions:[ladder]}
+  const hint=(points,changes={})=>careerCheckout({...state,match:{pro:'masters',human:0,board:{left:[points,40]}},...changes})
+  for(const [points,route,hits] of [[40,'D20',2],[32,'D16',1],[24,'D12',0],[20,'D10',2],[16,'D8',1]]){
+    assert.equal(hint(points).route,route)
+    assert.match(hint(points).note,new RegExp(route+' hit in '+hits+' of 2 turns'))
+  }
+  assert.equal(hint(41).route,'S9 → D16')
+  assert.equal(hint(41).note,hint(32).note)
+  assert.equal(hint(52).note,hint(32).note)
+  assert.equal(hint(64).note,hint(16).note)
+  assert.equal(hint(72).note,hint(24).note)
+  assert.equal(hint(80).note,hint(20).note)
+  assert.equal(hint(36),null)
+  assert.match(hint(41,{sessions:[ladder,{...ladder,id:0}]}).note,/41 finished 2 of 2/)
+  const plain={route:'D16'}
+  for(const patch of [{choice:'skip'},{choice:'done'},{guided:false},{score:8},{matchDay:14}]){
+    assert.deepEqual(hint(32,{sessions:[{...ladder,...patch}]}),plain)
+  }
+  assert.deepEqual(hint(32,{hideTraining:true}),plain)
+  assert.equal(hint(32,{match:{career:false,human:0,board:{left:[32,40]}}}),null)
+  assert.equal(hint(32,{match:{career:true,human:1,board:{left:[32,100]}}}),null)
+})
