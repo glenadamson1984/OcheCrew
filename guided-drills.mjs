@@ -28,7 +28,11 @@ export function drillStep(id,attempts){
   return practiceDrills[id].targets[Math.floor(count/2)]
 }
 
-export function updateAttempts(attempts,action){
+export function updateAttempts(attempts,action,index){
+  if(action==='correct'){
+    if(!Number.isInteger(index)||index<0||index>=attempts.length||typeof attempts[index]!=='boolean')return attempts
+    return attempts.map((mark,i)=>i===index?!mark:mark)
+  }
   if(action==='undo')return attempts.slice(0,-1)
   if(attempts.length>=10||!['hit','miss'].includes(action))return attempts
   return [...attempts,action==='hit']
@@ -71,7 +75,7 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
   const {hit=id===2?'60 or more':'Hit',miss=id===2?'Under 60':'Miss'}=practiceDrills[id]
   let attempts=initial||[]
   const button=(action,title)=>`<button type="button" data-drill="${action}">${title}</button>`
-  function render(){
+  function render(review=false){
     const score=sessionScore(attempts)
     const benchmark=targetBenchmark(progress,attempts)
     root.innerHTML=`<div role="status">
@@ -82,7 +86,12 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
       <div class="marks" aria-label="Attempt history">${Array.from({length:10},(_,i)=>
         `<span aria-label="Attempt ${i+1} ${i>=attempts.length?'pending':attempts[i]?'hit':'miss'}">${i>=attempts.length?'·':attempts[i]?'✓':'×'}</span>`).join('')}</div>
       <div class="throw-buttons">${score===null?button('hit',hit)+button('miss',miss):button('finish',label)}</div>
-      ${attempts.length?button('undo','Undo last attempt'):''}`
+      ${attempts.length?button('undo','Undo last attempt')+`
+        <details class="attempt-review" ${review?'open':''}>
+          <summary>Review or correct attempts</summary>
+          <p>Select an attempt to change its result before saving.</p>
+          ${attempts.map((mark,i)=>`<button type="button" data-drill="correct" data-index="${i}">${i+1} · ${drillStep(id,attempts.slice(0,i))} · ${mark?hit:miss}</button>`).join('')}
+        </details>`:''}`
   }
   root.onclick=e=>{
     const action=e.target.dataset.drill
@@ -97,14 +106,16 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
       }
       return
     }
-    attempts=updateAttempts(attempts,action)
+    const index=Number(e.target.dataset.index)
+    attempts=updateAttempts(attempts,action,index)
     onChange(attempts)
-    render()
+    render(action==='correct')
     if(e.detail){
       guardNextTap(root)
       return
     }
-    const focus=root.querySelector('[data-drill="'+action+'"]')||root.querySelector('button')
+    const selector=action==='correct'?`[data-index="${index}"]`:`[data-drill="${action}"]`
+    const focus=root.querySelector(selector)||root.querySelector('button')
     focus.focus({preventScroll:true})
   }
   render()

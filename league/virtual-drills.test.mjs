@@ -344,3 +344,21 @@ test('grouping goals reset for each bed and use only the selected drill record',
   assert.match(targetBenchmark(grouping,[true,false]),/Match it again/)
   assert.equal(targetBenchmark(targetProgress(1,records[1]),[true]),'')
 })
+
+test('correct a draft in place without losing later attempts or awarding a session',()=>{
+  const draft=Object.freeze([true,false,true])
+  const corrected=updateAttempts(draft,'correct',1)
+  assert.deepEqual(corrected,[true,true,true])
+  assert.equal(sessionScore(corrected),null)
+  assert.equal(drillStep(0,corrected),drillStep(0,draft))
+  for(const index of [-1,3,1.5,undefined])assert.equal(updateAttempts(draft,'correct',index),draft)
+  const complete=[...corrected,...Array(7).fill(false)]
+  const revised=JSON.parse(JSON.stringify(updateAttempts(complete,'correct',0)))
+  assert.equal(sessionScore(revised),2)
+  assert.deepEqual(updateAttempts(revised,'correct',0),complete)
+  const record=savePractice({attempts:revised,scores:[4]})
+  assert.deepEqual(record.scores,[4,2])
+  assert.equal(targetProgress(0,record).targets[0].latest,1)
+  const state={plan:[{day:3,id:0,attempts:revised}]}
+  for(const action of ['done','skip'])assert.deepEqual(scores(resolveTraining(state,3,action),0),[])
+})

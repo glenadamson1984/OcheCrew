@@ -14,3 +14,6 @@
 .target-result{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid #ffffff38}
 .target-result span{margin-left:auto;color:#c3fc83;font-weight:700}
 .target-result small{width:100%;color:#d2e5dd;font-size:14px}
+.guided .attempt-review{margin-top:12px;border-top:1px solid #ffffff38}
+.guided .attempt-review summary{padding:12px 0;cursor:pointer;color:#c3fc83}
+.guided .attempt-review button{min-height:44px;margin:4px 0;text-align:left;white-space:normal}
