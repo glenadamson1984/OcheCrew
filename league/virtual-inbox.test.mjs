@@ -548,3 +548,36 @@ test('hiding future sessions midweek resolves only today and reaches match day o
     }
   }
 })
+
+test('skip from a result goes straight to the next decision once and preserves the draw',()=>{
+  const base={...first,matchDay:7,ledger:[{id:'opening',amount:100}],hideTraining:false}
+  const final={...base,round:2,result:{...base.result,round:1,name:'Nina Bell'}}
+  const city={...base,round:0,results:[0],result:{...base.result,won:false,wins:[0,2],award:100}}
+  for(const state of [base,final,city]){
+    const original=structuredClone(state)
+    const normal=continueTour(state)
+    const ready=JSON.parse(JSON.stringify(continueTour(state,true)))
+    assert.deepEqual(state,original)
+    assert.equal(ready.matchDay,state===city?21:14)
+    assert.deepEqual(ready.plan,[])
+    assert.equal(ready.sessions.length,state===city?3:1)
+    assert.ok(ready.sessions.every(s=>s.choice==='skip'&&s.score===null))
+    assert.equal(ready.hideTraining,false)
+    assert.deepEqual(ready.history,normal.history)
+    assert.deepEqual(ready.results,normal.results)
+    assert.deepEqual(ready.ledger,state.ledger)
+    assert.equal(ready.round,state.round)
+    assert.ok(!ready.match)
+    assert.equal(ready.inbox.filter(m=>m.exhibition).length,state===city?1:0)
+    const brief=ready.inbox.find(fixtureMail(ready))
+    assert.equal(brief.day,ready.matchDay)
+    assert.equal(brief.drillId,undefined)
+    assert.deepEqual(brief.openingDraw,normal.inbox[0].openingDraw)
+    assert.equal(brief.drawProgress,normal.inbox[0].drawProgress)
+    assert.equal(continueTour(ready,true),ready)
+    assert.equal(reviewTraining(ready,10,'done'),ready)
+    assert.deepEqual(continueTour({...ready,result:state.result},true),ready)
+    const hidden={...state,hideTraining:true}
+    assert.deepEqual(continueTour(hidden,true),continueTour(hidden))
+  }
+})

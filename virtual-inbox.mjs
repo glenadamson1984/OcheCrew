@@ -192,7 +192,7 @@ function drawProgress(state,event,rival){
 
 // Record the finished fixture and deliver the new draw together on Continue.
 // Older browser saves may have a pending result but no inbox or match history.
-export function continueTour(state){
+export function continueTour(state,skipTraining=false){
   const r=state.result
   if(!r)return state
   if(r.event===undefined)return {...state,result:null}
@@ -200,7 +200,10 @@ export function continueTour(state){
   if(state.history?.some(g=>g.id===id))return {...state,result:null}
   const game={...r,id,season:state.season,day:state.matchDay||0}
   if(r.won&&state.round===r.round+1&&r.round<2)game.fixedDraw=true
-  const next={...scheduleTraining(state),result:null,history:[...(state.history||[]),game]}
+  const scheduled={...scheduleTraining(state),result:null,history:[...(state.history||[]),game]}
+  // Resolve the whole gap before dating the briefing and processing world results.
+  const next=skipTraining&&scheduled.plan?.length&&scheduled.results.length<tour.length
+    ?resolveTraining(scheduled,scheduled.plan[0].day,'skipAll'):scheduled
   const mail=[report(state,r),...(state.inbox||[])]
   const review=halfwayReview(state)
   if(review)mail.unshift(review)

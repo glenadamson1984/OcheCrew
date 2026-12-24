@@ -816,9 +816,17 @@ function summary(r){
   const career=r.event!==undefined
   const form=career?formReport(state,r):r.pub?r.form:null
   const calendar=scheduleTraining(state)
-  const nextDay=calendar.plan?.[0]?.day??calendar.matchDay
+  const upcoming=career&&state.results.length<tour.length
+  const session=upcoming&&calendar.plan[0]
+  const nextDay=session?.day??calendar.matchDay
+  const preview=upcoming?`<section class="training result-next">
+    <small>Next fixture · ${dateLabel(calendar.matchDay)}</small>
+    <h2>${tour[state.results.length]} · ${rounds[state.round]}</h2>
+    <p>You vs ${escape(fixture(state.results.length,state.round,state.target).name)} · ${state.round===0?'Choose whether to enter on match day.':'Entry paid.'}</p>
+    ${session?`<p>${calendar.plan.length===1?'One optional session':'Three optional sessions'}. Skip without penalty or keep your training plan.</p>`:''}
+  </section>`:''
   const label=r.pub?'Return to tour':!career?'Play again':state.results.length===tour.length?'View tour':
-    'Continue · '+dateLabel(nextDay)+(calendar.plan.length?' · Training':' · Match day')
+    'Continue · '+dateLabel(nextDay)+(session?' · '+drills[session.id].name:' · Match day')
   const review=career&&halfwayReview(state)
   const trophy=career&&r.won&&r.round===2
   return `<section class="match panel"><small>${r.local?local.title:r.pub?'The Lantern':career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
@@ -833,7 +841,9 @@ function summary(r){
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${!careerMode&&r.card?quickCard(r.card):''}
+    ${preview}
     ${button('home',label,true)}
+    ${session?button('skip-gap','Skip to match · '+dateLabel(calendar.matchDay)):''}
     ${matchReview(form)}
     ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
     ${otherWays}</section>`
@@ -1081,10 +1091,12 @@ game.onclick=e=>{
     case 'leave':
       if(confirm(practice501?'Discard this practice leg? Previous results stay saved.':m?.local?'Abandon this challenge and forfeit your virtual entry fee? Pause instead to resume for free.':leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
+    case 'skip-gap':
     case 'home':{
       const pro=state.result?.pro
       const career=state.result?.event!==undefined
-      if(careerMode)saveDecision(continueTour(state))
+      if(action==='skip-gap'&&(!careerMode||!career))return
+      if(careerMode)saveDecision(continueTour(state,action==='skip-gap'))
       else save(continueTour(state))
       if(pro)return game.querySelector('#pro-next').scrollIntoView()
       if(career)return game.querySelector('.banner').scrollIntoView()
