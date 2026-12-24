@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -255,4 +255,32 @@ test('current fixture mail follows the invitation, draw, round and pro fixture w
   assert.deepEqual(find(JSON.parse(JSON.stringify(next))),[0])
   assert.deepEqual(find({...next,round:1}),[3])
   assert.deepEqual(find({...next,results:[0,0,0,0]}),[4])
+})
+
+test('Cork review snapshots the tour and free recovery route once without spending',()=>{
+  const state={season:2,results:[0,0],target:45,round:0,matchDay:21,
+    result:{event:1,round:0,name:'Finn Lake',wins:[1,2],won:false,award:100},
+    ledger:[{id:'opening',amount:100}]}
+  const review=halfwayReview(state)
+  assert.match(review.body,/0 won, 2 lost/)
+  assert.match(review.body,/€200.*Balance at Cork · €100.*2 wins at the Lantern/)
+  const next=JSON.parse(JSON.stringify(continueTour(state)))
+  assert.deepEqual(next.inbox[1],review)
+  assert.equal(next.inbox[2].day,review.day)
+  assert.equal(fixtureMail(next)(review),true)
+  assert.deepEqual(next.ledger,state.ledger)
+  assert.equal(next.matchDay,35)
+  assert.equal(readMessage(next,1).matchDay,35)
+  assert.deepEqual(continueTour({...next,result:state.result}).inbox,next.inbox)
+  assert.equal(halfwayReview({...state,results:[0],round:1}),null)
+  assert.equal(halfwayReview({...state,result:{pub:true}}),null)
+})
+
+test('halfway review counts title wins and runner-up losses and respects sparse saves',()=>{
+  const state={season:1,results:[3,2],round:0,result:{event:1}}
+  const review=halfwayReview(state)
+  assert.match(review.body,/5 won, 1 lost/)
+  assert.doesNotMatch(review.body,/Balance/)
+  const double=halfwayReview({...state,results:[3,3],ledger:[{amount:1900}]})
+  assert.match(double.body,/6 won, 0 lost.*Two titles.*€2,000.*leave €1700/)
 })

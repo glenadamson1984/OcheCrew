@@ -5,7 +5,7 @@ import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
@@ -720,6 +720,7 @@ function summary(r){
   const nextDay=calendar.plan?.[0]?.day??calendar.matchDay
   const label=r.pub?'Return to tour':!career?'Play again':state.results.length===tour.length?'View tour':
     'Continue · '+dateLabel(nextDay)+(calendar.plan.length?' · Training':' · Match day')
+  const review=career&&halfwayReview(state)
   const trophy=career&&r.won&&r.round===2
   return `<section class="match panel"><small>${r.local?local.title:r.pub?'The Lantern':career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
     <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
@@ -727,6 +728,8 @@ function summary(r){
     <p>${r.pub?(r.won?'Virtual prize · '+euros(r.local?local.prize:pubPrize):r.local?'Entry fee spent. The Lantern is free to play.':'No entry fee lost. Try again anytime.'):career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
     ${career?`<p>${escape(reaction(state,r))}</p>`:''}
     ${career||r.pub?`<b>Career balance · ${euros(balance(state))}</b>`:''}
+    ${review?`<section class="training halfway"><small>Mick · ${dateLabel(review.day)}</small>
+      <h2>${escape(review.title)}</h2><p>${escape(review.body)}</p></section>`:''}
     ${career&&r.award?drawView({season:state.season,event:r.event}):''}
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}

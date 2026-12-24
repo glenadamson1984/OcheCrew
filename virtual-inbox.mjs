@@ -1,7 +1,8 @@
 import {careerTargets,sessionScore,targetAdvice} from './guided-drills.mjs'
+import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
 import {eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
-import {tour,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
+import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
 import {formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
@@ -141,6 +142,35 @@ function worldUpdate(fromDay,next){
   return {...next,inbox:mail}
 }
 
+// Snapshot the first two finishes before Continue schedules Belfast.
+// A placing establishes the knockout record even on pre-history saves.
+export function halfwayReview(state){
+  if(state.result?.event!==1||state.results.length!==2||state.round!==0)return null
+  const [galway,cork]=state.results
+  const labels=['quarter-finalist','semi-finalist','runner-up','champion']
+  if(![galway,cork].every(n=>Number.isInteger(n)&&n>=0&&n<=3))return null
+  const wins=galway+cork
+  const losses=Number(galway<3)+Number(cork<3)
+  const record=`Galway · ${labels[galway]}. Cork · ${labels[cork]}. Match record · ${wins} won, ${losses} lost.`
+  const advice=cork>galway?'You went further in Cork. Take that form to Belfast.':
+    cork===3?'Two titles in two events. Can you make it three?':
+    cork<galway?'Galway showed how far you can go. Reset for Belfast.':
+    ['Aim for your first round win in Belfast.','One more win gets you to a final.','Two finals already. Let’s chase that first title.'][cork]
+  const earnings=prizes[galway]+prizes[cork]
+  let budget=`Virtual prizes so far this season · €${earnings.toLocaleString('en-IE')}.`
+  if(state.ledger){
+    const funds=balance(state)
+    const fee=entryCost(state)
+    const gap=fee-funds
+    const needed=Math.ceil(gap/pubPrize)
+    budget+=` Balance at Cork · €${funds}. Belfast entry · €${fee}. `+
+      (gap>0?`You’re €${gap} short. ${needed} ${needed===1?'win':'wins'} at the Lantern would cover it. Entry there is free.`:
+        `Entering would leave €${funds-fee}.`)
+  }
+  return {source:'Mick · Manager',title:'Irish Tour halfway review · Season '+state.season,
+    day:state.matchDay??0,fixtureKey:[state.season,2,0].join('-'),body:[record,advice,budget].join(' ')}
+}
+
 // Record the finished fixture and deliver the new draw together on Continue.
 // Older browser saves may have a pending result but no inbox or match history.
 export function continueTour(state){
@@ -152,6 +182,8 @@ export function continueTour(state){
   const game={...r,id,season:state.season,day:state.matchDay||0}
   const next={...scheduleTraining(state),result:null,history:[...(state.history||[]),game]}
   const mail=[report(state,r),...(state.inbox||[])]
+  const review=halfwayReview(state)
+  if(review)mail.unshift(review)
   const form=formReport(state,r)
   const event=next.results.length
   if(event<tour.length){
