@@ -223,12 +223,21 @@ export function reviewTraining(state,day,choice,score,guided=false){
       'Pick a small spot in the segment and keep the same rhythm when you switch to 19s.'
     ][id]
     const goal=score===10?'Try to repeat a perfect ten.':'Aim for '+(score+1)+'/10 next time.'
+    let followUp=''
     let advice=''
     if(guided){
       next.sessions.at(-1).guided=true
-      advice=targetAdvice(careerTargets(next,id))
+      const focus=careerTargets(state,id)?.focus
+      const progress=careerTargets(next,id)
+      const target=progress.targets.find(t=>t.name===focus)
+      if(target){
+        const trend=target.change===0?'Held steady at':target.change>0?'Improved to':'Dropped to'
+        followUp=`Last focus · ${focus}. ${trend} ${target.latest}/${target.attempts}`+
+          (target.change===0?'. ':` from ${target.latest-target.change}/${target.attempts}. `)
+      }
+      advice=targetAdvice(progress)
     }
-    review=score+'/10. '+comparison+' '+(advice||cue)+' '+goal
+    review=score+'/10. '+comparison+' '+followUp+(advice||cue)+' '+goal
   }
   const event=state.results.length
   const pro=pathway(state)

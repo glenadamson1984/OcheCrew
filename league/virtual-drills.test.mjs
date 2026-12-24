@@ -57,7 +57,7 @@ test('standalone target windows roll over independently of lifetime scores',()=>
   assert.equal(doubles.targets.length,5)
 })
 
-import {trainingJournal,careerTargets,targetAdvice} from '../guided-drills.mjs'
+import {targetBenchmark,trainingJournal,careerTargets,targetAdvice} from '../guided-drills.mjs'
 import {reviewTraining} from '../virtual-inbox.mjs'
 
 test('career advice follows only confirmed, complete guided sessions in the same drill',()=>{
@@ -175,4 +175,38 @@ test('career journal compares only measured scores of the same drill across relo
   assert.equal(trainingJournal(state,1)[0].change,null)
   assert.deepEqual(trainingJournal({},0),[])
   assert.equal(JSON.stringify(state),snapshot)
+})
+
+test('Mick follows the previous focus even when the weakest target changes',()=>{
+  const set=[false,false,...Array(8).fill(true)]
+  const guided={id:0,choice:'log',score:8,attempts:set,guided:true}
+  const state={season:1,results:[],round:2,matchDay:21,
+    sessions:[{...guided,score:8,attempts:[true,false,true,false,...Array(6).fill(true)]},{...guided,score:9,attempts:[true,...set.slice(1)]},
+      {id:0,choice:'log',score:10},{id:0,choice:'done'}],
+    plan:[{id:0,day:17,attempts:[true,true,false,false,...Array(6).fill(true)]}]}
+  const prior=careerTargets(state,0)
+  assert.match(targetBenchmark(prior,1),/1\/2 on this target. Aim for 2\/2/)
+  assert.match(targetBenchmark(prior,2),/2\/2 on this target. Match it again/)
+  assert.equal(targetBenchmark(prior,10),'')
+  assert.equal(targetBenchmark(null,0),'')
+  for(const [hits,trend] of [[2,'Improved to 2/2 from 1/2'],[1,'Held steady at 1/2'],[0,'Dropped to 0/2 from 1/2']]){
+    const before=structuredClone(state)
+    before.plan[0].attempts.fill(false,hits,2)
+    const after=reviewTraining(before,17,'log',6+hits,true)
+    const report=after.inbox.find(m=>m.drillId===0)
+    assert.match(report.body,/Last focus · 41/)
+    assert.ok(report.body.includes(trend))
+    if(hits===2)assert.match(report.body,/Give 52/)
+    assert.equal(reviewTraining(after,17,'log',6+hits,true),after)
+  }
+  for(const choice of ['done','log']){
+    assert.doesNotMatch(reviewTraining(state,17,choice,8).inbox[0].body,/Last focus/)
+  }
+})
+
+test('scoring cues compare five visits on each number',()=>{
+  const p=careerTargets({sessions:[{id:2,choice:'log',score:5,guided:true,
+    attempts:[...Array(5).fill(false),...Array(5).fill(true)]}]},2)
+  assert.match(targetBenchmark(p,4),/0\/5 on this target. Aim for 1\/5/)
+  assert.match(targetBenchmark(p,5),/5\/5 on this target/)
 })

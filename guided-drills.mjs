@@ -47,14 +47,23 @@ export function guardNextTap(root){
   setTimeout(()=>buttons.forEach(button=>button.disabled=false),350)
 }
 
-export function guide(root,id,initial,onChange,onFinish,label){
+export function targetBenchmark(progress,count){
+  if(!progress||count>=10)return ''
+  const target=progress.targets[Math.floor(count/progress.size)]
+  const goal=target.latest===target.attempts?'Match it again':`Aim for ${target.latest+1}/${target.attempts}`
+  return `Last guided session · ${target.latest}/${target.attempts} on this target. ${goal}.`
+}
+
+export function guide(root,id,initial,onChange,onFinish,label,careerProgress){
   const {hit=id===2?'60 or more':'Hit',miss=id===2?'Under 60':'Miss'}=practiceDrills[id]
   let attempts=initial||[]
   const button=(action,title)=>`<button type="button" data-drill="${action}">${title}</button>`
   function render(){
     const score=sessionScore(attempts)
+    const benchmark=targetBenchmark(careerProgress,attempts.length)
     root.innerHTML=`<div role="status">
       <strong>${drillStep(id,attempts)}</strong>
+      ${benchmark?`<p>${benchmark}</p>`:''}
       <p>${score===null?'Attempt '+(attempts.length+1)+' of 10 · '+attempts.filter(Boolean).length+' successes':'Result · '+score+'/10'}</p>
       </div>
       <div class="marks" aria-label="Attempt history">${Array.from({length:10},(_,i)=>

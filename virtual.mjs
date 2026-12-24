@@ -742,7 +742,7 @@ function render(){
     const session=state.plan[0]
     guide(root,session.id,session.attempts,attempts=>{
       persist({...state,plan:[{...session,attempts},...state.plan.slice(1)]})
-    },score=>advance(root,'log',score,true),'Save score and advance')
+    },score=>advance(root,'log',score,true),'Save score and advance',careerTargets(state,session.id))
   }
 }
 function score(raw,zero=false){
