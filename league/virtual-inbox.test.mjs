@@ -517,3 +517,34 @@ test('career best outlasts the five-score window and only a new high earns a mes
   }
   assert.doesNotMatch(reviewTraining({...state,sessions:[]},52,'log',0).inbox[0].body,/New career best/)
 })
+
+test('hiding future sessions midweek resolves only today and reaches match day once',()=>{
+  const start=continueTour({...first,round:0,results:[0],matchDay:7,
+    ledger:[{id:'opening',amount:120}],
+    result:{...first.result,won:false,wins:[0,2],award:100}})
+  const reload=s=>JSON.parse(JSON.stringify(s))
+  for(const week of [start,reviewTraining(start,10,'done')]){
+    const hidden=reload({...week,hideTraining:true})
+    const today=hidden.plan[0]
+    assert.deepEqual(fixturePlan(hidden).rows.map(r=>r.day).slice(-2),[today.day,21])
+    const restored={...hidden,hideTraining:false}
+    assert.deepEqual(fixturePlan(restored),fixturePlan(week))
+    assert.equal(reviewTraining(restored,today.day,'skip').plan[0].day,week.plan[1].day)
+    assert.equal(reviewTraining(hidden,today.day,'log'),hidden)
+    for(const choice of ['skip','done','log']){
+      const ready=reload(reviewTraining(hidden,today.day,choice,0))
+      assert.deepEqual(ready.plan,[])
+      assert.equal(ready.matchDay,21)
+      assert.equal(ready.sessions.length,(week.sessions||[]).length+1)
+      assert.equal(ready.sessions.at(-1).choice,choice)
+      assert.equal(ready.sessions.at(-1).score,choice==='log'?0:null)
+      assert.equal(ready.inbox.filter(m=>m.exhibition).length,1)
+      assert.ok(!ready.inbox.some(m=>m.trainingFor===21&&m.day>today.day))
+      assert.equal(reviewTraining(ready,today.day,choice,0),ready)
+      assert.deepEqual(ready.ledger,start.ledger)
+      assert.deepEqual(ready.results,start.results)
+      assert.deepEqual(ready.history,start.history)
+      assert.ok(!ready.match)
+    }
+  }
+})

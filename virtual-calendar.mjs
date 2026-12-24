@@ -121,7 +121,9 @@ export function resolveTraining(state,day,choice,score=null){
   if(choice==='log'&&!validTotal(score))return state
   const count=choice==='skipAll'?state.plan.length:1
   const records=state.plan.slice(0,count).map(({draft,...s})=>({...s,matchDay:state.matchDay,choice:choice==='skipAll'?'skip':choice,score:choice==='log'?score:null}))
-  return {...state,plan:state.plan.slice(count),sessions:[...(state.sessions||[]),...records]}
+  // Hiding prompts keeps today's decision intact. Future sessions that
+  // were never reached must not become recorded skips or completions.
+  return {...state,plan:state.hideTraining?[]:state.plan.slice(count),sessions:[...(state.sessions||[]),...records]}
 }
 
 // Visit totals cannot tell us how many darts were thrown or missed at doubles.
@@ -181,7 +183,8 @@ export function fixturePlan(state){
   }
   if(!rows.length&&!plan.length)return null
   const days=matchDay-(plan[0]?.day??matchDay)
-  for(const [i,s] of plan.entries()){
+  const visible=state.hideTraining?plan.slice(0,1):plan
+  for(const [i,s] of visible.entries()){
     rows.push({day:s.day,name:drills[s.id].name,status:i?'Optional':'Today',current:i===0})
   }
   rows.push({day:matchDay,name:'Match day',status:days?'Upcoming':'Today',current:!days})

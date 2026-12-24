@@ -82,7 +82,7 @@ function scheduleView(){
 
 function trainingOptions(session){
   if(state.plan.length<2)return ''
-  return `<details id="training-options" ${session.attempts?.length||validTotal(session.draft)?'hidden':''}>
+  return `<details id="training-options" ${state.hideTraining||session.attempts?.length||validTotal(session.draft)?'hidden':''}>
     <summary>Swap today’s drill</summary>
     <p>Choose a later drill for today. ${drills[session.id].name} takes its place. Dates stay the same.</p>
     ${state.plan.slice(1).map(({day,id})=>{
@@ -107,7 +107,14 @@ function updateTrainingOptions(){
   const options=game.querySelector('#training-options')
   if(!options)return
   const field=game.querySelector('#drill input')
-  options.hidden=!!state.plan[0].attempts?.length||field.value!==''||field.validity.badInput
+  options.hidden=state.hideTraining||!!state.plan[0].attempts?.length||field.value!==''||field.validity.badInput
+}
+
+function trainingNext(){
+  const next=!state.hideTraining&&state.plan[1]
+  return `${next?button('skipAll','Skip to match'):''}
+    <p>Next · ${next?dateLabel(next.day)+' · '+drills[next.id].name:dateLabel(state.matchDay)+' · Match day'}</p>
+    ${state.hideTraining&&state.plan.length>1?'<p>Finish or skip today’s session to go straight to match day. Turn prompts back on now to restore the remaining dates.</p>':''}`
 }
 
 function trainingCard(session){
@@ -138,8 +145,7 @@ function trainingCard(session){
     </details>
     ${button('done','I did the training')}
     ${button('skip','Skip training')}
-    ${state.plan.length>1?button('skipAll','Skip to match'):''}
-    <p>Next · ${state.plan[1]?dateLabel(state.plan[1].day)+' · '+drills[state.plan[1].id].name:dateLabel(state.matchDay)+' · Match day'}</p>
+    <div id="training-next" aria-live="polite">${trainingNext()}</div>
   </section>`
 }
 function targetRecord(id){
@@ -918,6 +924,12 @@ game.onchange=e=>{
     persist({...state,hideTraining:e.target.checked})
     for(const prompt of game.querySelectorAll('.warm-up,.rehearsal'))prompt.hidden=state.hideTraining
     if(state.openingDay!=null)game.querySelector('[data-opening]').outerHTML=openingCard()
+    const upcoming=game.querySelector('#training-next')
+    if(upcoming){
+      upcoming.innerHTML=trainingNext()
+      game.querySelector('.fixture-plan').outerHTML=scheduleView()
+      updateTrainingOptions()
+    }
     const week=game.querySelector('[data-pro-week]')
     if(week)week.outerHTML=proAction(pathway(state))
   }
