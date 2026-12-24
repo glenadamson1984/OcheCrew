@@ -1,5 +1,5 @@
 import {scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
-import {proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
+import {continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
@@ -570,10 +570,11 @@ function warmUp(){
 }
 function proAction(p){
   if(p.ready)return scheduleView()+(state.plan?.length?trainingCard(state.plan[0]):button('pro','Play · '+dateLabel(p.day),true)+warmUp())
-  const next=state.hideTraining?dateLabel(p.day)+' · Match day':dateLabel(p.day-4)+' · Optional training'
+  const session=proSession(state,p)
+  const next=session?dateLabel(session.day)+' · '+drills[session.id].name:dateLabel(p.day)+' · Match day'
   return `<div class="training" data-pro-week="${p.id}">
     ${button('prepare-pro','Continue · '+next,true)}
-    ${state.hideTraining?'':button('skip-pro','Skip to match')}
+    ${session?button('skip-pro','Skip to match · '+dateLabel(p.day)):''}
   </div>`
 }
 function proPanel(){
@@ -804,13 +805,24 @@ function matchReview(form){
     <a href="/darts-practice.html?drill=${form.drillId}#standalone">Optional practice · ${drills[form.drillId].name}</a></section>
     <a href="/virtual.html?mode=practice501">Train under pressure · Competitive 501</a>`
 }
+function proResultNext(){
+  const p=pathway(state)
+  if(!p?.id||p.ready)return ''
+  return `<section class="training result-next">
+    <small>Next fixture · ${dateLabel(p.day)}</small>
+    <h2>${escape(p.title)} · ${escape(p.name)}</h2>
+    <p>Free entry · 501 · First to ${p.goal}. You choose when to start.</p>
+    ${proAction(p)}
+  </section>`
+}
 function summary(r){
   if(r.pro)return `<section class="match panel"><small>Virtual News · ${dateLabel(state.matchDay)}</small>
     <h2>${escape(r.title)}</h2><p>${escape(r.body)}</p>
     <b>Career balance · ${euros(balance(state))}</b>
     ${r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('room','Trophy Room')}
-    ${button('home','Return to career',true)}
+    ${proResultNext()}
+    ${button('home','Return to career',!pathway(state)?.id)}
     ${matchReview(r.form)}
     ${otherWays}</section>`
   const career=r.event!==undefined
@@ -1038,7 +1050,8 @@ game.onclick=e=>{
     case 'prepare-pro':
     case 'skip-pro':{
       const id=e.target.closest('[data-pro-week]')?.dataset.proWeek
-      const next=preparePro(state,id,action==='skip-pro')
+      const prepare=state.result?.pro?continueProResult:preparePro
+      const next=prepare(state,id,action==='skip-pro')
       if(next===state)return
       saveDecision(next)
       game.querySelector('.today').scrollIntoView()

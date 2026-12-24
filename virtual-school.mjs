@@ -97,18 +97,34 @@ export function pathway(state){
     day:(state.matchDay||0)+(ready?0:7),id,ready}
 }
 
+// Preview the same Tuesday drill on the result screen and Career home.
+export function proSession(state,p){
+  if(!p?.id||p.ready||state.hideTraining)return null
+  // The last result is already in proHistory. Exclude it from its own baseline.
+  const id=p.stage===5?0:trainingFocus(state,p.games.at(-1),state.proHistory?.slice(0,-1))
+  return {day:p.day-4,id}
+}
+
+// The result has already been settled. Only dismiss it if the next fixture
+// can be prepared in the same save, without replaying the award or the match.
+export function continueProResult(state,fixtureId,skip=false){
+  if(!state.result?.pro)return state
+  const cleared={...state,result:null}
+  const next=preparePro(cleared,fixtureId,skip)
+  return next===cleared?state:next
+}
+
 // Keep the scheduled Saturday fixed through training, reloads and retries.
 export function preparePro(state,fixtureId,skip=false){
   const p=pathway(state)
   if(!p?.id||p.id!==fixtureId||p.ready||state.match||state.result||state.plan?.length)return state
-  // The last result is already in proHistory. Exclude it from its own baseline.
-  const focus=p.stage===5?0:trainingFocus(state,p.games.at(-1),state.proHistory?.slice(0,-1))
-  const plan=skip||state.hideTraining?[]:[{day:p.day-4,id:focus}]
+  const session=skip?null:proSession(state,p)
+  const plan=session?[session]:[]
   const stakes=proStakes(p)
   const note={source:'Mick · Manager',title:p.title+' · '+p.name,day:plan[0]?.day??p.day,
-    proNext:p.id,...(plan.length?{drillId:focus,trainingFor:p.day}:{}),body:
+    proNext:p.id,...(plan.length?{drillId:session.id,trainingFor:p.day}:{}),body:
       'You face '+p.name+' on '+dateLabel(p.day)+'. First to '+p.goal+' in 501. Entry is free. '+proScout(state,p.name)+
-      ' If you win · '+stakes.win+' If you lose · '+stakes.loss+(plan.length?' '+trainingBrief(state,focus):'')}
+      ' If you win · '+stakes.win+' If you lose · '+stakes.loss+(plan.length?' '+trainingBrief(state,session.id):'')}
   return {...state,plan,matchDay:p.day,proReady:p.id,inbox:[note,...(state.inbox||[])]}
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {proStakes,proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
+import {continueProResult,proSession,proStakes,proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
 import {balance} from '../virtual-budget.mjs'
 import {briefingStatus,reviewTraining,continueTour} from '../virtual-inbox.mjs'
 import {startSeason} from '../virtual-trophies.mjs'
@@ -205,5 +205,49 @@ test('both briefing outcomes agree with actual opponents from qualification to w
     }
     assert.deepEqual(proStakes(pathway(JSON.parse(JSON.stringify(prepared)))),stakes)
     assert.equal(JSON.stringify(state),before)
+  }
+})
+
+test('result shortcuts match Career home across retries, qualification and the world title',()=>{
+  let state=initial
+  for(const won of [false,false,true,true,true,true,false,true,true]){
+    const fixture=pathway(state)
+    let pending=startPro(preparePro(state,fixture.id,true))
+    while(pending.match){
+      const match=pending.match
+      const left=[40,40]
+      left[won?match.human:1-match.human]=0
+      pending=settlePro({...pending,match:{...match,board:{left,visits:[]}}})
+    }
+    const snapshot=structuredClone(pending)
+    const p=pathway(pending)
+    assert.equal(continueProResult(pending,fixture.id),pending)
+    assert.equal(preparePro(pending,p.id),pending)
+    if(!p.id){
+      assert.equal(p.stage,6)
+      assert.equal(proSession(pending,p),null)
+      assert.equal(continueProResult(pending,p.id),pending)
+      break
+    }
+    const session=proSession(pending,p)
+    assert.equal(session.day,pending.matchDay+3)
+    if(p.stage===5)assert.equal(session.id,0)
+    for(const skip of [true,false]){
+      const next=continueProResult(pending,p.id,skip)
+      assert.deepEqual(next,preparePro(continueTour(pending),p.id,skip))
+      assert.deepEqual(next.plan,skip?[]:[session])
+      assert.equal(next.inbox.length,pending.inbox.length+1)
+      assert.equal(next.inbox[0].day,skip?p.day:session.day)
+      assert.deepEqual(next.ledger,pending.ledger)
+      assert.deepEqual(next.proHistory,pending.proHistory)
+      assert.equal(next.match,null)
+      const loaded=JSON.parse(JSON.stringify(next))
+      assert.equal(continueProResult(loaded,p.id,skip),loaded)
+      assert.equal(preparePro(loaded,p.id,skip),loaded)
+    }
+    assert.deepEqual(continueProResult({...pending,hideTraining:true},p.id).plan,[])
+    assert.deepEqual(pending,snapshot)
+    state=continueTour(pending)
+    assert.equal(continueProResult(state,p.id),state)
   }
 })
