@@ -57,7 +57,7 @@ test('standalone target windows roll over independently of lifetime scores',()=>
   assert.equal(doubles.targets.length,5)
 })
 
-import {careerTargets,targetAdvice} from '../guided-drills.mjs'
+import {trainingJournal,careerTargets,targetAdvice} from '../guided-drills.mjs'
 import {reviewTraining} from '../virtual-inbox.mjs'
 
 test('career advice follows only confirmed, complete guided sessions in the same drill',()=>{
@@ -151,4 +151,28 @@ test('grouping keeps prior drill records and measures two three-dart turns per b
   assert.equal(progress.focus,'Outer single 16')
   assert.equal(progress.targets[3].change,2)
   assert.equal(progress.targets[3].total,2)
+})
+
+test('career journal compares only measured scores of the same drill across reload',()=>{
+  const attempts=Array(10).fill(true)
+  const sessions=[
+    {id:0,choice:'log',score:6},
+    {id:1,choice:'log',score:9},
+    {id:0,day:3,choice:'log',score:0},
+    {id:0,day:10,choice:'skip',attempts},
+    {id:0,day:17,choice:'done',attempts},
+    {id:0,day:24,choice:'log',score:10,attempts},
+    {id:0,day:31,matchDay:35,choice:'log',score:10,guided:true,attempts}
+  ]
+  const snapshot=JSON.stringify({sessions})
+  const state=JSON.parse(snapshot)
+  const rows=trainingJournal(state,0)
+  assert.deepEqual(rows.map(r=>r.change),[0,10,null,null,-6])
+  assert.deepEqual(rows.map(r=>r.status),['Guided','Recorded total','Self-reported','Skipped','Recorded total'])
+  assert.deepEqual(rows.map(r=>r.targets.length),[5,0,0,0,0])
+  assert.equal(rows[0].targets[0].latest,2)
+  assert.equal(rows[0].matchDay,35)
+  assert.equal(trainingJournal(state,1)[0].change,null)
+  assert.deepEqual(trainingJournal({},0),[])
+  assert.equal(JSON.stringify(state),snapshot)
 })

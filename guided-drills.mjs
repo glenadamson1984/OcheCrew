@@ -131,3 +131,19 @@ export function targetAdvice(progress){
   return 'Give '+target.name+' extra attention. You hit '+target.total+' of '+
     (progress.count*target.attempts)+' attempts across your last '+progress.count+' guided sessions.'
 }
+
+// Compare like drills before limiting the visible history. The oldest visible
+// score may have a benchmark outside the window.
+export function trainingJournal(state,id){
+  let previous=null
+  return (state.sessions||[]).filter(s=>s.id===id).map(s=>{
+    const measured=s.choice==='log'&&Number.isInteger(s.score)&&s.score>=0&&s.score<=10
+    const score=measured?s.score:null
+    const change=measured&&previous!==null?score-previous:null
+    if(measured)previous=score
+    const detail=measured?careerTargets({sessions:[s]},id):null
+    const status=s.choice==='skip'?'Skipped':s.choice==='done'?'Self-reported':
+      detail?'Guided':measured?'Recorded total':'No score'
+    return {day:s.day,matchDay:s.matchDay,status,score,change,targets:detail?.targets||[]}
+  }).slice(-5).reverse()
+}

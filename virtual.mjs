@@ -1,4 +1,4 @@
-import {guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
@@ -116,11 +116,28 @@ function targetRecord(id){
     ${progress.focus?`<p>${escape(targetAdvice(progress))}</p>`:''}
   </details>`
 }
+function drillJournal(id){
+  const rows=trainingJournal(state,id)
+  if(!rows.length)return ''
+  const name=drills[id].name
+  return `<details data-journal="${id}"><summary>${name} · Recent sessions</summary>
+    <p>Latest five sessions · Changes compare consecutive scores for this drill.</p>
+    ${rows.map(({day,matchDay,status,score,change,targets})=>{
+      const trend=change===null?'':change===0?' · Unchanged':change>0?' · Up '+change:' · Down '+Math.abs(change)
+      return `<details><summary>${Number.isInteger(day)?dateLabel(day):'Earlier session'} · ${status}${score===null?'':' · '+score+'/10'+trend}</summary>
+        ${Number.isInteger(matchDay)?`<p>Match day · ${dateLabel(matchDay)}</p>`:''}
+        ${targets.length?`<ul>${targets.map(t=>`<li>${escape(t.name)} · ${t.latest}/${t.attempts}</li>`).join('')}</ul>`:
+          `<p>${score===null?'Excluded from scoring trends.':'Only the total was recorded.'}</p>`}
+      </details>`
+    }).join('')}
+    <p><a href="/darts-practice.html?drill=${id}#standalone">Practise ${name} again</a> · Separate practice keeps your career date and scores unchanged.</p>
+  </details>`
+}
 function trainingRecord(){
   const entries=state.sessions||[]
   return `<details><summary>Training record · ${entries.filter(s=>s.choice!=='skip').length} completed</summary>
     <p>${entries.filter(s=>s.choice==='done').length} self-reported without scores. Only recorded scores count towards trends.</p>
-    ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>${targetRecord(id)}`).join('')}
+    ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>${targetRecord(id)}${drillJournal(id)}`).join('')}
   </details>`
 }
 function routeView(){
