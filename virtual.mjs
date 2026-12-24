@@ -1,6 +1,6 @@
 import {pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
-import {local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
+import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
@@ -628,8 +628,8 @@ function tourMatchDay(next){
   const prize=round===2?'Champion':'Minimum after a win'
   return `<section class="training match-day" aria-label="Irish Tour match day">
     <small>Match day · 501 · First to 2 legs</small>
-    ${target||short?'':slider('base','Tour base average',50)+
-      '<p>Your base applies for this tour. Rivals range from 3 below to 9 above it.</p>'}
+    ${target||short?'':slider('base','Tour base average',tourPace(state))+
+      '<p>Your choice saves as a draft until you enter. Entry locks it for this tour. Rivals range from 3 below to 9 above it.</p>'}
     ${!target&&short?'':`<b aria-live="polite">${escape(next.name)} · Target average <span id="tour-average">${Number(next.average)}</span></b>`}
     <p>Virtual balance · ${euros(funds)}<br>${fee?'Entry fee · '+euros(fee):'Entry paid · No further fee'}</p>
     <p>Prize if you lose · ${euros(prizes[round])}<br>${prize} · ${euros(prizes[round+1])}</p>
@@ -645,7 +645,7 @@ function home(){
   const {results,round,target,season,titles}=state
   const event=results.length
   const complete=event===tour.length
-  const next=fixture(event,round,target||50)
+  const next=fixture(event,round,tourPace(state))
   const exhibition=state.inbox?.find(m=>m.exhibition&&m.fixtureKey===[season,event,round].join('-'))
   return `<div class="hero"><small>${careerMode?'Career Mode':'Guest play · Quick Match'}</small>
     <h1>OcheCrew <span>Virtual</span></h1>
@@ -693,7 +693,7 @@ function home(){
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>
       ${rivalFormView(next.name)}
-      ${target?rehearsalLink(next):''}
+      ${target||(!session&&entryCost(state)<=balance(state))?rehearsalLink(next):''}
       ${exhibition?`<p><small>Recent form · ${dateLabel(exhibition.day)}</small><br>${escape(exhibition.body)}</p>`:''}
     </details>`:''}
     ${complete?proPanel():scheduleView()+(session?trainingCard(session):'')}
@@ -852,6 +852,8 @@ game.oninput=e=>{
   if(e.target.id==='base'){
     const rival=fixture(state.results.length,state.round,e.target.valueAsNumber)
     game.querySelector('#tour-average').textContent=rival.average
+    const practice=game.querySelector('.rehearsal')
+    if(practice)practice.outerHTML=rehearsalLink(rival)
   }
   if(e.target.id==='mail-search')updateInbox()
   if(practice501&&e.target.id==='pace'){
@@ -860,6 +862,10 @@ game.oninput=e=>{
   if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
 }
 game.onchange=e=>{
+  if(e.target.id==='base'){
+    const next=draftPace(state,e.target.valueAsNumber)
+    if(next!==state)persist(next)
+  }
   if(e.target.id==='mail-filter')updateInbox()
   if(e.target.id==='hideTraining'){
     persist({...state,hideTraining:e.target.checked})
@@ -995,7 +1001,9 @@ game.onclick=e=>{
       const target=career?state.target||value('base'):state.target
       const rival=career?fixture(state.results.length,state.round,target):{name:'CPU',average:quick}
       const match=nextLeg({...rival,career,start:career?501:start,goal:career?2:goal,wins:[0,0]})
-      save({...ready,quick,start,goal,target,match})
+      const started={...ready,quick,start,goal,target,match}
+      if(career)delete started.paceDraft
+      save(started)
       break
     }
     case 'zero':return score('0',true)

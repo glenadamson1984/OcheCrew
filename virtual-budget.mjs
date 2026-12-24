@@ -160,3 +160,20 @@ export function settleBudget(s){
   if(paid!==next&&r.award===prizes[3])paid.titles++
   return paid
 }
+
+// Previewing a pace never confirms an entry or locks the season's difficulty.
+function validPace(value){
+  return Number.isInteger(value)&&value>=25&&value<=100
+}
+
+export function tourPace(state){
+  if(state.target)return state.target
+  const draft=state.paceDraft
+  return draft&&draft.season===state.season&&validPace(draft.value)?draft.value:50
+}
+
+export function draftPace(state,value){
+  if(!validPace(value)||state.target||state.match||state.result||state.openingDay!=null||
+    state.plan?.length||state.results.length>=tour.length||value===tourPace(state))return state
+  return {...state,paceDraft:{season:state.season,value}}
+}

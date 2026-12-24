@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
+import {draftPace,tourPace,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
 import {continueTour} from '../virtual-inbox.mjs'
 import {rankings} from '../virtual-rankings.mjs'
 
@@ -190,4 +190,27 @@ test('older local reviews require an explicit venue and outcome',()=>{
   const s={inbox:[{localVenue:'canal',body:'You beat Erin Daly at Canal House Challenge. Good win.'},
     {localVenue:'canal',body:'No recorded result.'},{body:'You lost to Erin Daly at Canal House Challenge.'}]}
   assert.deepEqual(localRecord(s,'canal'),{name:'Erin Daly',wins:1,losses:0,last:true,run:1})
+})
+
+test('a tour pace draft survives reload and stays editable without paying entry',()=>{
+  const base=withBudget({...initial,matchDay:7})
+  assert.equal(tourPace(base),50)
+  const draft=reload(draftPace(base,25))
+  assert.deepEqual(draft,{...base,paceDraft:{season:1,value:25}})
+  assert.equal(tourPace(draft),25)
+  assert.equal(enter(draft,false),null)
+  assert.equal(tourPace(draftPace(draft,100)),100)
+  assert.equal(tourPace({...draft,season:2}),50)
+  assert.equal(tourPace({...draft,target:43}),43)
+  assert.equal(tourPace({...draft,paceDraft:{season:1,value:101}}),50)
+  assert.equal(balance(draft),balance(base))
+  assert.equal(entryCost(draft),entryCost(base))
+})
+
+test('ignore invalid pace changes and preserve locked or unavailable fixtures',()=>{
+  for(const value of [24,101,50.1,NaN,'60',50])assert.equal(draftPace(initial,value),initial)
+  for(const patch of [{match:{}},{result:{}},{target:60},{openingDay:0},{plan:[{}]},{results:[1,2,1,0]}]){
+    const state={...initial,...patch}
+    assert.equal(draftPace(state,70),state)
+  }
 })
