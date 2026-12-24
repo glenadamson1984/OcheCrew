@@ -23,6 +23,31 @@ export function eventPayouts(season,event,place){
   return awards
 }
 
+// New semi-final wins fix the other half of the draw before the final.
+// Legacy results retain their original draw and ranking payouts.
+function fixedDraw(state,season,event){
+  return state.history?.some(g=>g.season===season&&g.event===event&&g.round===1&&g.won&&g.fixedDraw)
+}
+
+function drawAwards(state,season,event,place){
+  if(place!==2||!fixedDraw(state,season,event))return eventPayouts(season,event,place)
+  const awards=eventPayouts(season,event,3)
+  awards.You=prizes[2]
+  awards[fixture(event,2,0).name]=prizes[3]
+  return awards
+}
+
+export function finalistRoute(state){
+  const {season,results,round}=state
+  const event=results.length
+  if(round!==2||event>=tour.length||!fixedDraw(state,season,event))return ''
+  const name=fixture(event,2,0).name
+  const [quarter,semi]=eventDraw(state,season,event,3)
+  const wins=[quarter,semi].map(ties=>ties.find(t=>t.winner===name))
+  return 'Simulated results · '+name+' beat '+wins[0].loser+' '+wins[0].score+
+    ' in the quarter-final and '+wins[1].loser+' '+wins[1].score+' in the semi-final.'
+}
+
 function classify(events){
   const rows=['You',...rivals].map(name=>({
     name,total:events.reduce((sum,e)=>sum+e.awards[name],0)
@@ -39,7 +64,7 @@ export function rankings(state){
   for(const {season,results} of seasons){
     for(let event=results.length-1;event>=0;event--){
       if(Number.isInteger(results[event])){
-        recent.push({season,event,awards:eventPayouts(season,event,results[event])})
+        recent.push({season,event,awards:drawAwards(state,season,event,results[event])})
       }
       if(recent.length===5)break
     }
@@ -81,7 +106,7 @@ function rankingUpdate(rows,player,recent,partial){
 // Build the draw backwards from the existing prize allocation. Pair each
 // winner with a loser from that round, reserving the player's actual route.
 export function eventDraw(state,season,event,place){
-  const awards=eventPayouts(season,event,place)
+  const awards=drawAwards(state,season,event,place)
   const byPlace=i=>Object.keys(awards).filter(name=>awards[name]===prizes[i])
   let winners=byPlace(3)
   const stages=[]
@@ -114,6 +139,8 @@ export function eventDraw(state,season,event,place){
     })
     stages.unshift(ties)
     winners=ties.flatMap(t=>[t.winner,t.loser])
+    // Keep the player's half first whichever finalist won.
+    if(round===2&&place===2&&fixedDraw(state,season,event))winners.reverse()
   }
   return stages
 }

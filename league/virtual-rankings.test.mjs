@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
+import {finalistRoute,eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
 import {fixture,prizes} from '../virtual-game.mjs'
 
 test('all draws pay the correct prize pool and honour actual head-to-head wins and losses',()=>{
@@ -124,4 +124,39 @@ test('scouting distinguishes simulated finishes and missing or recorded player s
   assert.match(rivalForm(state,'Rory Flint').note,/lost to you\.$/)
   state.history=[{season:1,event:0,round:0,name:'Rory Flint',won:true,wins:[2,1]}]
   assert.match(rivalForm(state,'Rory Flint').note,/lost to you 2–1\.$/)
+})
+
+import {continueTour,reviewTraining} from '../virtual-inbox.mjs'
+
+test('both final outcomes preserve the simulated road to the final and ranking payouts',()=>{
+  for(let season=1;season<=5;season++)for(let event=0;event<4;event++){
+    const results=Array(event).fill(0)
+    const semi={season,results,round:2,matchDay:7,target:50,
+      result:{event,round:1,won:true,name:fixture(event,1,50).name,wins:[2,1],award:0}}
+    const next=JSON.parse(JSON.stringify(continueTour(semi)))
+    const route=finalistRoute(next)
+    const name=fixture(event,2,50).name
+    assert.ok(route.startsWith('Simulated results · '+name+' beat '))
+    assert.ok(next.inbox[0].body.includes(route))
+    assert.equal(finalistRoute({...next,history:[]}),'')
+    assert.equal(rankings(next).events.length,event)
+    const earlier=eventDraw(next,season,event,3).slice(0,2)
+    for(const ties of earlier){
+      const win=ties.find(t=>t.winner===name)
+      assert.ok(route.includes(win.loser+' '+win.score))
+    }
+    for(const place of [2,3]){
+      const ready=reviewTraining(next,10,place===2?'skip':'done')
+      assert.equal(finalistRoute(ready),route)
+      const end={...ready,round:0,results:[...results,place],
+        result:{event,round:2,name,won:place===3,wins:place===3?[2,1]:[1,2],award:prizes[place]}}
+      const draw=eventDraw(end,season,event,place)
+      assert.deepEqual(draw.slice(0,2),earlier)
+      assert.equal(draw[2][0].winner,place===3?'You':name)
+      const awards=rankings(end).events[0].awards
+      for(const [i,ties] of draw.entries())for(const t of ties)assert.equal(awards[t.loser],prizes[i])
+      assert.equal(awards[draw[2][0].winner],prizes[3])
+      assert.deepEqual(rankings({...end,history:[]}).events[0].awards,eventPayouts(season,event,place))
+    }
+  }
 })
