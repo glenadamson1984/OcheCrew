@@ -160,24 +160,28 @@ function rankingView(){
   </dialog>`
 }
 function trophyRoom(){
-  const {seasons,earnings,titles,partial,badges}=cabinet(state)
+  const {seasons,earnings,titles,partial,badges,pro,proHistory}=cabinet(state)
   const labels=['Last 8','Last 4','Runner-up','Winner']
   return `<dialog id="trophies" aria-labelledby="room-title">
     <div class="row"><h2 id="room-title">Trophy Room</h2>${button('close-room','Close')}</div>
     <div class="honours">
-      <div><small>Titles</small><b>${titles}</b></div>
-      <div><small>${partial?'Recorded':'Lifetime'}</small><b>${euros(earnings)}</b></div>
-      <div><small>Season ${Number(state.season)}</small><b>${euros(seasons[0].earnings)}</b></div>
+      <div><small>Titles</small><b>${titles+pro.masters+pro.worlds}</b></div>
+      <div><small>${partial?'Recorded':'Lifetime'}</small><b>${euros(earnings+pro.prizes)}</b></div>
+      <div><small>Season ${Number(state.season)}</small><b>${euros(seasons[0].earnings+seasons[0].pro.prizes)}</b></div>
     </div>
-    <p>Irish Tour · Virtual prize money only. No cash value.</p>
+    <p>Irish Tour · ${titles} titles · ${euros(earnings)}</p>
+    <p>Pro Masters · ${pro.masters} wins · World titles · ${pro.worlds}</p>
+    <p>Professional prizes · ${euros(pro.prizes)}</p>
+    <p>Gross tournament prizes exclude pub wins and entry fees. Only Irish Tour events count towards World Rankings. Virtual funds have no cash value.</p>
     ${partial?'<p>Some older results are missing. Your lifetime title count is preserved. Earnings cover recorded events only.</p>':''}
     <h3>Badges · ${badges.filter(b=>b.earned).length} of ${badges.length}</h3>
     <div class="medals">${badges.map(b=>`<div class="${b.earned?'earned':''}">
       <small>${b.earned?'★ Earned':'Locked'}</small><b>${b.name}</b><p>${b.rule}</p></div>`).join('')}</div>
-    ${proRecord(state.proHistory)}
+    ${proRecord(proHistory)}
     <h3>Season history</h3>
     ${seasons.map(s=>`<details ${s.season===state.season?'open':''}>
-      <summary>Season ${s.season} · ${s.wins} won · ${euros(s.earnings)}</summary>
+      <summary>Season ${s.season} · ${s.wins+s.pro.masters+s.pro.worlds} titles · ${euros(s.earnings+s.pro.prizes)}</summary>
+      ${s.pro.card?`<p>Tour card earned · Masters wins ${s.pro.masters} · World titles ${s.pro.worlds} · ${euros(s.pro.prizes)} professional prizes</p>`:''}
       ${tour.map((city,i)=>{
         const place=s.results[i]
         const status=s.season===state.season?(i===s.results.length?'Current':'Upcoming'):'Unrecorded'
@@ -344,7 +348,7 @@ function home(){
     </article></div>`}
     ${careerMode?`<article>
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
-    <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime titles</b></div>
+    <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime Irish Tour titles</b></div>
     <b class="today">Today · ${dateLabel(state.openingDay??session?.day??state.matchDay??0)}</b>
     <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
@@ -408,6 +412,8 @@ function summary(r){
   if(r.pro)return `<section class="match panel"><small>Virtual News · ${dateLabel(state.matchDay)}</small>
     <h2>${escape(r.title)}</h2><p>${escape(r.body)}</p>
     <b>Career balance · ${euros(balance(state))}</b>
+    ${r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
+    ${button('room','Trophy Room')}
     ${button('home','Return to career',true)}
     ${matchReview(r.form)}</section>`
   const career=r.event!==undefined

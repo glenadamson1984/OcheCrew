@@ -1,3 +1,4 @@
+import {newlyEarned} from './virtual-trophies.mjs'
 import {dateLabel,drills,scores,formReport} from './virtual-calendar.mjs'
 import {tour,nextLeg,settle} from './virtual-game.mjs'
 import {post} from './virtual-budget.mjs'
@@ -87,7 +88,8 @@ export function settlePro(state){
       r.wins[0]?'You took '+r.wins[0]+(r.wins[0]===1?' leg':' legs')+' off '+r.name+'.':'A tough loss to '+r.name+'.'
     form.body=verdict+' '+form.body
   }
-  next.result={...r,pro:true,title,body,form}
+  const unlocks=newlyEarned(state,next)
+  next.result={...r,pro:true,title,body,form,unlocks}
   next.inbox=[{source:'Virtual News',title,body,day:p.day,proNext:after.id},...(state.inbox||[])]
   if(form)next.inbox.splice(1,0,{...form,source:'Mick · Manager',title:p.title+' · '+r.name+' review',
     day:p.day,proNext:after.id})

@@ -31,3 +31,35 @@ test('sparse legacy seasons count only known results and preserve lifetime title
   assert.equal(room.badges.find(b=>b.name==='Tour regular').earned,false)
   assert.equal(room.seasons[1].results[0],undefined)
 })
+
+import {rankings} from '../virtual-rankings.mjs'
+import {balance} from '../virtual-budget.mjs'
+
+test('professional honours persist without changing gross ranking money or the wallet',()=>{
+  const state={...fresh,results:[0,0,0,0],ledger:[{id:'opening',amount:150}]}
+  const games=[0,1,3,4,5].map((stage,i)=>({
+    id:'pro-1-'+i,season:1,stage,won:true,award:stage===3?500:stage===5?2000:0
+  }))
+  const won={...state,proHistory:games}
+  assert.deepEqual(newlyEarned(state,won),['Tour card','Masters champion','World champion'])
+  const loaded=JSON.parse(JSON.stringify({...won,proHistory:[...games,games.at(-1)]}))
+  const room=cabinet(loaded)
+  assert.equal(room.proHistory.length,5)
+  assert.deepEqual(room.pro,{card:true,masters:1,worlds:1,prizes:2500})
+  assert.equal(room.earnings+room.pro.prizes,2900)
+  assert.equal(balance(loaded),150)
+  assert.deepEqual(rankings(loaded),rankings(state))
+  const next=startSeason(loaded)
+  assert.deepEqual(newlyEarned(loaded,next),[])
+  assert.equal(cabinet(next).seasons[0].pro.prizes,0)
+  const twice={...next,proHistory:[...games,...games.map((g,i)=>({...g,id:'pro-2-'+i,season:2}))]}
+  assert.deepEqual(newlyEarned(next,twice),['Back on top'])
+  assert.deepEqual(newlyEarned(twice,JSON.parse(JSON.stringify(twice))),[])
+  assert.equal(cabinet(twice).pro.prizes,5000)
+})
+
+test('qualifying wins in different trials do not earn a card',()=>{
+  const proHistory=[true,false,false,true].map((won,i)=>({id:String(i),won,season:1,stage:i%3,award:0}))
+  assert.equal(cabinet({...fresh,proHistory}).pro.card,false)
+  assert.equal(cabinet({...fresh,proHistory:[...proHistory,{season:1,stage:1,won:true}]}).pro.card,true)
+})
