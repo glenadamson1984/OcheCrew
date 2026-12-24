@@ -134,6 +134,23 @@ export function careerTargets(state,id){
   return targetProgress(id,{sets})
 }
 
+// Recount the current leg from the board so undo and reload need no extra
+// saved counters. Visit totals establish the threshold, never a target hit.
+export function scoringReminder(state){
+  const m=state.match
+  if(!m||!(m.career||m.pro)||state.hideTraining||!Number.isInteger(state.matchDay))return ''
+  const {left,visits}=m.board
+  if(left.includes(0)||left[m.human]<=170)return ''
+  const drill=state.sessions?.findLast(s=>s.matchDay===state.matchDay&&s.id===2&&
+    s.choice==='log'&&validTotal(s.score)&&(!s.guided||
+      (Array.isArray(s.attempts)&&sessionScore(s.attempts)===s.score)))
+  if(!drill)return ''
+  const turns=visits.filter((_,i)=>i%2===m.human)
+  const hits=turns.filter(points=>points>=60).length
+  return 'Visits of 60+ · Practice '+drill.score+'/10 · '+
+    (turns.length?'This leg '+hits+'/'+turns.length:'Your first visit is next')
+}
+
 // Follow the same routes even if the player skipped training. A visit
 // total alone cannot establish a practice result for a specific finish.
 export function careerCheckout(state){

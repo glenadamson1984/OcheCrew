@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {careerCheckout,pendingTraining,guardNextTap,savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
+import {scoringReminder,careerCheckout,pendingTraining,guardNextTap,savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
 import {resolveTraining,scores} from '../virtual-calendar.mjs'
 
 test('follow real checkout routes, doubles and scoring targets',()=>{
@@ -279,4 +279,28 @@ test('Career doubles ladder reminders count turns and never claim a combination 
   assert.deepEqual(hint(32,{hideTraining:true}),plain)
   assert.equal(hint(32,{match:{career:false,human:0,board:{left:[32,40]}}}),null)
   assert.equal(hint(32,{match:{career:true,human:1,board:{left:[32,100]}}}),null)
+})
+
+test('60+ reminder counts only player visits and uses the confirmed fixture score',()=>{
+  const drill={id:2,matchDay:21,choice:'log',score:0}
+  const match={career:true,human:1,board:{left:[200,382],visits:[100,60,101,59,60,0,40]}}
+  const state={matchDay:21,sessions:[drill],match}
+  const before=structuredClone(state)
+  assert.equal(scoringReminder(state),'Visits of 60+ · Practice 0/10 · This leg 1/3')
+  assert.deepEqual(state,before)
+  const check=patch=>scoringReminder({...state,match:{...match,...patch}})
+  assert.match(check({board:{left:[301,382],visits:[100,60,100,59,0]}}),/This leg 1\/2/)
+  assert.match(check({board:{left:[401,501],visits:[100]}}),/first visit/)
+  assert.match(check({career:false,pro:'final',human:0,board:{left:[171,200],visits:[180,120,150,100]}}),/This leg 2\/2/)
+  assert.equal(check({board:{left:[200,170],visits:[]}}),'')
+  assert.equal(check({board:{left:[0,382],visits:[]}}),'')
+  assert.equal(check({career:false}),'')
+  assert.equal(scoringReminder({...state,hideTraining:true}),'')
+  assert.equal(scoringReminder({...state,sessions:[] }),'')
+  const guided={guided:true,score:10,attempts:Array(10).fill(true)}
+  const withDrill=patch=>scoringReminder({...state,sessions:[{...drill,...patch}]})
+  assert.match(withDrill(guided),/Practice 10\/10/)
+  for(const patch of [{choice:'done'},{choice:'skip'},{matchDay:14},{id:1},{score:null},{score:11},{...guided,score:8}]){
+    assert.equal(withDrill(patch),'')
+  }
 })
