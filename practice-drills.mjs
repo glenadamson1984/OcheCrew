@@ -23,8 +23,7 @@ const breakdown=document.createElement('section')
 breakdown.className='breakdown'
 panel.querySelector('.trend').after(breakdown)
 
-function showProgress(record){
-  const progress=targetProgress(active,record)
+function showProgress(record,progress){
   if(!progress){
     breakdown.textContent=record.scores.length?'Save a new session to see results by target. Earlier totals are still included above.':''
     return
@@ -48,7 +47,8 @@ function show(){
   panel.querySelector('.trend').textContent=recent.length?
     'Last '+recent.length+' · '+recent.map(n=>n+'/10').join(' → ')+' · Best '+Math.max(...record.scores)+'/10':
     'Complete a drill to set your first score.'
-  showProgress(record)
+  const progress=targetProgress(active,record)
+  showProgress(record,progress)
   guide(panel.querySelector('.guided'),active,record.attempts,attempts=>{
     record.attempts=attempts
     persist()
@@ -57,7 +57,7 @@ function show(){
     persist()
     show()
     picker.focus({preventScroll:true})
-  },'Save and repeat')
+  },'Save and repeat',progress)
 }
 
 drills.forEach((d,i)=>picker.add(new Option(d.name,i)))

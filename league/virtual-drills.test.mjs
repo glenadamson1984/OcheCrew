@@ -321,3 +321,26 @@ test('guided cues only suggest reachable scores on the current target',()=>{
     assert.match(targetBenchmark(prior,ahead),/beaten your last result/)
   }
 })
+
+test('standalone goals follow uneven treble turns through reload, undo and repeat',()=>{
+  const record=savePractice({scores:[],attempts:[true,true,false,false,true,false,false,true,true,true]})
+  const progress=targetProgress(3,JSON.parse(JSON.stringify(record)))
+  const attempts=Array(7).fill(false)
+  assert.match(targetBenchmark(progress,[]),/2\/4 on this target. Aim for 3\/4/)
+  assert.match(targetBenchmark(progress,attempts.slice(0,4)),/1\/3 on this target. Aim for 2\/3/)
+  assert.match(targetBenchmark(progress,attempts),/3\/3 on this target. Match it again/)
+  const undo=updateAttempts(attempts,'undo')
+  assert.match(targetBenchmark(progress,undo),/draw level.*0 from 2 so far/)
+  assert.match(targetBenchmark(progress,[...attempts,false]),/finish on 2\/3.*0 from 1 so far/)
+  assert.equal(targetBenchmark(progress,Array(10).fill(true)),'')
+  assert.equal(targetBenchmark(targetProgress(3,{scores:[9]}),attempts),'')
+})
+
+test('grouping goals reset for each bed and use only the selected drill record',()=>{
+  const records=practiceRecords()
+  records[4]=savePractice({...records[4],attempts:[false,false,...Array(8).fill(true)]})
+  const grouping=targetProgress(4,records[4])
+  assert.match(targetBenchmark(grouping,[true]),/beaten your last result/)
+  assert.match(targetBenchmark(grouping,[true,false]),/Match it again/)
+  assert.equal(targetBenchmark(targetProgress(1,records[1]),[true]),'')
+})

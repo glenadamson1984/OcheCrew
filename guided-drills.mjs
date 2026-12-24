@@ -47,9 +47,16 @@ export function guardNextTap(root){
 export function targetBenchmark(progress,attempts){
   if(!progress||attempts.length>=10)return ''
   // Only count attempts since the most recent change of target.
-  const index=Math.floor(attempts.length/progress.size)
-  const {latest,attempts:size}=progress.targets[index]
-  const current=attempts.slice(index*size)
+  // Treble switch has four turns at T20, then three each at T19 and T18.
+  let start=0
+  const target=progress.targets.find(t=>{
+    if(attempts.length<start+t.attempts)return true
+    start+=t.attempts
+    return false
+  })
+  if(!target)return ''
+  const {latest,attempts:size}=target
+  const current=attempts.slice(start)
   const hits=current.filter(Boolean).length
   const ceiling=hits+size-current.length
   const prior=`Last guided session · ${latest}/${size} on this target.`
@@ -60,13 +67,13 @@ export function targetBenchmark(progress,attempts){
   return prior+' '+goal+(current.length?` This target · ${hits} from ${current.length} so far.`:'')
 }
 
-export function guide(root,id,initial,onChange,onFinish,label,careerProgress){
+export function guide(root,id,initial,onChange,onFinish,label,progress){
   const {hit=id===2?'60 or more':'Hit',miss=id===2?'Under 60':'Miss'}=practiceDrills[id]
   let attempts=initial||[]
   const button=(action,title)=>`<button type="button" data-drill="${action}">${title}</button>`
   function render(){
     const score=sessionScore(attempts)
-    const benchmark=targetBenchmark(careerProgress,attempts)
+    const benchmark=targetBenchmark(progress,attempts)
     root.innerHTML=`<div role="status">
       <strong>${drillStep(id,attempts)}</strong>
       ${benchmark?`<p>${benchmark}</p>`:''}
