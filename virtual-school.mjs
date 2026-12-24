@@ -50,23 +50,45 @@ function proReaction(state,result){
 
 // Derive the next fixture from confirmed matches. A failed qualifier resets
 // only the trial. A lost world final sends the player back to the semi.
+// Use the same transition for confirmed results and read-only previews.
+function nextStage({wins,losses,attempt,stage},won){
+  if(stage<3){
+    if(won)wins++
+    else losses++
+    if(losses===2){
+      attempt++
+      wins=losses=0
+    }
+    stage=wins===2?3:wins+losses
+  }else if(won)stage++
+  else if(stage===5)stage=4
+  return {wins,losses,attempt,stage}
+}
+
+export function proStakes(p){
+  if(!p?.id)return null
+  function outcome(won){
+    const next=nextStage(p,won)
+    if(next.stage===6)return 'You win the world title.'
+    const [title,name]=stages[next.stage]
+    if(next.attempt>p.attempt)return `This trial ends. Retry free in trial ${next.attempt} against ${name}.`
+    if(next.stage<3){
+      const record=next.wins?'One win from a tour card':'One more loss ends this trial'
+      return next.stage===2?`Face ${name} in a tour card decider.`:`${record}. Next up · ${name}.`
+    }
+    if(p.stage<3)return `You earn a season tour card and face ${name} in the ${title}.`
+    if(!won)return `Retry the ${title} against ${name} for free.`
+    return `Advance to the ${title} against ${name}.`
+  }
+  return {win:outcome(true),loss:outcome(false)}
+}
+
 export function pathway(state){
   if(state.results.length!==tour.length)return null
   const games=(state.proHistory||[]).filter(g=>g.season===state.season)
-  let wins=0,losses=0,attempt=1,stage=0
-  for(const g of games){
-    if(stage<3){
-      if(g.won)wins++
-      else losses++
-      if(losses===2){
-        attempt++
-        wins=losses=0
-      }
-      stage=wins===2?3:wins+losses
-    }else if(g.won)stage++
-    else if(stage===5)stage=4
-  }
-  const progress={stage,wins,losses,attempt,games}
+  const initial={wins:0,losses:0,attempt:1,stage:0}
+  const progress={...games.reduce((p,g)=>nextStage(p,g.won),initial),games}
+  const {stage}=progress
   if(stage===6)return progress
   const [title,name,offset,goal,award]=stages[stage]
   const id='pro-'+state.season+'-'+games.length
@@ -82,9 +104,11 @@ export function preparePro(state,fixtureId,skip=false){
   // The last result is already in proHistory. Exclude it from its own baseline.
   const focus=p.stage===5?0:trainingFocus(state,p.games.at(-1),state.proHistory?.slice(0,-1))
   const plan=skip||state.hideTraining?[]:[{day:p.day-4,id:focus}]
+  const stakes=proStakes(p)
   const note={source:'Mick · Manager',title:p.title+' · '+p.name,day:plan[0]?.day??p.day,
     proNext:p.id,body:(plan.length?'Optional session · '+drills[focus].name+'. ':'')+
-      'You face '+p.name+' on '+dateLabel(p.day)+'. First to '+p.goal+' in 501. Entry is free. '+proScout(state,p.name)}
+      'You face '+p.name+' on '+dateLabel(p.day)+'. First to '+p.goal+' in 501. Entry is free. '+proScout(state,p.name)+
+      ' If you win · '+stakes.win+' If you lose · '+stakes.loss}
   return {...state,plan,matchDay:p.day,proReady:p.id,inbox:[note,...(state.inbox||[])]}
 }
 

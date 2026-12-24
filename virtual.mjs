@@ -1,5 +1,5 @@
 import {pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
-import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
+import {proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
@@ -536,15 +536,20 @@ function proAction(p){
 function proPanel(){
   const p=pathway(state)
   if(!p)return '<p>Finish all four Irish Tour events to unlock free Qualifying School. Two wins earn a tour card.</p>'
+  const stakes=proStakes(p)
   return `<section class="training" id="pro-next" tabindex="-1">
     <small>Season ${Number(state.season)} · Road to the world title</small>
     <h2>${p.title||'World champion!'}</h2>
     ${p.stage<3?`<b>Trial ${p.attempt} · ${p.wins} won · ${p.losses} lost</b>
-    <p>Win twice before two losses to earn a season tour card. After two losses, retry free.</p>`:
+    <p>Win twice before two losses to earn a season tour card. After two losses, retry free. Your card unlocks the Pro Masters. Win there to reach the World Championship.</p>`:
     '<b>Tour card earned · Season '+Number(state.season)+'</b>'}
-    ${p.id?`<p>Win the Pro Masters to unlock the World Championship. Lose there and retry from the semi-final. All entries are free.</p>
+    ${p.id?`
     <b>${dateLabel(p.day)} · ${escape(p.name)} · CPU target ${p.average}</b>
-    <p>501 · First to ${p.goal} · ${p.award?'Win €'+p.award+' in virtual funds':'No prize money'}. These matches stay outside Irish Tour rankings.</p>
+    <p>Free entry · 501 · First to ${p.goal} · ${p.award?'Win €'+p.award+' in virtual funds':'No prize money'}. These matches stay outside Irish Tour rankings.</p>
+    <div class="pro-stakes">
+      <p><b>If you win</b> · ${escape(stakes.win)}</p>
+      <p><b>If you lose</b> · ${escape(stakes.loss)}</p>
+    </div>
     <p class="pro-scout"><small>Mick · Scout report</small><br>${escape(proScout(state,p.name))}</p>
     ${rehearsalLink(p)}
     ${proAction(p)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
+import {proStakes,proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
 import {balance} from '../virtual-budget.mjs'
 import {reviewTraining,continueTour} from '../virtual-inbox.mjs'
 import {startSeason} from '../virtual-trophies.mjs'
@@ -174,4 +174,32 @@ test('world title reversals, deciding legs and sparse history use recorded evide
   const sparse={proHistory:[{name:'Zara King',won:false},{name:'Zara King',won:true,wins:[3,2]}]}
   assert.match(proScout(sparse,'Zara King'),/1–1.*3–2.*deciding leg · 1/)
   assert.doesNotMatch(proScout({proHistory:[{name:'Zara King',won:false}]},'Zara King'),/undefined|Last meeting/)
+})
+
+test('both briefing outcomes agree with actual opponents from qualification to world title',()=>{
+  assert.equal(proStakes(null),null)
+  for(const results of [[],[true],[false],[false,true],[false,false],[true,true],
+    [true,true,true],[true,true,true,true]]){
+    const state=results.reduce(play,initial)
+    const before=JSON.stringify(state)
+    const p=pathway(state)
+    const stakes=proStakes(p)
+    const prepared=preparePro(state,p.id)
+    for(const won of [true,false]){
+      const line=won?stakes.win:stakes.loss
+      const next=pathway(play(state,won))
+      assert.ok(prepared.inbox[0].body.includes(line))
+      if(next.id)assert.ok(line.includes(next.name),line)
+      else{
+        assert.match(line,/world title/)
+        assert.equal(proStakes(next),null)
+      }
+      if(next.attempt>p.attempt)assert.match(line,/Retry free in trial 2/)
+      if(next.stage===2)assert.match(line,/decider/)
+      if(p.stage<3&&next.stage===3)assert.match(line,/earn a season tour card/)
+      if(!won&&p.stage===5)assert.match(line,/Semi-final/)
+    }
+    assert.deepEqual(proStakes(pathway(JSON.parse(JSON.stringify(prepared)))),stakes)
+    assert.equal(JSON.stringify(state),before)
+  }
 })
