@@ -1,4 +1,4 @@
-import {guide,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
@@ -675,19 +675,21 @@ game.onchange=e=>{
     if(week)week.outerHTML=proAction(pathway(state))
   }
 }
+function saveDecision(next){
+  if(next===state)return
+  save(next)
+  guardNextTap(game)
+}
+
 function advance(el,choice,score,guided=false){
   const next=reviewTraining(state,Number(el.closest('[data-day]').dataset.day),choice,score,guided)
   if(next!==state){
-    save(next)
+    saveDecision(next)
     if(choice==='log'||choice==='done'){
       const mail=game.querySelector('.mail')
       mail.open=true
       mail.querySelector('summary').focus({preventScroll:true})
     }
-    // A double tap must not skip the following session.
-    const controls=game.querySelectorAll('.training button')
-    controls.forEach(b=>b.disabled=true)
-    setTimeout(()=>controls.forEach(b=>b.disabled=false),350)
     game.querySelector('.banner').scrollIntoView()
   }
 }
@@ -708,7 +710,7 @@ game.onclick=e=>{
       if(!card)return
       const next=advanceOpening(state,Number(card.dataset.opening),action==='direct')
       if(next===state)return
-      save(next)
+      saveDecision(next)
       game.querySelector('.today').scrollIntoView()
       return
     }
@@ -746,10 +748,7 @@ game.onclick=e=>{
       const id=e.target.closest('[data-pro-week]')?.dataset.proWeek
       const next=preparePro(state,id,action==='skip-pro')
       if(next===state)return
-      save(next)
-      const buttons=game.querySelectorAll('#pro-next button')
-      buttons.forEach(b=>b.disabled=true)
-      setTimeout(()=>buttons.forEach(b=>b.disabled=false),350)
+      saveDecision(next)
       game.querySelector('.today').scrollIntoView()
       return
     }
@@ -798,14 +797,15 @@ game.onclick=e=>{
     case 'home':{
       const pro=state.result?.pro
       const career=state.result?.event!==undefined
-      save(continueTour(state))
+      if(careerMode)saveDecision(continueTour(state))
+      else save(continueTour(state))
       if(pro)return game.querySelector('#pro-next').scrollIntoView()
       if(career)return game.querySelector('.banner').scrollIntoView()
       break
     }
     case 'season':
       if(pathway(state)?.id&&!confirm('End this season and leave its pro fixtures behind? Earn a new card after your next Irish Tour.'))return
-      save(openSeason(startSeason(state)))
+      saveDecision(openSeason(startSeason(state)))
       break
     default:return
   }

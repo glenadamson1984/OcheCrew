@@ -18,6 +18,14 @@ export function sessionScore(attempts){
     attempts.filter(Boolean).length:null
 }
 
+// A second tap can land on a different decision after the screen changes.
+// Only restore controls we disabled, never those that were already unavailable.
+export function guardNextTap(root){
+  const buttons=root.querySelectorAll('button:enabled')
+  buttons.forEach(button=>button.disabled=true)
+  setTimeout(()=>buttons.forEach(button=>button.disabled=false),350)
+}
+
 export function guide(root,id,initial,onChange,onFinish,label){
   let attempts=initial||[]
   const button=(action,title)=>`<button type="button" data-drill="${action}">${title}</button>`
@@ -34,16 +42,24 @@ export function guide(root,id,initial,onChange,onFinish,label){
   }
   root.onclick=e=>{
     const action=e.target.dataset.drill
-    if(!action)return
+    if(!action||e.target.disabled)return
     e.stopPropagation()
     if(action==='finish'){
       const score=sessionScore(attempts)
-      if(score!==null)onFinish(score)
+      if(score!==null){
+        onFinish(score)
+        // Standalone practice immediately renders another set in this root.
+        if(root.isConnected&&e.detail)guardNextTap(root)
+      }
       return
     }
     attempts=updateAttempts(attempts,action)
     onChange(attempts)
     render()
+    if(e.detail){
+      guardNextTap(root)
+      return
+    }
     const focus=root.querySelector('[data-drill="'+action+'"]')||root.querySelector('button')
     focus.focus({preventScroll:true})
   }

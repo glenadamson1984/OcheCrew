@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
+import {guardNextTap,savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
 import {resolveTraining,scores} from '../virtual-calendar.mjs'
 
 test('follow real checkout routes, doubles and scoring targets',()=>{
@@ -87,4 +87,22 @@ test('manual, incomplete, self-reported, skipped and legacy sets give no target 
   const partial={...state,plan:[{day:3,id:1,attempts:[true]}]}
   assert.equal(reviewTraining(partial,3,'log',1,true),partial)
   assert.equal(careerTargets({sessions:[{id:1,attempts,score:10,choice:'log'}]},1),null)
+})
+
+test('double tap guard releases only the controls present and enabled at transition',async()=>{
+  const next={disabled:false}
+  const unavailable={disabled:true}
+  let controls=[next,unavailable]
+  const root={querySelectorAll(selector){
+    assert.equal(selector,'button:enabled')
+    return controls.filter(b=>!b.disabled)
+  }}
+  guardNextTap(root)
+  assert.equal(next.disabled,true)
+  const replacement={disabled:true}
+  controls=[replacement]
+  await new Promise(resolve=>setTimeout(resolve,375))
+  assert.equal(next.disabled,false)
+  assert.equal(unavailable.disabled,true)
+  assert.equal(replacement.disabled,true)
 })
