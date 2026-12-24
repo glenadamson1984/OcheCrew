@@ -59,10 +59,15 @@ export function cpu(left, average, random=Math.random, rival){
   return options.reduce((a,b)=>cost(b)<cost(a)?b:a)
 }
 
+export function practiceRival(name,average){
+  if(!profiles.has(name)||!Number.isInteger(average)||average<22||average>110)return null
+  return {name,average,rehearsal:true}
+}
+
 export function nextLeg(match,random=Math.random){
   const human = (match.wins[0]+match.wins[1])%2
   let board = {left:[match.start,match.start],visits:[]}
-  if(human)board=visit(board,cpu(match.start,match.average,random,(match.career||match.pro||match.pub)?match.name:undefined))
+  if(human)board=visit(board,cpu(match.start,match.average,random,(match.career||match.pro||match.pub||match.rehearsal)?match.name:undefined))
   return {...match,human,board,previous:null}
 }
 
@@ -72,7 +77,7 @@ export function play(match,raw,approve=()=>true,random=Math.random){
   if((draft.finish||draft.bust)&&!approve(draft))return match
   let next=draft.patch
   if(!draft.finish){
-    const reply=cpu(next.left[1-human],average,random,(match.career||match.pro||match.pub)?match.name:undefined)
+    const reply=cpu(next.left[1-human],average,random,(match.career||match.pro||match.pub||match.rehearsal)?match.name:undefined)
     next=visit(next,reply,true)
   }
   return {...match,previous:board,board:next}
@@ -145,6 +150,6 @@ export function confirmQuick(state){
   }
   const legs=[...(m.quickLegs||[]),leg]
   if(next.match)return {...next,match:{...next.match,quickLegs:legs}}
-  const card={start,goal,average,wins:next.result.wins,legs}
+  const card={start,goal,average,wins:next.result.wins,legs,...(m.rehearsal?{rival:m.name}:{})}
   return {...next,result:{...next.result,card},quickHistory:[card,...(state.quickHistory||[])].slice(0,10)}
 }

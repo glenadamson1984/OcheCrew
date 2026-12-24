@@ -8,7 +8,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -18,6 +18,7 @@ const careerMode=mode==='career'
 const leagueMode=mode==='league'
 const cupMode=mode==='cup'
 const practice501=mode==='practice501'
+const rehearsal=practice501&&practiceRival(params.get('rival'),Number(params.get('average')))
 const key=practice501?'ochecrew.practice.501.v1':leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.quick.v1'
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
 let state=fresh,upload,legacy
@@ -484,6 +485,11 @@ function finances(){
     <p>Local matches keep your tour date and training plan in place.</p>
   </section>`
 }
+function rehearsalLink({name,average}){
+  return `<p class="rehearsal" ${state.hideTraining?'hidden':''}>
+    <a href="/virtual.html?mode=practice501&amp;rival=${encodeURIComponent(name)}&amp;average=${Number(average)}">Practise 501 against ${escape(name)}</a>
+    · One optional leg at ${Number(average)}. Your fixture and head-to-head record stay unchanged.</p>`
+}
 function warmUp(){
   return `<p class="warm-up" ${state.hideTraining?'hidden':''}><a href="/darts-practice.html?drill=4#standalone">Optional grouping warm-up</a> · 30 darts. Your fixture stays ready.</p>`
 }
@@ -508,6 +514,7 @@ function proPanel(){
     <b>${dateLabel(p.day)} · ${escape(p.name)} · CPU target ${p.average}</b>
     <p>501 · First to ${p.goal} · ${p.award?'Win €'+p.award+' in virtual funds':'No prize money'}. These matches stay outside Irish Tour rankings.</p>
     <p class="pro-scout"><small>Mick · Scout report</small><br>${escape(proScout(state,p.name))}</p>
+    ${rehearsalLink(p)}
     ${proAction(p)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}
     ${proRecord(p.games)}
   </section>`
@@ -532,15 +539,15 @@ function openingCard(){
     ${state.hideTraining?'':button('direct','Skip to match')}
   </section>`
 }
-function quickCard({start,goal,average,legs,wins}){
+function quickCard({start,goal,average,legs,wins,rival}){
   const visits=legs.reduce((sum,l)=>sum+l.visits,0)
   const points=legs.reduce((sum,l)=>sum+l.points,0)
   const best=Math.max(...legs.map(l=>l.high))
   const complete=legs.length===wins[0]+wins[1]
   return `<div class="quick-card">
-    <small>${Number(start)} · First to ${Number(goal)} · CPU target ${Number(average)}</small>
+    <small>${Number(start)} · First to ${Number(goal)} · ${escape(rival||'CPU')} target ${Number(average)}</small>
     ${complete&&visits?`<p>Your scoring · ${(points/visits).toFixed(1)} per visit · Best ${best}</p>`:!complete?'<p>Earlier legs unavailable in this save.</p>':''}
-    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':'CPU'}</b>Checkout ${Number(l.finish)}</div>`).join('')}
+    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':escape(rival||'CPU')}</b>Checkout ${Number(l.finish)}</div>`).join('')}
   </div>`
 }
 
@@ -548,7 +555,7 @@ function recentQuick(){
   const cards=state.quickHistory||[]
   if(!cards.length)return ''
   return `<section class="cup-entry quick-history"><small>Last 10 ${practice501?'practice legs':'Quick Matches'} · This browser</small>
-    ${cards.map((card,i)=>`<details><summary>${i===0?'Latest · ':''}You ${escape(card.wins.join('–'))} CPU · ${Number(card.start)} game</summary>
+    ${cards.map((card,i)=>`<details><summary>${i===0?'Latest · ':''}You ${escape(card.wins.join('–'))} ${escape(card.rival||'CPU')} · ${Number(card.start)} game</summary>
       ${quickCard(card)}</details>`).join('')}
   </section>`
 }
@@ -558,16 +565,19 @@ function practiceView(){
   const cards=state.quickHistory||[]
   const result=state.result
   const latest=cards[0]
-  const comparable=cards.filter(c=>c.average===latest?.average)
+  const comparable=cards.filter(c=>c.average===latest?.average&&c.rival===latest?.rival)
   const wins=comparable.filter(c=>c.wins[0]===1)
   const best=wins.length?Math.min(...wins.map(c=>c.legs[0].visits)):null
   return `<section class="match panel">
     <small>Train · Competitive 501</small>
     <h1>${result?(result.won?'Leg won':'CPU wins'):'Race to zero'}</h1>
-    ${latest?`<p>Against CPU ${Number(latest.average)} · ${wins.length} win${wins.length===1?'':'s'} in ${comparable.length} recent leg${comparable.length===1?'':'s'}${best?' · Best win in '+best+' visits':''}</p>`:''}
+    ${latest?`<p>Against ${escape(latest.rival||'CPU')} ${Number(latest.average)} · ${wins.length} win${wins.length===1?'':'s'} in ${comparable.length} recent leg${comparable.length===1?'':'s'}${best?' · Best win in '+best+' visits':''}</p>`:''}
     ${result?quickCard(result.card):'<p>One leg of 501. You throw first. Finish on a double or bull before the CPU checks out.</p>'}
-    ${slider('pace','CPU average',state.quick)}
-    ${button('practice-leg',result?'Play another leg':'Start practice leg',true)}
+    ${rehearsal?`<h2>${escape(rehearsal.name)} · Target ${rehearsal.average}</h2>
+      <p>${escape(rivalStyle(rehearsal.name))}</p>
+      ${button('practice-leg','Play practice leg against '+escape(rehearsal.name),true)}
+      <a href="/virtual.html?mode=practice501">Choose a different CPU average</a>`:
+      slider('pace','CPU average',state.quick)+button('practice-leg',result?'Play another leg':'Start practice leg',true)}
     <p>Practice only · Your last ten legs stay in this browser. Career and Quick Match saves stay separate.</p>
     <div>${practiceReturn}</div>
     ${recentQuick()}
@@ -626,6 +636,7 @@ function home(){
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>
       ${rivalFormView(next.name)}
+      ${target?rehearsalLink(next):''}
       ${exhibition?`<p><small>Recent form · ${dateLabel(exhibition.day)}</small><br>${escape(exhibition.body)}</p>`:''}
     </details>`:''}
     ${complete?proPanel():scheduleView()+(session?trainingCard(session):'')}
@@ -664,6 +675,7 @@ function matchView(m){
   const players=['You',escape(m.name)]
   return `<section class="match panel">
     <small>${practice501?'Practice · Competitive 501':m.pro?escape(m.title):m.local?local.title:m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    ${rehearsal&&(m.name!==rehearsal.name||m.average!==rehearsal.average)?`<p>Practice leg in progress. Finish it or discard it before practising against ${escape(rehearsal.name)}.</p>`:''}
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
@@ -783,8 +795,7 @@ game.onchange=e=>{
   if(e.target.id==='mail-filter')updateInbox()
   if(e.target.id==='hideTraining'){
     persist({...state,hideTraining:e.target.checked})
-    const warm=game.querySelector('.warm-up')
-    if(warm)warm.hidden=state.hideTraining
+    for(const prompt of game.querySelectorAll('.warm-up,.rehearsal'))prompt.hidden=state.hideTraining
     if(state.openingDay!=null)game.querySelector('[data-opening]').outerHTML=openingCard()
     const week=game.querySelector('[data-pro-week]')
     if(week)week.outerHTML=proAction(pathway(state))
@@ -879,8 +890,9 @@ game.onclick=e=>{
     case 'pub':save(pubMatch(state));break
     case 'practice-leg':{
       if(!practice501||m)return
-      const quick=value('pace')
-      const match=nextLeg({name:'CPU',average:quick,career:false,start:501,goal:1,wins:[0,0]})
+      const quick=rehearsal?state.quick:value('pace')
+      const opponent=rehearsal||{name:'CPU',average:quick}
+      const match=nextLeg({...opponent,career:false,start:501,goal:1,wins:[0,0]})
       save({...state,result:null,quick,match})
       break
     }

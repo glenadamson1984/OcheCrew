@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
+import {practiceRival,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
 import {visit} from '../score.mjs'
 
 test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
@@ -103,4 +103,27 @@ test('Quick Match keeps ten recent cards and leaves missing legacy legs absent',
   assert.deepEqual(done.result.card.legs.map(l=>l.number),[2])
   const pub={match:{...match,pub:1}}
   assert.equal(confirmQuick(pub),pub)
+})
+
+test('501 rehearsal uses the rival profile and only writes a practice scorecard',()=>{
+  for(const [name,pace] of [['Unknown',50],['Nina Bell',21],['Nina Bell',111],['Nina Bell',50.1],['Nina Bell',NaN]]){
+    assert.equal(practiceRival(name,pace),null)
+  }
+  for(const [name,pace] of [['Rory Flint',22],['Nina Bell',50],['Zara King',110]]){
+    const rival=practiceRival(name,pace)
+    let match=nextLeg({...rival,start:501,goal:1,career:false,wins:[0,0]})
+    const random=()=>0.25
+    match=play(match,'180',undefined,random)
+    assert.equal(match.board.visits[1],cpu(501,pace,random,name))
+    assert.notEqual(match.board.visits[1],cpu(501,pace,random))
+    match=play(JSON.parse(JSON.stringify(match)),'180',undefined,random)
+    match=play(match,'141',undefined,random)
+    const state=confirmQuick({match,results:[],round:0})
+    assert.equal(state.quickHistory[0].rival,name)
+    assert.equal(state.quickHistory[0].average,pace)
+    assert.equal(state.result.won,true)
+    assert.equal(state.round,0)
+    assert.deepEqual(state.results,[])
+    assert.equal(confirmQuick(state),state)
+  }
 })
