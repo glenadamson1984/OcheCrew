@@ -389,3 +389,25 @@ test('briefing outcomes follow the scheduled slot through swaps, reload and late
     assert.deepEqual(next,before)
   }
 })
+
+test('Inbox finds actual outcomes and compares only measured attempts on the same drill',()=>{
+  const draw=continueTour({...first,round:0,results:[0],matchDay:7,
+    sessions:[{id:1,choice:'log',score:3},{id:1,choice:'done',score:null},{id:2,choice:'log',score:9}],
+    result:{...first.result,won:false,wins:[0,2],award:100,scoring:{visits:1,points:20,high:20}},
+    history:[{scoring:{visits:1,points:60}}]})
+  const edited=reviseTraining(draw,10,2,1)
+  const saturday=reviewTraining(edited,10,'log',0)
+  const tuesday=reviewTraining(saturday,14,'done')
+  const state=JSON.parse(JSON.stringify(reviewTraining(tuesday,17,'skip')))
+  const before=structuredClone(state)
+  const find=(filter,query)=>inboxMatches(state.inbox,filter,query,null,state).map(i=>state.inbox[i])
+  assert.deepEqual(find('training').map(m=>m.day),[17,14,10])
+  assert.deepEqual(find('measured','Doubles recorded 0/10 down 3').map(m=>m.day),[10])
+  assert.equal(find('measured').length,1)
+  assert.equal(find('measured')[0].planUpdate,true)
+  assert.equal(find('training','skipped')[0].day,17)
+  assert.equal(find('training','self-reported')[0].day,14)
+  assert.equal(find('all','swapped down 3').length,1)
+  assert.deepEqual(find('measured','skipped'),[])
+  assert.deepEqual(state,before)
+})

@@ -322,12 +322,30 @@ export function reviewTraining(state,day,choice,score,guided=false){
   return advanceTraining(day,{...next,inbox:[report,...(state.inbox||[])]})
 }
 
+// Index in play order so archived changes never include later scores.
+export function trainingIndex(state){
+  const index=new Map()
+  const previous=new Map()
+  for(const record of state.sessions||[]){
+    const {id,day,matchDay,choice,score}=record
+    if(!drills[id])continue
+    const measured=choice==='log'&&validTotal(score)
+    const change=measured&&previous.has(id)?score-previous.get(id):null
+    if(measured)previous.set(id,score)
+    if(Number.isInteger(day)&&Number.isInteger(matchDay)){
+      index.set(matchDay+'-'+day,{record,measured,change})
+    }
+  }
+  return index
+}
+
 // A briefing is a snapshot. Derive its outcome from the actual session,
 // leaving feedback, older unlinked messages and the unread count alone.
-export function briefingStatus(state,message){
+export function briefingStatus(state,message,index=trainingIndex(state)){
   const {trainingFor,day,drillId}=message
   if(!Number.isInteger(trainingFor)||!Number.isInteger(day)||!drills[drillId])return ''
-  const record=state.sessions?.find(s=>s.matchDay===trainingFor&&s.day===day)
+  const result=index.get(trainingFor+'-'+day)
+  const record=result?.record
   const active=state.matchDay===trainingFor&&state.plan?.[0]?.day===day?state.plan[0]:null
   const session=record||active
   if(!session||!drills[session.id])return ''
@@ -335,7 +353,11 @@ export function briefingStatus(state,message){
   if(!record)return change+'Today’s drill'
   if(record.choice==='skip')return change+'Skipped'
   if(record.choice==='done')return change+'Self-reported · No score'
-  if(record.choice==='log'&&validTotal(record.score))return change+'Recorded '+record.score+'/10'
+  if(result.measured){
+    const delta=result.change
+    const trend=delta===null?'':delta===0?' · Unchanged':delta>0?' · Up '+delta:' · Down '+Math.abs(delta)
+    return change+'Recorded '+record.score+'/10'+trend
+  }
   return ''
 }
 
@@ -356,17 +378,25 @@ export function inboxPage(indices,displayed,limit=10){
   return {page:remaining.slice(0,limit),total:seen.size+remaining.length}
 }
 
-export function inboxMatches(messages,filter='all',query='',current){
+export function inboxMatches(messages,filter='all',query='',current,state={},index=trainingIndex(state)){
   const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const indices=[]
+  const seen=new Set()
   messages.forEach((m,i)=>{
+    if(filter==='training'||filter==='measured'){
+      // Newest first. Only the revised briefing represents a swapped date.
+      const key=m.trainingFor+'-'+m.day
+      if(!Number.isInteger(m.trainingFor)||!Number.isInteger(m.day)||seen.has(key))return
+      if(filter==='measured'&&!index.get(key)?.measured)return
+      seen.add(key)
+    }
     if(filter==='fixture'&&!current?.(m))return
     if(filter==='unread'&&m.read)return
     if(filter==='manager'&&m.source!=='Mick · Manager')return
     if(filter==='news'&&m.source!=='Virtual News')return
     if(filter==='draws'&&!m.draw&&m.source!=='Irish Tour · Draw')return
     if(terms.length){
-      const text=[m.source,m.title,m.body,dateLabel(m.day)].join(' ').toLowerCase()
+      const text=[m.source,m.title,m.body,dateLabel(m.day),briefingStatus(state,m,index)].join(' ').toLowerCase()
       if(!terms.every(term=>text.includes(term)))return
     }
     indices.push(i)
