@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {drawCup,startTie,confirmTie} from '../virtual-cup.mjs'
+import {drawCup,startTie,confirmTie,closeCup,cupRecord} from '../virtual-cup.mjs'
 
 function finish(s,win){
   const {human}=s.match
@@ -36,4 +36,24 @@ test('invalid draw and incomplete results are rejected',()=>{
   assert.throws(()=>drawCup(6,42,501,1))
   const s=startTie(drawCup(4,50,501,1))
   assert.equal(confirmTie(s),s)
+})
+
+test('legacy completed draw survives setup, reload and discarding another draw',()=>{
+  const first=drawCup(8,50,301,1,()=>0)
+  const rival=first.players[1].name
+  assert.equal(cupRecord(first.archive,rival),null)
+  const lost=finish(startTie(first),false)
+  const setup=JSON.parse(JSON.stringify(closeCup(lost)))
+  assert.equal(closeCup(setup),setup)
+  assert.equal(setup.archive[0].place,'Quarter-final')
+  assert.deepEqual(setup.archive[0].results,lost.results)
+  const next={...drawCup(4,45,501,1,()=>0),archive:setup.archive}
+  const finalist=finish(startTie(next),true)
+  assert.deepEqual(closeCup(finalist).archive,setup.archive)
+  for(const win of [true,false]){
+    const {archive}=closeCup(finish(startTie(finalist),win))
+    assert.equal(archive.length,2)
+    assert.equal(archive[1].place,win?'Champion':'Runner-up')
+    assert.deepEqual(cupRecord(archive,rival),{wins:1,losses:1,last:[1,0]})
+  }
 })

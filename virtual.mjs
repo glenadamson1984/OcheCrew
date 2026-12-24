@@ -3,7 +3,7 @@ import {pathway,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
-import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
+import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
@@ -333,6 +333,19 @@ function leagueView(){
     ${next?button('league-reset','Discard current season'):''}</section>`
 }
 function bracket(){
+  const rows=ties=>ties.map(({a,b,wins})=>`<div class="tie"><b>${escape(a)}</b><span>${wins?escape(wins.join(' – ')):'v'}</span><b>${escape(b)}</b></div>`).join('')
+  const roundScores=results=>results.slice().reverse().map(ties=>`<div><small>${stage(ties.length*2)} results</small>${rows(ties)}</div>`).join('')
+  const {archive=[]}=state
+  const history=archive.length?`<div class="cup-history">
+    <h2>Tournament history</h2>
+    <p>Titles · ${archive.filter(c=>c.champion==='You').length} · Completed draws · ${archive.length} (this browser)</p>
+    ${archive.slice().reverse().map((c,i)=>`<details class="event-draw">
+      <summary>#${archive.length-i} · ${escape(cups[c.size])} · ${escape(c.place)}</summary>
+      <p>Champion · ${escape(c.champion)}</p>
+      <small>${Number(c.start)} · First to ${Number(c.goal)} · CPU base ${Number(c.pace)}</small>
+      ${roundScores(c.results)}
+    </details>`).join('')}
+  </div>`:''
   if(!state.size)return `<section class="match panel">
     <small>Standalone knockout</small><h1>Tournaments</h1>
     <p>Choose your field. Lose once and you’re out. Other results are simulated. Your Irish Tour stays untouched.</p>
@@ -340,20 +353,21 @@ function bracket(){
     ${slider('pace','CPU base average',state.quick)}
     <p>Rivals vary by up to five points either side.</p>
     <div class="fields">${select('start','Game',[301,501],state.start)}${select('goal','First to (legs)',[1,2,3],state.goal)}</div>
-    ${button('draw','Make the draw',true)}${hubLink}</section>`
+    ${button('draw','Make the draw',true)}${history}${hubLink}</section>`
   const {size,players,results,start,goal,champion}=state
-  const rows=ties=>ties.map(({a,b,wins})=>`<div class="tie"><b>${escape(a)}</b><span>${wins?escape(wins.join(' – ')):'v'}</span><b>${escape(b)}</b></div>`).join('')
+  const record=!champion&&cupRecord(archive,players[1].name)
   const pending=[]
   for(let i=0;i+1<players.length;i+=2)pending.push({a:players[i].name,b:players[i+1].name})
   return `<section class="match panel">
     <small>Tournaments · ${Number(start)} · First to ${Number(goal)}</small><h2>${escape(cups[size])}</h2>
     ${champion?`<div class="unlock"><small>Champion</small><h2>${escape(champion)}</h2></div>`:
     `<p>Next opponent · ${escape(players[1].name)} · Target ${Number(players[1].average)}</p>
+    ${record?`<p>Previous tournaments · ${record.wins}W ${record.losses}L · Last meeting ${escape(record.last.join('–'))} (your score first)</p>`:''}
     ${button('tie','Play '+stage(players.length).toLowerCase(),true)}`}
     ${hubLink}
     ${pending.length?`<div><small>${stage(players.length)} draw</small>${rows(pending)}</div>`:''}
-    ${results.slice().reverse().map(ties=>`<div><small>${stage(ties.length*2)} results</small>${rows(ties)}</div>`).join('')}
-    ${button('reset-cup',champion?'New tournament':'Discard draw')}</section>`
+    ${roundScores(results)}
+    ${button('reset-cup',champion?'New tournament':'Discard draw')}${history}</section>`
 }
 function finances(){
   const funds=balance(state)
@@ -652,11 +666,11 @@ game.onclick=e=>{
       if(!confirm('Discard this season’s fixtures and scores? Past seasons stay saved.'))return
       save({...fresh,archive:state.archive,quick:state.pace,start:state.start,goal:state.goal})
       break
-    case 'draw':save(drawCup(value('size'),value('pace'),value('start'),value('goal')));break
+    case 'draw':save({...drawCup(value('size'),value('pace'),value('start'),value('goal')),archive:state.archive||[]});break
     case 'tie':save(startTie(state));break
     case 'reset-cup':
-      if(!confirm('Replace this bracket and its results? Your career stays saved.'))return
-      save({...fresh,quick:state.pace,start:state.start,goal:state.goal})
+      if(!state.champion&&!confirm('Discard this unfinished draw? Completed tournaments stay saved.'))return
+      save(closeCup(state))
       break
     case 'ranks':
     case 'room':return showRecord(action)

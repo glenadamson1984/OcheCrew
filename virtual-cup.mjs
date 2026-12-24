@@ -51,3 +51,21 @@ export function confirmTie(state,random=Math.random){
   }while(players.length>1&&!players[0].human)
   return {...state,results,players,match:null,champion:players.length===1?players[0].name:null}
 }
+
+// Keep the current draw separate until the player moves on to setup.
+export function closeCup(state){
+  if(!state.size)return state
+  const {size,pace,start,goal,champion,results,archive=[]}=state
+  const setup={quick:pace,start,goal,results:[],match:null,archive}
+  if(!champion)return setup
+  const exit=results.find(ties=>ties[0].a==='You'&&ties[0].wins[0]<ties[0].wins[1])
+  const place=champion==='You'?'Champion':exit.length===1?'Runner-up':stage(exit.length*2)
+  return {...setup,archive:[...archive,{size,pace,start,goal,champion,results,place}]}
+}
+
+export function cupRecord(archive=[],name){
+  const meetings=archive.flatMap(c=>c.results.flat()).filter(t=>t.a==='You'&&t.b===name)
+  if(!meetings.length)return null
+  const wins=meetings.filter(t=>t.wins[0]>t.wins[1]).length
+  return {wins,losses:meetings.length-wins,last:meetings.at(-1).wins}
+}
