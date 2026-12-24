@@ -5,7 +5,7 @@ import {openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtu
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {qualifyingInvitation,trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
@@ -816,16 +816,21 @@ function summary(r){
   const career=r.event!==undefined
   const form=career?formReport(state,r):r.pub?r.form:null
   const calendar=scheduleTraining(state)
+  const invitation=qualifyingInvitation(state)
   const upcoming=career&&state.results.length<tour.length
   const session=upcoming&&calendar.plan[0]
   const nextDay=session?.day??calendar.matchDay
-  const preview=upcoming?`<section class="training result-next">
+  const preview=invitation?`<section class="training result-next">
+    <small>Mick · Manager</small>
+    <h2>${escape(invitation.title)}</h2>
+    <p>${escape(invitation.body)}</p>
+  </section>`:upcoming?`<section class="training result-next">
     <small>Next fixture · ${dateLabel(calendar.matchDay)}</small>
     <h2>${tour[state.results.length]} · ${rounds[state.round]}</h2>
     <p>You vs ${escape(fixture(state.results.length,state.round,state.target).name)} · ${state.round===0?'Choose whether to enter on match day.':'Entry paid.'}</p>
     ${session?`<p>${calendar.plan.length===1?'One optional session':'Three optional sessions'}. Skip without penalty or keep your training plan.</p>`:''}
   </section>`:''
-  const label=r.pub?'Return to tour':!career?'Play again':state.results.length===tour.length?'View tour':
+  const label=r.pub?'Return to tour':!career?'Play again':invitation?'View Qualifying School':state.results.length===tour.length?'View tour':
     'Continue · '+dateLabel(nextDay)+(session?' · '+drills[session.id].name:' · Match day')
   const review=career&&halfwayReview(state)
   const trophy=career&&r.won&&r.round===2
@@ -1093,7 +1098,7 @@ game.onclick=e=>{
       break
     case 'skip-gap':
     case 'home':{
-      const pro=state.result?.pro
+      const pro=state.result?.pro||qualifyingInvitation(state)
       const career=state.result?.event!==undefined
       if(action==='skip-gap'&&(!careerMode||!career))return
       if(careerMode)saveDecision(continueTour(state,action==='skip-gap'))

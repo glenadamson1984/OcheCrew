@@ -190,6 +190,17 @@ function drawProgress(state,event,rival){
   return lines.join('\n')
 }
 
+// Preview the invitation without preparing a fixture or moving the calendar.
+export function qualifyingInvitation(state){
+  if(state.result?.event!==tour.length-1)return null
+  const p=pathway(state)
+  if(!p?.id||p.games.length||p.ready)return null
+  return {source:'Mick · Manager',day:state.matchDay||0,proNext:p.id,
+    title:'Season '+state.season+' · Qualifying School invitation',
+    body:'You finished all four Irish Tour events. Your first trial is free. Face '+p.name+
+      ' on '+dateLabel(p.day)+' in one leg of 501. Win twice before two losses to earn a season tour card and unlock the Pro Masters. After two losses you can retry for free.'}
+}
+
 // Record the finished fixture and deliver the new draw together on Continue.
 // Older browser saves may have a pending result but no inbox or match history.
 export function continueTour(state,skipTraining=false){
@@ -204,7 +215,8 @@ export function continueTour(state,skipTraining=false){
   // Resolve the whole gap before dating the briefing and processing world results.
   const next=skipTraining&&scheduled.plan?.length&&scheduled.results.length<tour.length
     ?resolveTraining(scheduled,scheduled.plan[0].day,'skipAll'):scheduled
-  const mail=[report(state,r),...(state.inbox||[])]
+  const invitation=qualifyingInvitation(state)
+  const mail=[report(state,r),...(invitation?[invitation]:[]),...(state.inbox||[])]
   const review=halfwayReview(state)
   if(review)mail.unshift(review)
   const form=formReport(state,r)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {qualifyingInvitation,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -23,7 +23,8 @@ test('rematch reflects real history and archives the season finale',()=>{
   assert.match(rivalry(rematch,'Rory Flint'),/1–1/)
   const end=continueTour({...rematch,results:[0,0,0,3],round:0,result:{...first.result,event:3,round:2,award:1000}})
   assert.match(end.inbox[0].title,/lift/)
-  assert.equal(end.inbox.length,5)
+  assert.equal(end.inbox.length,6)
+  assert.match(end.inbox[1].title,/Qualifying School invitation/)
 })
 test('quick results do not create career mail or change time',()=>{
   assert.deepEqual(continueTour({result:{won:true},matchDay:7}),{result:null,matchDay:7})
@@ -579,5 +580,40 @@ test('skip from a result goes straight to the next decision once and preserves t
     assert.deepEqual(continueTour({...ready,result:state.result},true),ready)
     const hidden={...state,hideTraining:true}
     assert.deepEqual(continueTour(hidden,true),continueTour(hidden))
+  }
+})
+
+import {preparePro,pathway} from '../virtual-school.mjs'
+
+test('tour completion invites once on the result date and waits for a qualifying decision',()=>{
+  assert.equal(qualifyingInvitation(first),null)
+  for(const hideTraining of [false,true]){
+    const finish={season:2,results:[1,0,2,0],round:0,target:45,matchDay:140,hideTraining,
+      ledger:[{id:'opening',amount:0}],match:null,
+      result:{event:3,round:0,name:'Sam Quinn',wins:[0,2],won:false,award:100,
+        scoring:{points:180,visits:6,high:60}}}
+    const before=structuredClone(finish)
+    const preview=qualifyingInvitation(finish)
+    assert.deepEqual(finish,before)
+    assert.match(preview.body,/Tess Nolan.*Win twice.*Pro Masters.*retry for free/)
+    const next=JSON.parse(JSON.stringify(continueTour(finish)))
+    assert.deepEqual(next.inbox.map(m=>m.day),[140,140,140])
+    assert.deepEqual(next.inbox.filter(fixtureMail(next)),[preview])
+    assert.equal(next.inbox[2].proNext,pathway(next).id)
+    assert.ok(preview.body.includes(dateLabel(pathway(next).day)))
+    const read=readMessage(next,2)
+    assert.deepEqual({...read,inbox:next.inbox},next)
+    assert.deepEqual(continueTour({...read,result:finish.result}),read)
+    assert.equal(read.matchDay,140)
+    assert.equal(read.match,null)
+    assert.deepEqual(read.ledger,finish.ledger)
+    const ready=preparePro(read,preview.proNext)
+    assert.equal(ready.matchDay,147)
+    assert.equal(ready.plan.length,hideTraining?0:1)
+    assert.equal(ready.match,null)
+    assert.equal(preparePro(ready,preview.proNext),ready)
+    const later={...ready,proHistory:[{season:2,won:true}]}
+    assert.equal(fixtureMail(later)(preview),false)
+    assert.equal(preparePro(later,preview.proNext),later)
   }
 })
