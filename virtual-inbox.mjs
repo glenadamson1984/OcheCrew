@@ -67,6 +67,31 @@ function report(state,r){
   return story
 }
 
+// Visit totals cannot tell us how many darts were thrown or missed at doubles.
+export function formReport(state,r){
+  const current=r.scoring
+  if(!current?.visits)return null
+  const recent=(state.history||[]).slice(-3).filter(g=>g.scoring?.visits)
+  const pace=(current.points/current.visits).toFixed(1)
+  let body=pace+' points per visit across '+current.visits+' visits. Best visit · '+current.high+'.'
+  let falling=false
+  if(recent.length){
+    const points=recent.reduce((sum,g)=>sum+g.scoring.points,0)
+    const visits=recent.reduce((sum,g)=>sum+g.scoring.visits,0)
+    const baseline=(points/visits).toFixed(1)
+    falling=Number(pace)<Number(baseline)
+    const trend=pace===baseline?'Level with':falling?'Below':'Above'
+    body+=' '+trend+' your '+baseline+' average across '+recent.length+' earlier measured '+(recent.length===1?'match':'matches')+'.'
+  }
+  const measured=drills.map((_,id)=>scores(state,id).at(-1)??11)
+  const low=Math.min(...measured)
+  const drillId=falling||low===11?2:measured.indexOf(low)
+  body+=falling?' Let’s rebuild your scoring rhythm over ten visits.':
+    low===11?' Try ten scoring visits to set a practice benchmark.':
+    ' Your latest '+drills[drillId].name.toLowerCase()+' score was '+low+'/10. '+(low===10?'See if you can repeat it.':'Aim for '+(low+1)+'/10 next time.')
+  return {body,drillId}
+}
+
 // Record the finished fixture and deliver the new draw together on Continue.
 // Older browser saves may have a pending result but no inbox or match history.
 export function continueTour(state){
@@ -78,6 +103,7 @@ export function continueTour(state){
   const game={...r,id,season:state.season,day:state.matchDay||0}
   const next={...scheduleTraining(state),result:null,history:[...(state.history||[]),game]}
   const mail=[report(state,r),...(state.inbox||[])]
+  const form=formReport(state,r)
   const event=next.results.length
   if(event<tour.length){
     const session=next.plan?.[0]
@@ -87,8 +113,12 @@ export function continueTour(state){
     const training=session?' I’ve lined up '+drills[session.id].name.toLowerCase()+' for today.':''
     mail.unshift({source:'Mick · Manager',title:rounds[next.round]+' against '+rival.name,
       day:session?.day??next.matchDay,fixtureKey:[next.season,event,next.round].join('-'),
-      body:advice+training+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
+      ...(form?{drillId:form.drillId}:{}),
+      body:advice+(form?' '+form.body:'')+training+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
         '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalStyle(rival.name)+' '+rivalry(next,rival.name)})
+  }
+  if(event===tour.length&&form){
+    mail.unshift({...form,source:'Mick · Manager',day:game.day,title:'Tour review · '+r.name})
   }
   return {...next,inbox:mail}
 }

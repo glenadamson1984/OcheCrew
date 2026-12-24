@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -131,4 +131,39 @@ test('tour styles affect scoring while quick matches retain the original pace',(
       assert.ok(Math.abs(average-pace)<6,name+' '+average+' vs '+pace)
     }
   }
+})
+
+import {settle} from '../virtual-game.mjs'
+
+test('accepted tour visits follow the throw across reloads and include zero visits',()=>{
+  const match={name:'Rory Flint',career:true,human:0,start:501,goal:2,average:50,
+    wins:[0,0],board:{left:[0,321],visits:[180,60,180,60,0,60,141]}}
+  const firstLeg=settle({match,season:1,round:0,target:50,results:[]})
+  const loaded=JSON.parse(JSON.stringify(firstLeg))
+  assert.equal(loaded.match.human,1)
+  loaded.match.board={left:[321,0],visits:[60,180,60,180,60,141]}
+  const result=settle(loaded)
+  assert.deepEqual(result.result.scoring,{legs:2,visits:7,points:1002,high:180})
+  const ready=continueTour(result)
+  assert.match(ready.inbox[0].body,/143.1 points per visit across 7 visits/)
+  assert.equal(ready.history.length,1)
+  assert.equal(continueTour(ready),ready)
+  delete loaded.match.scoring
+  assert.equal(formReport(loaded,settle(loaded).result),null)
+})
+
+test('feedback weights previous visits, excludes missing data and uses measured drills',()=>{
+  const state={history:[{scoring:{points:100,visits:1}},{},{scoring:{points:300,visits:9}}],
+    sessions:[{id:1,score:3},{id:1,score:null},{id:2,score:7}]}
+  const review=points=>formReport(state,{scoring:{points,visits:10,high:60}})
+  assert.match(review(450).body,/Above your 40.0 average/)
+  assert.equal(review(450).drillId,1)
+  assert.match(review(400).body,/Level with/)
+  assert.equal(review(300).drillId,2)
+  assert.equal(formReport(state,{}),null)
+  const last=continueTour({...first,round:0,results:[1,2,3,0],
+    result:{event:3,round:0,name:'Sam Quinn',wins:[0,2],won:false,award:100,scoring:{points:0,visits:20,high:0}}})
+  assert.match(last.inbox[0].body,/0.0 points per visit/)
+  assert.equal(last.inbox[0].drillId,2)
+  assert.equal(last.inbox[1].source,'Virtual News')
 })

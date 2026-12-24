@@ -70,6 +70,22 @@ export function play(match,raw,approve=()=>true,random=Math.random){
   return {...match,previous:board,board:next}
 }
 
+// Count only accepted legs, using the player's side after each change of throw.
+// An older match can be missing earlier legs. Never present a partial average.
+function tourScoring(m){
+  const legs=m.wins[0]+m.wins[1]
+  const prior=m.scoring||{legs:0,points:0,visits:0,high:0}
+  if(prior.legs!==legs||!Array.isArray(m.board.visits))return null
+  const visits=m.board.visits.filter((_,i)=>i%2===m.human)
+  if(!visits.length)return null
+  return {
+    legs:legs+1,
+    points:visits.reduce((sum,n)=>sum+n,prior.points),
+    visits:prior.visits+visits.length,
+    high:visits.reduce((best,n)=>Math.max(best,n),prior.high)
+  }
+}
+
 // Commit results only after the player accepts the last visit.
 export function settle(state){
   const {match:m}=state
@@ -78,9 +94,11 @@ export function settle(state){
   const side=winner===m.human?0:1
   const wins=m.wins.slice()
   wins[side]++
-  if(wins[side]<m.goal)return {...state,match:nextLeg({...m,wins})}
+  const scoring=m.career?tourScoring(m):null
+  if(wins[side]<m.goal)return {...state,match:nextLeg({...m,wins,...(scoring?{scoring}:{})})}
   const result={name:m.name,wins,won:side===0}
   if(!m.career)return {...state,match:null,result}
+  if(scoring)result.scoring=scoring
   const round=state.round
   const done=side===1||round===2
   const place=side===1?round:round+1

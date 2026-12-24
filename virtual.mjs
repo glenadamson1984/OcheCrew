@@ -5,7 +5,7 @@ import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
@@ -397,6 +397,7 @@ function summary(r){
     <b>Career balance · ${euros(balance(state))}</b>
     ${button('home','Return to career',true)}</section>`
   const career=r.event!==undefined
+  const form=career?formReport(state,r):null
   const calendar=scheduleTraining(state)
   const nextDay=calendar.plan?.[0]?.day??calendar.matchDay
   const label=r.pub?'Return to tour':!career?'Play again':state.results.length===tour.length?'View tour':
@@ -412,6 +413,8 @@ function summary(r){
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('home',label,true)}
+    ${form?`<section class="training"><small>Mick · Match review</small><p>${escape(form.body)}</p>
+      <a href="/darts-practice.html?drill=${form.drillId}#standalone">Optional practice · ${drills[form.drillId].name}</a></section>`:''}
     ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
