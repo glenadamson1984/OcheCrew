@@ -134,3 +134,37 @@ test('road to the final uses paid fees and confirmed current-season scores only'
   assert.equal(balance(s),50)
   assert.equal(tourRoute(withBudget({...initial,round:1})).fee,0)
 })
+
+test('Mick compares measured local games at the same venue without advancing the tour',()=>{
+  const plan=[{id:0,day:3}]
+  const opening={...withBudget(initial),plan,matchDay:7}
+  function result(s,won,visits){
+    return settleBudget({...s,match:{...s.match,board:{left:won?[0,s.match.start-60*(visits.length-1)/2]:[301,0],visits}}})
+  }
+  const win=result(pubMatch(opening),true,[180,60,121])
+  assert.match(win.result.form.body,/150.5 points per visit/)
+  assert.equal(win.inbox[0].body,win.result.form.body)
+  const challenge=result(localMatch(continueTour(win),true),true,[180,60,180,60,141])
+  assert.doesNotMatch(challenge.result.form.body,/earlier measured/)
+  const loss=result(pubMatch(continueTour(challenge)),false,[0,180,0,121])
+  assert.match(loss.result.form.body,/lost to Jo Lane.*0.0 points per visit.*Below your 150.5 average/)
+  assert.doesNotMatch(loss.result.form.body,/missed doubles/)
+  assert.equal(loss.inbox[0].drillId,2)
+  assert.equal(loss.inbox[0].day,3)
+  assert.equal(loss.inbox.length,3)
+  assert.deepEqual(loss.plan,plan)
+  assert.equal(loss.matchDay,7)
+  assert.equal(rankings(loss).player.rank,null)
+  const loaded=reload(loss)
+  assert.equal(settleBudget(loaded),loaded)
+  assert.deepEqual(continueTour(loaded).inbox,loss.inbox)
+})
+
+test('a measured comeback combines coaching and entry recovery in one message',()=>{
+  const s=pubMatch({...withBudget(initial),ledger:[{amount:50}]})
+  const next=settleBudget({...s,match:{...s.match,board:{left:[0,241],visits:[180,60,121]}}})
+  assert.equal(next.inbox.length,1)
+  assert.equal(next.inbox[0].title,'Back in the draw')
+  assert.match(next.inbox[0].body,/150.5 points per visit.*€100.*afford the Galway Harbour Cup/)
+  assert.equal(balance(next),100)
+})

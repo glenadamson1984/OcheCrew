@@ -624,7 +624,7 @@ function summary(r){
     ${matchReview(r.form)}
     ${otherWays}</section>`
   const career=r.event!==undefined
-  const form=career?formReport(state,r):null
+  const form=career?formReport(state,r):r.pub?r.form:null
   const calendar=scheduleTraining(state)
   const nextDay=calendar.plan?.[0]?.day??calendar.matchDay
   const label=r.pub?'Return to tour':!career?'Play again':state.results.length===tour.length?'View tour':

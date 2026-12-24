@@ -1,4 +1,5 @@
 import {tour,rounds,fixture,prizes,nextLeg,settle} from './virtual-game.mjs'
+import {formReport} from './virtual-calendar.mjs'
 import {cabinet} from './virtual-trophies.mjs'
 
 export const fees=[100,150,200,250]
@@ -110,15 +111,23 @@ export function settleBudget(s){
     const prize=challenge?local.prize:pubPrize
     const label=challenge?local.title:'The Lantern'
     next.result={...r,pub:true,local:challenge}
-    if(!r.won)return next
-    const recovered=balance(next)<entryCost(next)&&balance(next)+prize>=entryCost(next)
-    const paid=post(next,'pub-'+s.match.pub,label+' · Win '+s.match.pub,prize)
-    if(recovered&&paid!==next){
-      const message={source:'Mick · Manager',title:'Back in the draw',day:s.openingDay??s.plan?.[0]?.day??s.matchDay??0,
-        body:'That win at '+label+' brings you to €'+balance(paid)+'. You can now afford the '+tour[s.results.length]+' entry. The choice is yours.'}
-      return {...paid,inbox:[message,...(paid.inbox||[])]}
-    }
-    return paid
+    const paid=r.won?post(next,'pub-'+s.match.pub,label+' · Win '+s.match.pub,prize):next
+    const fee=entryCost(next)
+    const recovered=balance(next)<fee&&balance(paid)>=fee
+    // Compare 301 and 501 separately. Inbox messages are newest first.
+    const venue=challenge?'canal':'lantern'
+    const inbox=paid.inbox||[]
+    const recent=inbox.filter(m=>m.localVenue===venue&&m.scoring).slice(0,3).reverse()
+    const form=formReport(s,r,recent)
+    if(!form&&!recovered)return paid
+    const outcome=(r.won?'You beat ':'You lost to ')+r.name+' at '+label+'. '
+    const advice=recovered?'You can now afford the '+tour[s.results.length]+' entry. The choice is yours.':shortlist(paid).advice
+    const body=outcome+(form?form.body+' ':'')+'Virtual balance · €'+balance(paid)+'. '+advice
+    const message={source:'Mick · Manager',title:recovered?'Back in the draw':label+' · Match review',
+      day:s.openingDay??s.plan?.[0]?.day??s.matchDay??0,body,localVenue:venue,
+      ...(form?{scoring:r.scoring,drillId:form.drillId}:{})}
+    if(form)paid.result.form={body,drillId:form.drillId}
+    return {...paid,inbox:[message,...inbox]}
   }
   if(r.event===undefined||!r.award)return next
   const paid=post(next,'award-'+s.season+'-'+r.event,'S'+s.season+' · '+tour[r.event]+' prize',r.award)
