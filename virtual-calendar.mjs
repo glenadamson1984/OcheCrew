@@ -17,12 +17,18 @@ export const drills=[
 
 // Early saves stored totals without a choice. Explicit skips and self-reports
 // never supply a benchmark, even if an old draft total is still present.
-function measured(s){
+export function measuredSession(s){
   return (s.choice==='log'||s.choice===undefined)&&validTotal(s.score)
 }
 
 export function scores(state,id){
-  return (state.sessions||[]).filter(s=>s.id===id&&measured(s)).map(s=>s.score)
+  return (state.sessions||[]).filter(s=>s.id===id&&measuredSession(s)).map(s=>s.score)
+}
+
+export function drillRecord(state,id){
+  const totals=scores(state,id)
+  return {count:totals.length,recent:totals.slice(-5),
+    best:totals.length?totals.reduce((best,n)=>Math.max(best,n)):null}
 }
 
 // Snapshot the scheduled drill in the dated briefing. Later scores or swaps
@@ -137,7 +143,7 @@ export function fixturePlan(state){
   const latest=new Map()
   for(const s of sessions){
     const previous=latest.get(s.id)
-    const logged=measured(s)
+    const logged=measuredSession(s)
     if(logged)latest.set(s.id,s.score)
     if(s.matchDay!==matchDay||!drills[s.id])continue
     const status=logged?s.score+'/10':s.choice==='skip'?'Skipped':

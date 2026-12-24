@@ -487,3 +487,33 @@ test('Draws finds both halves at every tour stop and keeps past pairings read-on
     assert.ok(state.inbox.filter(m=>m.openingDraw).every(m=>m.read&&!fixtureMail(state)(m)))
   }
 })
+
+import {drillRecord,fixturePlan} from '../virtual-calendar.mjs'
+import {trainingJournal} from '../guided-drills.mjs'
+
+test('legacy drill totals agree across the calendar, journal, manager and Inbox',()=>{
+  const start={season:1,results:[],round:0,matchDay:21,plan:[{id:1,day:17}],
+    sessions:[{id:0,score:10},{id:1,score:0},{id:1,choice:'skip',score:9},
+      {id:1,choice:'done',score:8},{id:1,choice:'log',score:11}]}
+  assert.equal(openingSession({...start,openingDay:16}).id,1)
+  const ready=JSON.parse(JSON.stringify(reviewTraining(start,17,'log',3)))
+  assert.deepEqual(drillRecord(ready,1),{count:2,best:3,recent:[0,3]})
+  assert.equal(fixturePlan(ready).rows[0].comparison,'Up 3 from 0/10')
+  assert.equal(trainingJournal(ready,1)[0].change,3)
+  assert.equal(trainingJournal(ready,1).at(-1).status,'Recorded total')
+  assert.equal(briefingStatus(ready,{trainingFor:21,day:17,drillId:1}),'Recorded 3/10 · Up 3')
+  assert.match(ready.inbox[0].body,/New career best.*previous best was 0\/10/)
+  assert.equal(reviewTraining(ready,17,'log',3),ready)
+})
+
+test('career best outlasts the five-score window and only a new high earns a message',()=>{
+  const state={season:2,results:[],round:0,matchDay:56,plan:[{day:52,id:0}],
+    sessions:[9,1,2,3,4,5].map(score=>({choice:'log',score,id:0}))}
+  assert.deepEqual(drillRecord(state,0),{count:6,best:9,recent:[1,2,3,4,5]})
+  assert.deepEqual(drillRecord(state,1),{count:0,best:null,recent:[]})
+  for(const score of [6,9,10]){
+    const next=reviewTraining(state,52,'log',score)
+    assert.equal(next.inbox[0].body.includes('New career best'),score===10)
+  }
+  assert.doesNotMatch(reviewTraining({...state,sessions:[]},52,'log',0).inbox[0].body,/New career best/)
+})

@@ -6,7 +6,7 @@ import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} f
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
+import {drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
@@ -169,9 +169,16 @@ function drillJournal(id){
 }
 function trainingRecord(){
   const entries=state.sessions||[]
-  return `<details><summary>Training record · ${entries.filter(s=>s.choice!=='skip').length} completed</summary>
-    <p>${entries.filter(s=>s.choice==='done').length} self-reported without scores. Only recorded scores count towards trends.</p>
-    ${drills.map((d,id)=>`<p>${d.name} · ${scores(state,id).slice(-5).map(n=>n+'/10').join(' → ')||'No scores yet'}</p>${targetRecord(id)}${drillJournal(id)}`).join('')}
+  const records=drills.map((_,id)=>drillRecord(state,id))
+  const reported=entries.filter(s=>s.choice==='done').length
+  const measured=records.reduce((n,r)=>n+r.count,0)
+  return `<details><summary>Training record · ${measured+reported} completed</summary>
+    <p>${measured} measured · ${reported} self-reported without scores. Only recorded scores count towards trends.</p>
+    ${drills.map((d,id)=>{
+      const {count,recent,best}=records[id]
+      const summary=count?`Career best · ${best}/10 · ${count} measured<br>Recent · ${recent.map(n=>n+'/10').join(' → ')}`:'No scores yet'
+      return `<p><b>${d.name} · Career</b><br>${summary}</p>${targetRecord(id)}${drillJournal(id)}`
+    }).join('')}
   </details>`
 }
 function rivalFormView(name){

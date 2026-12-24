@@ -3,7 +3,7 @@ import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
 import {openingPairs,opponentPreview,eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
 import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
-import {validTotal,swapTraining,trainingFocus,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
+import {drillRecord,measuredSession,swapTraining,trainingFocus,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
 // on the result page and enters history once, on Continue.
@@ -250,8 +250,7 @@ export function openSeason(state){
 // Preview and schedule the same optional session without changing the save.
 export function openingSession(state){
   if(state.openingDay==null||state.hideTraining)return null
-  const sessions=(state.sessions||[]).filter(s=>s.choice==='log'&&validTotal(s.score))
-  const id=trainingFocus({sessions})
+  const id=trainingFocus(state)
   return {day:state.matchDay-4,id}
 }
 
@@ -342,7 +341,9 @@ export function reviewTraining(state,day,choice,score,guided=false){
       }
       advice=targetAdvice(progress)
     }
-    review=score+'/10. '+comparison+' '+followUp+(advice||cue)+' '+goal
+    const {best}=drillRecord(state,id)
+    const milestone=best!==null&&score>best?'New career best for this drill. Your previous best was '+best+'/10. ':''
+    review=score+'/10. '+comparison+' '+milestone+followUp+(advice||cue)+' '+goal
   }
   const event=state.results.length
   const pro=pathway(state)
@@ -362,9 +363,9 @@ export function trainingIndex(state){
   const index=new Map()
   const previous=new Map()
   for(const record of state.sessions||[]){
-    const {id,day,matchDay,choice,score}=record
+    const {id,day,matchDay,score}=record
     if(!drills[id])continue
-    const measured=choice==='log'&&validTotal(score)
+    const measured=measuredSession(record)
     const change=measured&&previous.has(id)?score-previous.get(id):null
     if(measured)previous.set(id,score)
     if(Number.isInteger(day)&&Number.isInteger(matchDay)){

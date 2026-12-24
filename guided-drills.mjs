@@ -1,4 +1,4 @@
-import {sessionScore,scoringPractice,checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
+import {measuredSession,sessionScore,scoringPractice,checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
 
 const trebles=['T20','T19','T18']
 const sizes=[4,3,3]
@@ -183,7 +183,7 @@ export function targetAdvice(progress){
 export function trainingJournal(state,id){
   let previous=null
   return (state.sessions||[]).filter(s=>s.id===id).map(s=>{
-    const measured=s.choice==='log'&&Number.isInteger(s.score)&&s.score>=0&&s.score<=10
+    const measured=measuredSession(s)
     const score=measured?s.score:null
     const change=measured&&previous!==null?score-previous:null
     if(measured)previous=score
