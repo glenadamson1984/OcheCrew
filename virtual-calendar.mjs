@@ -15,6 +15,17 @@ export function scores(state,id){
   return (state.sessions||[]).filter(s=>s.id===id&&Number.isInteger(s.score)).map(s=>s.score)
 }
 
+// Snapshot the scheduled drill in the dated briefing. Later scores or swaps
+// must not rewrite what Mick suggested on that day.
+export function trainingBrief(state,id){
+  const drill=drills[id]
+  const last=scores(state,id).at(-1)
+  const goal=last===undefined?'Log a score to set your benchmark.':
+    'Last measured score · '+last+'/10. '+(last===10?'Try to repeat it.':'Aim for '+(last+1)+'/10.')
+  return 'Optional session · '+drill.name+' · 10 attempts. '+drill.instructions+' '+
+    drill.targets.join(' / ').replace(/\.$/,'')+'. '+goal
+}
+
 // Use the same evidence as Mick's match review. When a save lacks visit
 // totals, rely on measured practice or keep the calendar's default drill.
 export function trainingFocus(state,result,history,fallback=0){
@@ -82,10 +93,11 @@ export function formReport(state,r,history=state.history){
   const measured=drills.map((_,id)=>scores(state,id).at(-1)??11)
   const low=Math.min(...measured)
   const drillId=falling||low===11?2:measured.indexOf(low)
+  const summary=body
   body+=falling?' Let’s rebuild your scoring rhythm over ten visits.':
     low===11?' Try ten scoring visits to set a practice benchmark.':
     ' Your latest '+drills[drillId].name.toLowerCase()+' score was '+low+'/10. '+(low===10?'See if you can repeat it.':'Aim for '+(low+1)+'/10 next time.')
-  return {body,drillId}
+  return {body,summary,drillId}
 }
 
 // Anchor completed sessions to their actual fixture. Older scores still count

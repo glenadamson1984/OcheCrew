@@ -284,3 +284,26 @@ test('halfway review counts title wins and runner-up losses and respects sparse 
   const double=halfwayReview({...state,results:[3,3],ledger:[{amount:1900}]})
   assert.match(double.body,/6 won, 0 lost.*Two titles.*€2,000.*leave €1700/)
 })
+
+test('final briefing follows the actual checkout plan even after a scoring slump',()=>{
+  const won={...first,round:2,matchDay:7,history:[{scoring:{visits:5,points:300}}],
+    sessions:[{id:0,score:0},{id:0,score:null},{id:2,score:7}],
+    result:{...first.result,round:1,scoring:{visits:10,points:400,high:80}}}
+  const state=JSON.parse(JSON.stringify(continueTour(won)))
+  const [note]=state.inbox
+  assert.equal(note.day,10)
+  assert.equal(note.drillId,0)
+  assert.match(note.body,/Below your 60.0 average/)
+  assert.doesNotMatch(note.body,/rebuild your scoring/)
+  assert.match(note.body,/Sat.*Checkout combinations · 10 attempts.*41 · S9 → D16.*80 · T20 → D10.*0\/10.*1\/10/)
+  for(const action of ['skip','done','log']){
+    const ready=reviewTraining(readMessage(state,0),10,action,9)
+    assert.equal(ready.matchDay,14)
+    assert.equal(ready.round,2)
+    assert.equal(ready.inbox.filter(m=>m.body===note.body).length,1)
+    assert.equal(reviewTraining(ready,10,action,9),ready)
+  }
+  const hidden=continueTour({...won,hideTraining:true}).inbox[0]
+  assert.equal(hidden.drillId,undefined)
+  assert.doesNotMatch(hidden.body,/Optional session|rebuild your scoring/)
+})

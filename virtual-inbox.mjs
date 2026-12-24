@@ -3,7 +3,7 @@ import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
 import {eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
 import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
-import {formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
+import {trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
 // on the result page and enters history once, on Continue.
@@ -192,12 +192,12 @@ export function continueTour(state){
     const scout=rivalForm(next,rival.name)
     const advice=r.won?(r.wins[1]?'You held your nerve in the decider.':'A clean sweep. Keep that rhythm.'):
       r.wins[0]?'One leg separated you. Let’s build on that.':'Tough loss. Let’s reset for the next draw.'
-    const training=session?' I’ve lined up '+drills[session.id].name.toLowerCase()+' for today.':''
+    const training=session?' '+trainingBrief(next,session.id):''
     mail.unshift({source:'Mick · Manager',title:rounds[next.round]+' against '+rival.name,
       day:session?.day??next.matchDay,fixtureKey:[next.season,event,next.round].join('-'),
-      ...(form?{drillId:form.drillId}:{}),
-      body:advice+(form?' '+form.body:'')+training+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
-        '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalStyle(rival.name)+' '+rivalry(next,rival.name)+(scout?' '+scout.note:'')})
+      ...(session?{drillId:session.id}:{}),
+      body:advice+(form?' '+form.summary:'')+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
+        '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalStyle(rival.name)+' '+rivalry(next,rival.name)+(scout?' '+scout.note:'')+training})
   }
   if(event===tour.length&&form){
     mail.unshift({...form,source:'Mick · Manager',day:game.day,title:'Tour review · '+r.name})
