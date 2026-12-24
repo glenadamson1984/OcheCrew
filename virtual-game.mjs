@@ -7,6 +7,8 @@ export const rivals = ['Rory Flint','Nina Bell','Finn Lake','Lily Byrne','Max Va
 
 // Only career circuit matches use these small variations around the chosen pace.
 const profiles=new Map([
+  ['Jo Lane',{spread:0.76,setup:20,style:'Steady scorer · Small swings between visits.'}],
+  ['Erin Daly',{spread:1.11,setup:31,style:'Streak scorer · Big swings in scoring and a preference for double leaves.'}],
   ['Tess Nolan',{spread:0.74,setup:24,style:'Steady scorer · Keeps most visits close to her target.'}],
   ['Conor Reed',{spread:1.15,setup:20,style:'Risk taker · Big scores mixed with low visits.'}],
   ['Ava Doyle',{spread:0.94,setup:39,style:'Setup specialist · Favours leaving a double.'}],
@@ -60,7 +62,7 @@ export function cpu(left, average, random=Math.random, rival){
 export function nextLeg(match,random=Math.random){
   const human = (match.wins[0]+match.wins[1])%2
   let board = {left:[match.start,match.start],visits:[]}
-  if(human)board=visit(board,cpu(match.start,match.average,random,(match.career||match.pro)?match.name:undefined))
+  if(human)board=visit(board,cpu(match.start,match.average,random,(match.career||match.pro||match.pub)?match.name:undefined))
   return {...match,human,board,previous:null}
 }
 
@@ -70,7 +72,7 @@ export function play(match,raw,approve=()=>true,random=Math.random){
   if((draft.finish||draft.bust)&&!approve(draft))return match
   let next=draft.patch
   if(!draft.finish){
-    const reply=cpu(next.left[1-human],average,random,(match.career||match.pro)?match.name:undefined)
+    const reply=cpu(next.left[1-human],average,random,(match.career||match.pro||match.pub)?match.name:undefined)
     next=visit(next,reply,true)
   }
   return {...match,previous:board,board:next}

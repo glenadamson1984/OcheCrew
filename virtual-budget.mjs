@@ -7,6 +7,32 @@ export const pubPrize=50
 export const opening=150
 export const local={title:'Canal House Challenge',fee:25,prize:125,name:'Erin Daly',average:42}
 
+// Local reviews are newest first. Older reviews only recorded the outcome
+// in the opening sentence, so recognise just those exact templates.
+export function localRecord(state,venue){
+  const name=venue==='canal'?local.name:'Jo Lane'
+  const label=venue==='canal'?local.title:'The Lantern'
+  const outcomes=[]
+  for(const m of state.inbox||[]){
+    if(m.localVenue!==venue)continue
+    if(typeof m.localWon==='boolean')outcomes.push(m.localWon)
+    else if(m.body?.startsWith('You beat '+name+' at '+label+'.'))outcomes.push(true)
+    else if(m.body?.startsWith('You lost to '+name+' at '+label+'.'))outcomes.push(false)
+  }
+  const wins=outcomes.filter(Boolean).length
+  const last=outcomes[0]
+  const change=outcomes.findIndex(won=>won!==last)
+  return {name,wins,losses:outcomes.length-wins,last,run:change<0?outcomes.length:change}
+}
+
+function localReaction(record,won){
+  const {wins,losses,name,last,run}=record
+  const score='Head-to-head · You '+(wins+Number(won))+'–'+(losses+Number(!won))+' '+name+'. '
+  if(run>=2&&last!==won)return score+(won?'You end':name+' ends')+' a run of '+run+' defeats. '
+  if(run&&last===won)return score+(won?'You have':name+' has')+' won '+(run+1)+' in a row. '
+  return score
+}
+
 export function shortlist(s){
   const funds=balance(s)
   const fee=entryCost(s)
@@ -122,9 +148,9 @@ export function settleBudget(s){
     if(!form&&!recovered)return paid
     const outcome=(r.won?'You beat ':'You lost to ')+r.name+' at '+label+'. '
     const advice=recovered?'You can now afford the '+tour[s.results.length]+' entry. The choice is yours.':shortlist(paid).advice
-    const body=outcome+(form?form.body+' ':'')+'Virtual balance · €'+balance(paid)+'. '+advice
+    const body=outcome+localReaction(localRecord(s,venue),r.won)+(form?form.body+' ':'')+'Virtual balance · €'+balance(paid)+'. '+advice
     const message={source:'Mick · Manager',title:recovered?'Back in the draw':label+' · Match review',
-      day:s.openingDay??s.plan?.[0]?.day??s.matchDay??0,body,localVenue:venue,
+      day:s.openingDay??s.plan?.[0]?.day??s.matchDay??0,body,localVenue:venue,localWon:r.won,
       ...(form?{scoring:r.scoring,drillId:form.drillId}:{})}
     if(form)paid.result.form={body,drillId:form.drillId}
     return {...paid,inbox:[message,...inbox]}

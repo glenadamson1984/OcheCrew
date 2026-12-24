@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
+import {localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
 import {continueTour} from '../virtual-inbox.mjs'
 import {rankings} from '../virtual-rankings.mjs'
 
@@ -167,4 +167,27 @@ test('a measured comeback combines coaching and entry recovery in one message',(
   assert.equal(next.inbox[0].title,'Back in the draw')
   assert.match(next.inbox[0].body,/150.5 points per visit.*€100.*afford the Galway Harbour Cup/)
   assert.equal(balance(next),100)
+})
+
+test('local rematches track confirmed outcomes through pauses, losses and a comeback',()=>{
+  const s=withBudget(initial)
+  const playPub=(state,won)=>{
+    const active=pubMatch(state)
+    const board=won?{left:[0,241],visits:[180,60,121]}:{left:[301,0],visits:[0,180,0,121]}
+    return reload(continueTour(settleBudget({...active,match:{...active.match,board}})))
+  }
+  assert.equal(localRecord(pauseFixture(pubMatch(s)),'lantern').run,0)
+  const losses=playPub(playPub(s,false),false)
+  assert.match(losses.inbox[0].body,/Jo Lane has won 2 in a row/)
+  const next=playPub(losses,true)
+  assert.match(next.inbox[0].body,/You 1–2 Jo Lane. You end a run of 2 defeats/)
+  assert.deepEqual(localRecord(next,'lantern'),{name:'Jo Lane',wins:1,losses:2,last:true,run:1})
+  assert.equal(localRecord(next,'canal').run,0)
+  assert.equal(rankings(next).player.rank,null)
+})
+
+test('older local reviews require an explicit venue and outcome',()=>{
+  const s={inbox:[{localVenue:'canal',body:'You beat Erin Daly at Canal House Challenge. Good win.'},
+    {localVenue:'canal',body:'No recorded result.'},{body:'You lost to Erin Daly at Canal House Challenge.'}]}
+  assert.deepEqual(localRecord(s,'canal'),{name:'Erin Daly',wins:1,losses:0,last:true,run:1})
 })

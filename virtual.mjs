@@ -1,6 +1,6 @@
 import {guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
-import {local,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
+import {local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
@@ -415,6 +415,15 @@ function bracket(){
     ${roundScores(results)}
     ${button('reset-cup',champion?'New tournament':'Discard draw')}${history}</section>`
 }
+function localScout(venue){
+  const {name,wins,losses,last,run}=localRecord(state,venue)
+  const record=run?'You '+wins+'–'+losses+' '+name:'No meetings yet'
+  const streak=run>1?(last?'You have':name+' has')+' won the last '+run+' meetings.':''
+  return `<details class="local-scout"><summary>Scout report · ${name}</summary>
+    <p>${escape(rivalStyle(name))}</p>
+    <p>Recorded head-to-head · ${record}. ${streak}</p></details>`
+}
+
 function finances(){
   const funds=balance(state)
   const {advice,available,risk}=shortlist(state)
@@ -429,10 +438,12 @@ function finances(){
     ${button('pub',state.parkedPub?'Resume the Lantern · '+Number(state.parkedPub.board.left[state.parkedPub.human])+' left':'Play the Lantern · Free')}
     ${visitLog(state.parkedPub)}
     <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} without risking your balance.</p>
+    ${localScout('lantern')}
     ${available?`${button('local',state.parkedLocal?'Resume '+local.title+' · Entry paid':local.title+' · '+euros(local.fee))}
     ${visitLog(state.parkedLocal)}
     <p>One leg of 501 against ${local.name} (${local.average} average). Win ${euros(local.prize)} for a net gain of ${euros(local.prize-local.fee)}. Lose and the ${euros(local.fee)} fee is gone.</p>
     ${risk?'<b>This fee would leave you short of your next tour entry.</b>':''}`:''}
+    ${localScout('canal')}
     <p>Local matches keep your tour date and training plan in place.</p>
   </section>`
 }
