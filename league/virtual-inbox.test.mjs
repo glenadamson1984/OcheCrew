@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -232,4 +232,27 @@ test('exhibition news tracks the upcoming rival even in defeat and distinguishes
   assert.match(story(3).title,/Finn Lake takes the deciding leg/)
   assert.match(story(4).title,/Finn Lake upsets Sam Quinn/)
   assert.deepEqual(inboxMatches([sweep,comeback],'news','Finn Lake checked out 153'),[1])
+})
+
+test('unread paging keeps open reports visible without skipping the next message',()=>{
+  const messages=Array.from({length:21},()=>({day:3}))
+  const first=inboxPage(inboxMatches(messages,'unread'),[])
+  messages[0].read=messages[9].read=true
+  const unread=inboxMatches(messages,'unread')
+  const second=inboxPage(unread,first.page)
+  assert.equal(second.total,21)
+  assert.deepEqual(second.page,[10,11,12,13,14,15,16,17,18,19])
+  const refill=inboxPage(unread,[...first.page.slice(1),...second.page],1)
+  assert.deepEqual(refill,{page:[20],total:20})
+})
+
+test('current fixture mail follows the invitation, draw, round and pro fixture without replay',()=>{
+  const start=openSeason({season:2,round:0,results:[],matchDay:7})
+  const next=advanceOpening(start,2)
+  const messages=[...next.inbox,{fixtureKey:'1-0-0'},{fixtureKey:'2-0-1'},{proNext:'pro-2-0'},{}]
+  const find=state=>inboxMatches(messages,'fixture','',fixtureMail(state))
+  assert.deepEqual(find(start),[1])
+  assert.deepEqual(find(JSON.parse(JSON.stringify(next))),[0])
+  assert.deepEqual(find({...next,round:1}),[3])
+  assert.deepEqual(find({...next,results:[0,0,0,0]}),[4])
 })

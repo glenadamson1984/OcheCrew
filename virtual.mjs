@@ -5,7 +5,7 @@ import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
@@ -184,6 +184,7 @@ function inboxView(){
     ${messages.length?`<div class="mail-tools">
       <label>Show<select id="mail-filter">
         <option value="all">All messages</option><option value="unread">Unread</option>
+        <option value="fixture">Current fixture</option>
         <option value="manager">Manager</option><option value="news">Virtual News</option>
         <option value="draws">Draws</option>
       </select></label>
@@ -195,34 +196,35 @@ function inboxView(){
   </details>`
 }
 
-function updateInbox(append=false){
+function updateInbox(append=false,limit=10){
   const list=game.querySelector('#mail-list')
   if(!list)return
   const messages=state.inbox
-  const indices=inboxMatches(messages,game.querySelector('#mail-filter').value,game.querySelector('#mail-search').value)
+  const current=fixtureMail(state)
+  const indices=inboxMatches(messages,game.querySelector('#mail-filter').value,game.querySelector('#mail-search').value,current)
   if(!append)list.replaceChildren()
   const offset=list.childElementCount
-  const page=indices.slice(offset,offset+10)
-  const key=[state.season,state.results.length,state.round].join('-')
-  const proNext=pathway(state)?.id
+  const {page,total}=inboxPage(indices,Array.from(list.children,el=>Number(el.dataset.message)),limit)
   const html=page.map(i=>{
     const m=messages[i]
+    const linked=!state.paused&&current(m)
     return `<details data-message="${i}">
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b></summary>
       <p>${escape(m.body)}</p>
       ${m.draw?drawView(m.draw):''}
       ${Number.isInteger(m.drillId)&&drills[m.drillId]?`<p><a href="/darts-practice.html?drill=${m.drillId}#standalone">Practise ${drills[m.drillId].name.toLowerCase()} separately</a></p>`:''}
-      ${!state.paused&&proNext&&m.proNext===proNext?'<a href="#pro-next">View next pro fixture</a>':''}
-      ${!state.paused&&m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
+      ${linked&&state.openingDay!=null?'<a href="#opening">View invitation</a>':''}
+      ${linked&&m.proNext?'<a href="#pro-next">View next pro fixture</a>':''}
+      ${linked&&state.openingDay==null&&m.fixtureKey?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
     </details>`
   }).join('')
   list.insertAdjacentHTML('beforeend',html)
   const count=list.childElementCount
-  game.querySelector('#mail-count').textContent=count?'Showing '+count+' of '+indices.length:'No matching messages. Try another filter or search.'
+  game.querySelector('#mail-count').textContent=count?'Showing '+count+' of '+total:'No matching messages. Try another filter or search.'
   const more=game.querySelector('#mail-more')
-  more.hidden=count>=indices.length
-  if(append)list.children[offset]?.querySelector('summary').focus()
+  more.hidden=count>=total
+  if(append&&limit>1)list.children[offset]?.querySelector('summary').focus()
 }
 game.addEventListener('toggle',e=>{
   const el=e.target
@@ -230,8 +232,14 @@ game.addEventListener('toggle',e=>{
   if(!el.open){
     if(game.querySelector('#mail-filter').value==='unread'){
       const focused=document.activeElement===el.querySelector('summary')
-      updateInbox()
-      if(focused)game.querySelector('#mail-filter').focus()
+      const previous=el.previousElementSibling
+      const list=el.parentElement
+      el.remove()
+      updateInbox(true,1)
+      if(focused){
+        const target=previous?previous.nextElementSibling||previous:list.firstElementChild
+        ;(target?.querySelector('summary')||game.querySelector('#mail-filter')).focus()
+      }
     }
     return
   }
@@ -505,7 +513,7 @@ function proRecord(games=[]){
 }
 function openingCard(){
   const day=state.hideTraining?state.matchDay:state.matchDay-4
-  return `<section class="training" data-opening="${Number(state.season)}">
+  return `<section class="training" id="opening" tabindex="-1" data-opening="${Number(state.season)}">
     <small>Mick · Manager</small>
     <h2>${tour[0]} · Invitation</h2>
     <p>${dateLabel(state.matchDay)} · ${rounds[0]} · ${euros(entryCost(state))} virtual entry</p>

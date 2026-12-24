@@ -183,7 +183,7 @@ export function openSeason(state){
     state.openedSeason===state.season)return state
   const matchDay=state.matchDay??7
   const openingDay=matchDay-5
-  const invitation={source:'Mick · Manager',day:openingDay,
+  const invitation={invitationSeason:state.season,source:'Mick · Manager',day:openingDay,
     title:'Season '+state.season+' · Your Galway invitation',
     body:'Welcome to the Irish Tour. We start at the '+tour[0]+' on '+dateLabel(matchDay)+
       '. I’ll bring you the draw before you decide whether to enter. Practice is optional and won’t change your opponent’s average.'}
@@ -253,10 +253,27 @@ export function reviewTraining(state,day,choice,score,guided=false){
 }
 
 // Keep original positions so two messages from the same day remain distinct.
-export function inboxMatches(messages,filter='all',query=''){
+export function fixtureMail(state){
+  if(state.openingDay!=null)return m=>m.invitationSeason===state.season
+  const pro=pathway(state)
+  if(pro)return m=>!!pro.id&&m.proNext===pro.id
+  const key=[state.season,state.results.length,state.round].join('-')
+  return m=>m.fixtureKey===key
+}
+
+// Open messages can already be marked read. A numeric offset into the
+// remaining unread messages would skip one record per open report.
+export function inboxPage(indices,displayed,limit=10){
+  const seen=new Set(displayed)
+  const remaining=indices.filter(i=>!seen.has(i))
+  return {page:remaining.slice(0,limit),total:seen.size+remaining.length}
+}
+
+export function inboxMatches(messages,filter='all',query='',current){
   const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const indices=[]
   messages.forEach((m,i)=>{
+    if(filter==='fixture'&&!current?.(m))return
     if(filter==='unread'&&m.read)return
     if(filter==='manager'&&m.source!=='Mick · Manager')return
     if(filter==='news'&&m.source!=='Virtual News')return
