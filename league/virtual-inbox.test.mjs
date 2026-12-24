@@ -143,7 +143,7 @@ test('accepted tour visits follow the throw across reloads and include zero visi
   assert.equal(loaded.match.human,1)
   loaded.match.board={left:[321,0],visits:[60,180,60,180,60,141]}
   const result=settle(loaded)
-  assert.deepEqual(result.result.scoring,{legs:2,visits:7,points:1002,high:180})
+  assert.deepEqual(result.result.scoring,{legs:2,visits:7,points:1002,high:180,rhythm:{turns:4,hits:4}})
   const ready=continueTour(result)
   assert.match(ready.inbox[0].body,/143.1 points per visit across 7 visits/)
   assert.equal(ready.history.length,1)
@@ -440,4 +440,24 @@ test('Galway draw links the opening drill to measured history across seasons',()
     assert.deepEqual(find(direct,'draws'),[0])
     assert.doesNotMatch(direct.inbox[0].body,/Optional session/)
   }
+})
+
+test('Mick compares 60+ practice with confirmed scoring visits only across both throws',()=>{
+  const drill={matchDay:7,id:2,choice:'log',score:6}
+  const match={name:'Rory Flint',career:true,human:0,start:501,goal:2,average:50,
+    wins:[0,0],board:{left:[0,321],visits:[0,60,151,60,180,60,170]}}
+  const first=settle({match,season:1,round:0,target:50,results:[],matchDay:7,sessions:[drill]})
+  const loaded=JSON.parse(JSON.stringify(first))
+  loaded.match.board={left:[321,0],visits:[60,180,60,180,60,141]}
+  const result=settle(loaded)
+  assert.deepEqual(loaded.match.scoring.rhythm,{turns:3,hits:2})
+  assert.deepEqual(result.result.scoring.rhythm,{turns:5,hits:4})
+  const note=/Practice 6\/10 · Match 4\/5/
+  assert.match(formReport(result,result.result).body,note)
+  assert.match(continueTour(result).inbox[0].body,note)
+  for(const patch of [{hideTraining:true},{matchDay:14},{sessions:[{...drill,choice:'done'}]},{sessions:[]}]){
+    assert.doesNotMatch(formReport({...result,...patch},result.result).body,/Visits of 60/)
+  }
+  delete loaded.match.scoring.rhythm
+  assert.equal(settle(loaded).result.scoring.rhythm,undefined)
 })

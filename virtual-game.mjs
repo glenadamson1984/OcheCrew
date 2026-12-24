@@ -91,7 +91,21 @@ function tourScoring(m){
   if(prior.legs!==legs||!Array.isArray(m.board.visits))return null
   const visits=m.board.visits.filter((_,i)=>i%2===m.human)
   if(!visits.length)return null
+  // Old saves can have totals but no breakdown for earlier legs.
+  const rhythm=legs?prior.rhythm:{turns:0,hits:0}
+  const includeRhythm=(m.career||m.pro)&&rhythm&&m.start===501
+  const counts=includeRhythm?{...rhythm}:null
+  if(counts){
+    let left=m.start
+    for(const points of visits){
+      if(left<=170)break
+      counts.turns++
+      if(points>=60)counts.hits++
+      left-=points
+    }
+  }
   return {
+    ...(counts?{rhythm:counts}:{}),
     legs:legs+1,
     points:visits.reduce((sum,n)=>sum+n,prior.points),
     visits:prior.visits+visits.length,

@@ -1,4 +1,4 @@
-import {checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
+import {sessionScore,scoringPractice,checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
 
 const trebles=['T20','T19','T18']
 const sizes=[4,3,3]
@@ -34,10 +34,7 @@ export function updateAttempts(attempts,action){
   return [...attempts,action==='hit']
 }
 
-export function sessionScore(attempts){
-  return attempts.length===10&&attempts.every(a=>typeof a==='boolean')?
-    attempts.filter(Boolean).length:null
-}
+export {sessionScore}
 
 // A second tap can land on a different decision after the screen changes.
 // Only restore controls we disabled, never those that were already unavailable.
@@ -141,9 +138,7 @@ export function scoringReminder(state){
   if(!m||!(m.career||m.pro)||state.hideTraining||!Number.isInteger(state.matchDay))return ''
   const {left,visits}=m.board
   if(left.includes(0)||left[m.human]<=170)return ''
-  const drill=state.sessions?.findLast(s=>s.matchDay===state.matchDay&&s.id===2&&
-    s.choice==='log'&&validTotal(s.score)&&(!s.guided||
-      (Array.isArray(s.attempts)&&sessionScore(s.attempts)===s.score)))
+  const drill=scoringPractice(state)
   if(!drill)return ''
   const turns=visits.filter((_,i)=>i%2===m.human)
   const hits=turns.filter(points=>points>=60).length

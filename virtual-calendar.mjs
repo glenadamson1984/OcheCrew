@@ -51,6 +51,18 @@ export function scheduleTraining(state){
   return {...state,matchDay,plan:state.hideTraining?[]:order.map((id,i)=>({day:day+offsets[i],id}))}
 }
 
+export function sessionScore(attempts){
+  return attempts.length===10&&attempts.every(a=>typeof a==='boolean')?
+    attempts.filter(Boolean).length:null
+}
+
+export function scoringPractice(state){
+  if(state.hideTraining||!Number.isInteger(state.matchDay))return null
+  return state.sessions?.findLast(s=>s.matchDay===state.matchDay&&s.id===2&&
+    s.choice==='log'&&validTotal(s.score)&&(!s.guided||
+      (Array.isArray(s.attempts)&&sessionScore(s.attempts)===s.score)))
+}
+
 export function validTotal(value){
   return Number.isInteger(value)&&value>=0&&value<=10
 }
@@ -97,6 +109,12 @@ export function formReport(state,r,history=state.history){
   const measured=drills.map((_,id)=>scores(state,id).at(-1)??11)
   const low=Math.min(...measured)
   const drillId=falling||low===11?2:measured.indexOf(low)
+  const drill=scoringPractice(state)
+  const rhythm=current.rhythm
+  if(drill&&rhythm?.turns){
+    body+=' Visits of 60+ · Practice '+drill.score+'/10 · Match '+rhythm.hits+'/'+rhythm.turns+
+      ' across visits starting above 170.'
+  }
   const summary=body
   body+=falling?' Let’s rebuild your scoring rhythm over ten visits.':
     low===11?' Try ten scoring visits to set a practice benchmark.':
