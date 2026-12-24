@@ -274,6 +274,13 @@ function trophyRoom(){
     </details>`).join('')}
   </dialog>`
 }
+const practiceMode=careerMode?'career':cupMode?'cup':leagueMode?'league':'quick'
+const practiceLink='/darts-practice.html?from='+practiceMode+'#standalone'
+document.querySelector('header nav a[href="/darts-practice.html"]')?.setAttribute('href',practiceLink)
+const otherWays=`<nav class="other-ways" aria-label="Practice and live matches">
+  <a href="${practiceLink}"><b>Train</b>Try a 10-attempt drill on your board. Practice scores stay separate.</a>
+  <a href="/#how"><b>Play Live</b>Sign in with a free account (18+) to arrange a 501 match. Times depend on both players’ availability.</a>
+</nav>`
 const hubLink='<a href="/virtual.html">Back to Virtual</a>'
 const cupLink='<a class="cup-link" href="/virtual.html?mode=cup">Tournaments</a>'
 const leagueLink='<a class="league-link" href="/virtual.html?mode=league">Virtual Leagues</a>'
@@ -347,6 +354,7 @@ function leagueView(){
       ${button('league-next','Archive and start next season',true)}`}
     ${week?`<p>Week ${week} · You ${escape(results[week-1][0].join(' – '))} ${escape(players[fixtures[week-1][0][1]].name)}</p>`:''}
     ${hubLink}
+    ${week?otherWays:''}
     ${leagueTable(state,table)}
     ${history}
     ${next?button('league-reset','Discard current season'):''}</section>`
@@ -385,6 +393,7 @@ function bracket(){
     ${button('tie','Play '+stage(players.length).toLowerCase(),true)}`}
     ${hubLink}
     ${pending.length?`<div><small>${stage(players.length)} draw</small>${rows(pending)}</div>`:''}
+    ${results.length?otherWays:''}
     ${roundScores(results)}
     ${button('reset-cup',champion?'New tournament':'Discard draw')}${history}</section>`
 }
@@ -505,7 +514,8 @@ function home(){
       <p>Sign in with your free OcheCrew account to save your progress across devices. Ages 18+.</p>
       <a class="career-link" href="/virtual.html?mode=career">Open Career Mode →</a>
       <a href="/player.html?virtual=1#register">Create a free account</a>
-    </article></div>`}
+    </article></div>
+    ${otherWays}`}
     ${careerMode?`<article>
     <div class="banner">${cup}<small>Career Mode · Season ${escape(season)}</small><h2>Irish Tour</h2>
     <b>€${results.reduce((sum,r)=>sum+prizes[Number(r)],0)} virtual · ${Number(titles)} lifetime Irish Tour titles</b></div>
@@ -593,7 +603,8 @@ function summary(r){
     ${r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('room','Trophy Room')}
     ${button('home','Return to career',true)}
-    ${matchReview(r.form)}</section>`
+    ${matchReview(r.form)}
+    ${otherWays}</section>`
   const career=r.event!==undefined
   const form=career?formReport(state,r):null
   const calendar=scheduleTraining(state)
@@ -614,7 +625,7 @@ function summary(r){
     ${button('home',label,true)}
     ${matchReview(form)}
     ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
-    <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
+    ${otherWays}</section>`
 }
 function showRecord(view){
   if(!careerMode||!upload||game.inert)return

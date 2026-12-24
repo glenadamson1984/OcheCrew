@@ -64,14 +64,24 @@ function show(){
 }
 
 drills.forEach((d,i)=>picker.add(new Option(d.name,i)))
-const requested=new URLSearchParams(location.search).get('drill')
-const fromCareer=drills.some((_,i)=>String(i)===requested)
-if(fromCareer){
-  active=Number(requested)
+const params=new URLSearchParams(location.search)
+const requested=params.get('drill')
+const targeted=drills.some((_,i)=>String(i)===requested)
+if(targeted)active=Number(requested)
+
+// Only return to known Virtual screens, even when the link was shared.
+const destinations=new Map([
+  ['quick',['Quick Match','/virtual.html']],
+  ['career',['Career Mode','/virtual.html?mode=career']],
+  ['cup',['Tournaments','/virtual.html?mode=cup']],
+  ['league',['Virtual Leagues','/virtual.html?mode=league']]
+])
+const destination=destinations.get(targeted?'career':params.get('from'))
+if(destination){
   const back=document.createElement('a')
-  back.href='/virtual.html?mode=career'
-  back.textContent='Return to Career Mode'
-  panel.append(document.createElement('br'),back)
+  back.href=destination[1]
+  back.textContent='Return to '+destination[0]
+  panel.querySelector('summary').after(back)
 }
 picker.value=String(active)
 picker.onchange=()=>{
@@ -80,5 +90,5 @@ picker.onchange=()=>{
   show()
 }
 panel.hidden=false
-panel.open=fromCareer||data[active].attempts.length>0
+panel.open=!!destination||data[active].attempts.length>0
 show()
