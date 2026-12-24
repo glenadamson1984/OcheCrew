@@ -187,3 +187,33 @@ test('inbox filtering keeps original indices across same-day messages and reload
   assert.equal(read.matchDay,7)
   assert.equal(readMessage(read,1),read)
 })
+
+test('the intervening Saturday delivers one identical exhibition for every training decision',()=>{
+  const result={...first.result,won:false,wins:[0,2],award:100}
+  const finished={...first,round:0,results:[0],result,matchDay:7,ledger:[{amount:50}]}
+  const tuesday=continueTour(finished)
+  const updates=s=>s.inbox.filter(m=>m.exhibition)
+  assert.equal(updates(tuesday).length,0)
+  const direct=continueTour({...finished,hideTraining:true})
+  const [story]=updates(direct)
+  assert.equal(story.day,14)
+  assert.equal(story.fixtureKey,'1-1-0')
+  assert.match(story.body,/You face Finn Lake at the Cork City Open/)
+  assert.match(story.body,/2–[01]/)
+  assert.deepEqual(direct.inbox.map(m=>m.day),[21,14,7])
+  for(const choice of ['skip','skipAll','done','log']){
+    const next=reviewTraining(structuredClone(tuesday),10,choice,5)
+    assert.deepEqual(updates(next),[story])
+    assert.equal(reviewTraining(next,10,choice,5),next)
+    const read=readMessage(next,next.inbox.findIndex(m=>m.exhibition))
+    const loaded=JSON.parse(JSON.stringify(read))
+    const ready=reviewTraining(loaded,14,'skipAll')
+    assert.deepEqual(updates(ready),[{...story,read:true}])
+    assert.deepEqual(ready.ledger,finished.ledger)
+    assert.deepEqual(ready.history,tuesday.history)
+    assert.deepEqual(ready.results,finished.results)
+    assert.equal(ready.matchDay,21)
+    assert.ok(!ready.match)
+  }
+  assert.equal(updates(continueTour({...first,hideTraining:true})).length,0)
+})

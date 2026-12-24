@@ -1,6 +1,6 @@
 import {pathway} from './virtual-school.mjs'
 import {eventDraw} from './virtual-rankings.mjs'
-import {tour,rounds,fixture,rivalStyle} from './virtual-game.mjs'
+import {tour,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
 import {formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
@@ -70,6 +70,59 @@ function report(state,r){
 
 export {formReport} from './virtual-calendar.mjs'
 
+// The free Saturday between cities has a fictional exhibition. Use a separate
+// random stream so training choices cannot change results or affect match play.
+function exhibition(state,event,day){
+  const upcoming=fixture(event,0,state.target||50)
+  let seed=(state.season*1009+event*79+day)>>>0
+  const random=()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return seed/4294967296
+  }
+  const others=rivals.filter(name=>name!==upcoming.name)
+  const opponent=others[Math.floor(random()*others.length)]
+  const players=[upcoming.name,opponent]
+  const pace=[upcoming.average,upcoming.average+(random()<0.5?-5:5)]
+  const wins=[0,0]
+  const opening=Math.floor(random()*2)
+  while(!wins.includes(2)){
+    const left=[501,501]
+    let turn=(opening+wins[0]+wins[1])%2
+    for(let visit=0;visit<500;visit++){
+      left[turn]-=cpu(left[turn],pace[turn],random,players[turn])
+      if(!left[turn]){
+        wins[turn]++
+        break
+      }
+      if(visit===499)return null
+      turn=1-turn
+    }
+  }
+  const winner=wins.indexOf(2)
+  const loser=1-winner
+  const upset=pace[winner]<pace[loser]
+  const title=upset?players[winner]+' upsets '+players[loser]:
+    wins[loser]?players[winner]+' takes the deciding leg':players[winner]+' wins in straight legs'
+  return {source:'Virtual News',title,day,exhibition:true,fixtureKey:[state.season,event,0].join('-'),
+    body:'Simulated exhibition · '+players[winner]+' beat '+players[loser]+' 2–'+wins[loser]+
+      ' in a non-ranking 501 match. You face '+upcoming.name+' at the '+tour[event]+' on '+dateLabel(state.matchDay)+'.'}
+}
+
+function worldUpdate(fromDay,next){
+  const event=next.results.length
+  const day=next.matchDay-7
+  const today=next.plan?.[0]?.day??next.matchDay
+  if(!event||event>=tour.length||next.round!==0||!(fromDay<day&&day<=today))return next
+  const inbox=next.inbox||[]
+  if(inbox.some(m=>m.exhibition&&m.day===day))return next
+  const news=exhibition(next,event,day)
+  if(!news)return next
+  const index=inbox.findIndex(m=>m.day<=day)
+  const mail=inbox.slice()
+  mail.splice(index<0?mail.length:index,0,news)
+  return {...next,inbox:mail}
+}
+
 // Record the finished fixture and deliver the new draw together on Continue.
 // Older browser saves may have a pending result but no inbox or match history.
 export function continueTour(state){
@@ -98,7 +151,7 @@ export function continueTour(state){
   if(event===tour.length&&form){
     mail.unshift({...form,source:'Mick · Manager',day:game.day,title:'Tour review · '+r.name})
   }
-  return {...next,inbox:mail}
+  return worldUpdate(game.day,{...next,inbox:mail})
 }
 
 export function readMessage(state,index){
@@ -134,7 +187,8 @@ export function advanceOpening(state,season,skip=false){
 // Resolve the decision and record its feedback in one account save.
 export function reviewTraining(state,day,choice,score){
   const next=resolveTraining(state,day,choice,score)
-  if(next===state||choice==='skip'||choice==='skipAll')return next
+  if(next===state)return state
+  if(choice==='skip'||choice==='skipAll')return worldUpdate(day,next)
   const {id}=state.plan[0]
   const drill=drills[id]
   const previous=scores(state,id).at(-1)
@@ -162,7 +216,7 @@ export function reviewTraining(state,day,choice,score){
     ...(pro?{proNext:pro.id}:{fixtureKey:[state.season,event,state.round].join('-')}),
     body:review+' '+title+' against '+opponent.name+' on '+dateLabel(state.matchDay)+'.'
   }
-  return {...next,inbox:[report,...(state.inbox||[])]}
+  return worldUpdate(day,{...next,inbox:[report,...(state.inbox||[])]})
 }
 
 // Keep original positions so two messages from the same day remain distinct.

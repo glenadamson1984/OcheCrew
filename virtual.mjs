@@ -381,6 +381,7 @@ function home(){
   const event=results.length
   const complete=event===tour.length
   const next=fixture(event,round,target||50)
+  const exhibition=state.inbox?.find(m=>m.exhibition&&m.fixtureKey===[season,event,round].join('-'))
   return `<div class="hero"><small>${careerMode?'Career Mode':'Guest play · Quick Match'}</small>
     <h1>OcheCrew <span>Virtual</span></h1>
     <h2>Real darts. Virtual opponents. Your career.</h2>
@@ -417,6 +418,7 @@ function home(){
     <details><summary>Scout report · ${next.name}</summary>
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>
+      ${exhibition?`<p><small>Recent form · ${dateLabel(exhibition.day)}</small><br>${escape(exhibition.body)}</p>`:''}
     </details>`:''}
     ${complete?proPanel():scheduleView()+(session?trainingCard(session):'')}
     ${complete?'':`<p>${session?'Complete or skip training to advance to your next date.':'Play your tour fixture and choose Continue after the result to advance the calendar. The Lantern is an optional pub game and keeps the same date.'}</p>`}
