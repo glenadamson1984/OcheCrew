@@ -6,7 +6,7 @@ import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} f
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
+import {swapTraining,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
@@ -79,6 +79,26 @@ function scheduleView(){
   </section>`
 }
 
+function trainingOptions(session){
+  if(state.plan.length<2)return ''
+  return `<details id="training-options" ${session.attempts?.length?'hidden':''}>
+    <summary>Swap today’s drill</summary>
+    <p>Choose a later drill for today. ${drills[session.id].name} takes its place. Dates stay the same.</p>
+    ${state.plan.slice(1).map(({day,id})=>{
+      const last=scores(state,id).at(-1)
+      return `<p>${dateLabel(day)} · ${last===undefined?'No score yet':'Last score '+last+'/10'}</p>
+        <button type="button" data-action="swap-drill" data-current="${session.id}" data-requested="${id}">Do ${drills[id].name} today</button>`
+    }).join('')}
+  </details>`
+}
+
+function updateTrainingOptions(){
+  const options=game.querySelector('#training-options')
+  if(!options)return
+  const field=game.querySelector('#drill input')
+  options.hidden=!!state.plan[0].attempts?.length||field.value!==''||field.validity.badInput
+}
+
 function trainingCard(session){
   const {day,id}=session
   const drill=drills[id]
@@ -87,7 +107,8 @@ function trainingCard(session){
   const focus=targetAdvice(careerTargets(state,id))
   return `<section class="training" data-day="${Number(day)}">
     <small>${dateLabel(day)} · Manager Mick</small>
-    <h2>${drill.name}</h2>
+    <h2 tabindex="-1">${drill.name}</h2>
+    ${trainingOptions(session)}
     <p>${previous===undefined?'Let’s set a benchmark before Saturday.':previous===10?'You hit all ten last time. Can you repeat it?':'Last time you got '+previous+'/10. Aim for '+(previous+1)+' today.'}</p>
     ${focus?`<p><b>Mick’s tip</b> · ${escape(focus)}</p>`:''}
     <p>${drill.instructions}</p>
@@ -780,6 +801,7 @@ function render(){
     const session=state.plan[0]
     guide(root,session.id,session.attempts,attempts=>{
       persist({...state,plan:[{...session,attempts},...state.plan.slice(1)]})
+      updateTrainingOptions()
     },score=>advance(root,'log',score,true),'Save score and advance',careerTargets(state,session.id))
   }
 }
@@ -795,6 +817,7 @@ function score(raw,zero=false){
   game.querySelector('input')?.focus()
 }
 game.oninput=e=>{
+  if(e.target.name==='hits')updateTrainingOptions()
   if(e.target.id==='mail-search')updateInbox()
   if(practice501&&e.target.id==='pace'){
     game.querySelector('#practice-form').innerHTML=practiceComparison(e.target.valueAsNumber)
@@ -840,6 +863,15 @@ game.onclick=e=>{
   const value=id=>Number(document.getElementById(id).value)
   if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
   switch(action){
+    case 'swap-drill':{
+      const card=e.target.closest('[data-day]')
+      if(!card||card.querySelector('#training-options').hidden)return
+      const next=swapTraining(state,Number(card.dataset.day),Number(e.target.dataset.current),Number(e.target.dataset.requested))
+      if(next===state)return
+      saveDecision(next)
+      game.querySelector('[data-day] h2').focus()
+      return
+    }
     case 'opening':
     case 'direct':{
       const card=e.target.closest('[data-opening]')

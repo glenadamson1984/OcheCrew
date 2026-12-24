@@ -87,3 +87,17 @@ export function fixturePlan(state){
   rows.push({day:matchDay,name:'Match day',status:days?'Upcoming':'Today',current:!days})
   return {days,rows}
 }
+
+// Move an upcoming drill to today without moving dates or resolving a session.
+// Match both the date and drill so a repeated tap can't reverse the change.
+export function swapTraining(state,day,current,requested){
+  const today=state.plan?.[0]
+  if(!today||state.match||state.result||today.day!==day||today.id!==current||
+    today.attempts?.length||!Number.isInteger(requested)||!drills[requested])return state
+  const index=state.plan.findIndex(s=>s.id===requested)
+  if(index<=0||state.plan[index].attempts?.length)return state
+  const plan=state.plan.slice()
+  plan[0]={...today,id:requested}
+  plan[index]={...plan[index],id:current}
+  return {...state,plan}
+}

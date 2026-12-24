@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixturePlan,scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
+import {swapTraining,fixturePlan,scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
 
 const round={results:[3],round:2,target:48,result:{event:1,round:1},matchDay:7}
 const start={...scheduleTraining(round),result:null}
@@ -70,4 +70,33 @@ test('two-week plans put measured practice needs first without losing or repeati
   const reloaded=JSON.parse(JSON.stringify({...state,plan,result:null}))
   assert.deepEqual(resolveTraining(reloaded,10,'skip').plan,plan.slice(1))
   assert.deepEqual(scheduleTraining({...state,result:{event:1},sessions:[]}).plan.map(s=>s.id),[2,1,0])
+})
+
+test('swap two planned drills without advancing, awarding or replaying after reload',()=>{
+  const state={...start,plan:[{day:10,id:2},{day:14,id:0},{day:17,id:1}],matchDay:21}
+  const changed=swapTraining(state,10,2,1)
+  assert.deepEqual(changed,{...state,plan:[{day:10,id:1},{day:14,id:0},{day:17,id:2}]})
+  assert.equal(state.plan[0].id,2)
+  const loaded=JSON.parse(JSON.stringify(changed))
+  assert.equal(swapTraining(loaded,10,2,1),loaded)
+  assert.deepEqual(swapTraining(loaded,10,1,2),state)
+  for(const choice of ['skip','done','log']){
+    const next=resolveTraining(loaded,10,choice,0)
+    assert.equal(next.sessions[0].id,1)
+    assert.equal(next.plan[0].day,14)
+    assert.equal(swapTraining(next,10,1,2),next)
+    assert.deepEqual(scores(next,1),choice==='log'?[0]:[])
+    assert.deepEqual(scores(next,2),[])
+  }
+})
+
+test('never swap in-progress, unplanned or unavailable sessions',()=>{
+  const plan=[{day:10,id:0},{day:14,id:1}]
+  for(const state of [start,{plan,match:{}},{plan,result:{}},
+    {plan:[{...plan[0],attempts:[false]},plan[1]]},
+    {plan:[plan[0],{...plan[1],attempts:[true]}]}]){
+    assert.equal(swapTraining(state,10,0,1),state)
+  }
+  const state={plan}
+  for(const id of [0,2,3,-1,NaN])assert.equal(swapTraining(state,10,0,id),state)
 })
