@@ -92,7 +92,36 @@ export function qualifyingTrials(games,season,currentSeason){
     else if(t.losses===2)t.status='Trial lost'
     else if(t===trials.at(-1))t.status=season===currentSeason?'In progress':'Unfinished'
   }
+  for(const [i,t] of trials.entries()){
+    const note=trialScoring(t,trials[i-1])
+    if(note)t.scoringNote=note
+  }
   return trials
+}
+
+// Weight by player visits. Never compare a partial record to a full trial.
+function trialPace(trial){
+  if(!trial||trial.status==='Incomplete record')return null
+  let points=0,visits=0
+  for(const {scoring:s} of trial.matches){
+    if(!Number.isInteger(s?.visits)||s.visits<=0||!Number.isFinite(s.points)||
+      s.points<0||s.points>180*s.visits)return null
+    points+=s.points
+    visits+=s.visits
+  }
+  return {average:(points/visits).toFixed(1),visits}
+}
+
+function trialScoring(trial,previous){
+  const pace=trialPace(trial)
+  if(!pace)return ''
+  const note='Trial average · '+pace.average+' points per visit across '+pace.visits+' visits.'
+  if(previous?.status!=='Trial lost'||!['Trial lost','Tour card earned'].includes(trial.status))return note
+  const prior=trialPace(previous)
+  if(!prior)return note
+  const change=Number(pace.average)-Number(prior.average)
+  const trend=change===0?'Level with':change>0?'Above':'Below'
+  return note+' '+trend+' your previous trial average of '+prior.average+'.'
 }
 
 export function proStakes(p){
@@ -193,6 +222,10 @@ export function settlePro(state){
     const verdict=r.won?'You beat '+r.name+' '+r.wins.join('–')+'.':
       r.wins[0]?'You took '+r.wins[0]+(r.wins[0]===1?' leg':' legs')+' off '+r.name+'.':'A tough loss to '+r.name+'.'
     form.body=verdict+' '+form.body
+    if(card||after.attempt>p.attempt){
+      const trial=qualifyingTrials(after.games,state.season,state.season).at(-1)
+      if(trial?.scoringNote)form.body+=' '+trial.scoringNote
+    }
   }
   const unlocks=newlyEarned(state,next)
   next.result={...r,pro:true,title,body,form,unlocks}

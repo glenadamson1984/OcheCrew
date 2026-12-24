@@ -611,6 +611,7 @@ function trialView(games,season){
     ${trials.map((trial,i)=>`<section>
       <h4>Trial ${i+1} · ${trial.status}</h4>
       <p>${trial.wins} won · ${trial.losses} lost</p>
+      ${trial.scoringNote?`<p>${escape(trial.scoringNote)}</p>`:''}
       <ol>${trial.matches.map(g=>`<li>${Number.isInteger(g.day)?dateLabel(g.day)+' · ':''}${escape(g.name||'Opponent unrecorded')} · ${g.won===true?'Won':g.won===false?'Lost':'Result missing'}</li>`).join('')}</ol>
     </section>`).reverse().join('')}
   </details>`

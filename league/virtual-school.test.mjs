@@ -278,3 +278,41 @@ test('incomplete qualifying records never imply a card or a failed trial',()=>{
   assert.deepEqual(qualifyingTrials(games,1,1).map(t=>t.status),['Incomplete record','Incomplete record'])
   assert.deepEqual(qualifyingTrials(games,2,2),[])
 })
+
+test('trial reports weight visits, compare completed retries only and keep missing scores out',()=>{
+  const game=(stage,won,points,visits)=>({stage,season:1,won,scoring:{points,visits}})
+  const first=[game(0,false,0,2),game(1,false,300,3)]
+  const retry=[game(0,true,501,6),game(1,false,99,4),game(2,true,501,5)]
+  const reports=games=>qualifyingTrials(JSON.parse(JSON.stringify(games)),1,1).map(t=>t.scoringNote)
+  const [failed,card]=reports([...first,...retry])
+  assert.equal(failed,'Trial average · 60.0 points per visit across 5 visits.')
+  assert.equal(card,'Trial average · 73.4 points per visit across 15 visits. Above your previous trial average of 60.0.')
+  assert.doesNotMatch(reports([...first,retry[0]])[1],/previous/)
+  assert.match(reports([...first,...first])[1],/Level with/)
+  assert.match(reports([...first,game(0,false,0,4),game(1,false,0,3)])[1],/Below/)
+  for(const scoring of [undefined,{points:0,visits:0},{points:181,visits:1}]){
+    const incomplete=[first[0],{...first[1],scoring}]
+    const [missing,current]=reports([...incomplete,...retry])
+    assert.equal(missing,undefined)
+    assert.doesNotMatch(current,/previous/)
+    assert.equal(reports([...first,...incomplete])[1],undefined)
+  }
+})
+
+test('Mick saves the same qualifying comparison once in the result and Inbox',()=>{
+  let state=initial
+  for(const won of [false,false,true,true]){
+    const active=startPro(preparePro(state,pathway(state).id,true))
+    const board=won?{left:[0,381],visits:[180,60,180,60,141]}:
+      {left:[381,0],visits:[60,180,60,180,0,141]}
+    const result=settlePro({...active,match:{...active.match,board}})
+    const note=qualifyingTrials(result.proHistory,1,1).at(-1).scoringNote
+    if(result.proHistory.length%2===0){
+      assert.ok(note&&result.result.form.body.endsWith(note))
+      assert.equal(result.inbox[1].body,result.result.form.body)
+    }else assert.doesNotMatch(result.result.form.body,/Trial average/)
+    assert.equal(settlePro(result),result)
+    state=continueTour(JSON.parse(JSON.stringify(result)))
+  }
+  assert.match(state.inbox[1].body,/Above your previous trial average of 40.0/)
+})
