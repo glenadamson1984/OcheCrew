@@ -8,7 +8,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
+import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -381,8 +381,10 @@ function finances(){
     <small>Mick · Local options</small>
     <b>${escape(advice)}</b>
     ${button('pub',state.parkedPub?'Resume the Lantern · '+Number(state.parkedPub.board.left[state.parkedPub.human])+' left':'Play the Lantern · Free')}
+    ${visitLog(state.parkedPub)}
     <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} without risking your balance.</p>
     ${available?`${button('local',state.parkedLocal?'Resume '+local.title+' · Entry paid':local.title+' · '+euros(local.fee))}
+    ${visitLog(state.parkedLocal)}
     <p>One leg of 501 against ${local.name} (${local.average} average). Win ${euros(local.prize)} for a net gain of ${euros(local.prize-local.fee)}. Lose and the ${euros(local.fee)} fee is gone.</p>
     ${risk?'<b>This fee would leave you short of your next tour entry.</b>':''}`:''}
     <p>Local matches keep your tour date and training plan in place.</p>
@@ -468,8 +470,11 @@ function home(){
     <b class="today">Today · ${dateLabel(state.openingDay??session?.day??state.matchDay??0)}</b>
     <div class="actions">${button('ranks','World Rankings')}${button('room','Trophy Room')}</div>
     ${inboxView()}
-    ${state.match?`<p>Paused · You have ${Number(state.match.board.left[state.match.human])} left against ${escape(state.match.name)}. Resume to finish this fixture.</p>
+    ${state.match?`<p>Paused · Legs ${escape(state.match.wins.join('–'))} · First to ${Number(state.match.goal)}<br>
+    You have ${Number(state.match.board.left[state.match.human])} left. ${escape(state.match.name)} has ${Number(state.match.board.left[1-state.match.human])} left.
+    ${state.match.board.left.includes(0)?'Resume to review the finish.':'Your throw when you resume.'}</p>
     ${button('resume','Resume match',true)}
+    ${visitLog(state.match)}
     ${trainingRecord()}`:`
     ${state.openingDay!=null?openingCard():`
     ${!complete?`<b id="career-next" tabindex="-1">Next fixture · ${tour[event]} · ${rounds[round]} vs ${next.name} · ${dateLabel(state.matchDay||0)}</b>
@@ -495,6 +500,17 @@ function home(){
     ${finances()}`}
     </article></div>`:''}`
 }
+function visitLog(m){
+  if(!m?.board.visits?.length)return ''
+  const rows=legHistory(m)
+  return `<details class="visit-log">
+    <summary>Leg ${Number(m.wins[0])+Number(m.wins[1])+1} · Visit history (${rows.length})</summary>
+    <small>Latest first · ${Number(m.start)} start</small>
+    ${rows.map(r=>`<div class="stop"><b>${r.player?'You':escape(m.name)}</b>
+      <span>${Number(r.points)} scored</span><i>${r.left===0?'Checked out':Number(r.left)+' left'}</i></div>`).join('')}
+  </details>`
+}
+
 function matchView(m){
   const {board,human,wins}=m
   const winner=board.left.indexOf(0)
@@ -516,6 +532,7 @@ function matchView(m){
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
     ${careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
+    ${visitLog(m)}
     <p>Undo removes your visit and the CPU reply. Close the page to resume here later.</p>
     ${cupMode||leagueMode?hubLink:cupLink+leagueLink}
     </section>`

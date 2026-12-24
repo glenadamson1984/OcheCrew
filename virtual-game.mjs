@@ -106,3 +106,16 @@ export function settle(state){
   return {...state,results,round:done?0:round+1,match:null,
     result:{...result,event:state.results.length,round,award:done?prizes[place]:0}}
 }
+
+// Walk back from the saved board. A zero doesn't tell us why a visit scored nothing.
+export function legHistory({board,human}){
+  const left=board.left.slice()
+  const rows=[]
+  for(let i=board.visits.length-1;i>=0;i--){
+    const side=i%2
+    const points=board.visits[i]
+    rows.push({player:side===human,points,left:left[side]})
+    left[side]+=points
+  }
+  return rows
+}

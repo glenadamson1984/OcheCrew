@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cpu,nextLeg,play,settle,fixture} from '../virtual-game.mjs'
+import {cpu,nextLeg,play,settle,fixture,legHistory} from '../virtual-game.mjs'
 import {visit} from '../score.mjs'
 
 test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
@@ -55,4 +55,25 @@ test('finish a tour with a title and losses at every stage',()=>{
   }
   assert.deepEqual(state.results,[3,0,1,2])
   assert.equal(fixture(3,2,50).average,59)
+})
+
+test('leg history preserves alternating throw, zero visits and the saved checkout',()=>{
+  const match={human:1,board:{left:[121,0],visits:[100,180,80,0,0,121]}}
+  const before=structuredClone(match)
+  assert.deepEqual(legHistory(match),[
+    {player:true,points:121,left:0},
+    {player:false,points:0,left:121},
+    {player:true,points:0,left:121},
+    {player:false,points:80,left:121},
+    {player:true,points:180,left:121},
+    {player:false,points:100,left:201}
+  ])
+  assert.deepEqual(match,before)
+})
+
+test('undo removes both visits from history and a fresh leg starts empty',()=>{
+  const m=nextLeg({start:501,wins:[0,0],average:50})
+  const played=play(m,'100')
+  assert.deepEqual(legHistory(played)[1],{player:true,points:100,left:401})
+  assert.deepEqual(legHistory({...played,board:played.previous}),[])
 })
