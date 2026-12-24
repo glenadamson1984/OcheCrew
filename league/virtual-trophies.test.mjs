@@ -87,3 +87,24 @@ test('an Irish Tour result counts once before and after Continue and local games
   assert.equal(cabinet({...next,result:{pub:true,won:true}}).record.won,1)
   assert.equal(cabinet({...fresh,results:[3]}).record.won,0)
 })
+
+test('60+ totals weight visits across seasons and omit incomplete breakdowns',()=>{
+  const game=(season,event,hits,turns)=>({season,event,round:0,won:false,
+    scoring:{visits:10,points:300,high:60,rhythm:{hits,turns}}})
+  const loss=game(1,0,1,2)
+  const qualifier={...game(1,0,1,8),id:'qualifier-1',stage:0}
+  const current=game(2,0,0,5)
+  const state={...fresh,season:2,archives:{1:[0]},results:[0],
+    history:[loss,loss,current],result:current,proHistory:[qualifier,qualifier]}
+  const room=cabinet(JSON.parse(JSON.stringify(state)))
+  assert.deepEqual(room.record.rhythm,{hits:2,turns:15,matches:3})
+  assert.equal(room.seasons[0].previousRate,20)
+  assert.deepEqual(room.seasons[0].record.rhythm,{hits:0,turns:5,matches:1})
+  const later=cabinet({...state,season:3,result:null,history:[loss,game(3,0,4,5)]})
+  assert.equal(later.seasons[0].previousRate,undefined)
+  for(const [hits,turns] of [[0,0],[1,11],[3,2],[-1,2],[1.5,3],[undefined,undefined]]){
+    const record=cabinet({...fresh,history:[game(1,0,hits,turns)]}).record
+    assert.equal(record.rhythm,undefined)
+    assert.equal(record.measured,1)
+  }
+})

@@ -38,6 +38,14 @@ function includeMatch(record,game){
   record.visits+=s.visits
   record.points+=s.points
   record.high=Math.max(record.high,s.high)
+  // Older saves can have visit totals without a scoring-phase breakdown.
+  const {hits,turns}=s.rhythm||{}
+  if(!Number.isInteger(turns)||turns<=0||turns>s.visits||
+    !Number.isInteger(hits)||hits<0||hits>turns)return
+  const rhythm=record.rhythm??={hits:0,turns:0,matches:0}
+  rhythm.hits+=hits
+  rhythm.turns+=turns
+  rhythm.matches++
 }
 
 // One result per city per season. The inbox can cover only part of an old
@@ -77,6 +85,11 @@ export function cabinet(state){
     earnings:results.reduce((sum,r)=>sum+prizes[r],0),
     wins:results.filter(r=>r===3).length
   })).sort((a,b)=>b.season-a.season)
+  for(const row of seasons){
+    const current=row.record.rhythm
+    const prior=bySeason.get(row.season-1)?.rhythm
+    if(current&&prior)row.previousRate=100*prior.hits/prior.turns
+  }
   const titles=Number(state.titles)||0
   const events=seasons.flatMap(s=>s.results)
   const partial=events.length<tour.length*(state.season-1)+state.results.length

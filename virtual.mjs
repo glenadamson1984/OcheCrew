@@ -324,11 +324,13 @@ function rankingView(){
     </details>`).join('')}
   </dialog>`
 }
-function recordView({won,lost,visits,points,high,measured}){
+function recordView({won,lost,visits,points,high,measured,rhythm},previousRate){
   if(!won&&!lost)return '<p>No matches recorded yet.</p>'
   return `<p class="match-record"><b>${won} won · ${lost} lost</b><br>
     ${visits?`${(points/visits).toFixed(1)} points per visit · Best visit ${high}<br>
-    Scoring recorded in ${measured} of ${won+lost} matches · ${visits} visits`:'No visit scores recorded.'}</p>`
+    Scoring recorded in ${measured} of ${won+lost} matches · ${visits} visits`:'No visit scores recorded.'}</p>
+    ${rhythm?`<p class="rhythm-record"><b>60+ visits · ${rhythm.hits} of ${rhythm.turns} (${(100*rhythm.hits/rhythm.turns).toFixed(1)}%)</b><br>
+      Recorded in ${rhythm.matches} of ${won+lost} matches${previousRate===undefined?'':'<br>Previous season · '+previousRate.toFixed(1)+'%'}</p>`:''}`
 }
 function trophyRoom(){
   const {seasons,earnings,titles,partial,badges,pro,proHistory,record}=cabinet(state)
@@ -347,6 +349,7 @@ function trophyRoom(){
     ${partial?'<p>Some older results are missing. Your lifetime title count is preserved. Earnings cover recorded events only.</p>':''}
     <h3>Career match record</h3>
     ${recordView(record)}
+    ${record.rhythm?'<p>60+ counts visits scoring at least 60 points when you started above 170. Older matches without this breakdown are excluded.</p>':''}
     <p>Recorded Irish Tour, Qualifying School and professional matches only. Open a season below to compare results.</p>
     <h3>Badges · ${badges.filter(b=>b.earned).length} of ${badges.length}</h3>
     <div class="medals">${badges.map(b=>`<div class="${b.earned?'earned':''}">
@@ -355,7 +358,7 @@ function trophyRoom(){
     <h3>Season history</h3>
     ${seasons.map(s=>`<details ${s.season===state.season?'open':''}>
       <summary>Season ${s.season} · ${s.wins+s.pro.masters+s.pro.worlds} titles · ${euros(s.earnings+s.pro.prizes)}</summary>
-      ${recordView(s.record)}
+      ${recordView(s.record,s.previousRate)}
       ${s.pro.card?`<p>Tour card earned · Masters wins ${s.pro.masters} · World titles ${s.pro.worlds} · ${euros(s.pro.prizes)} professional prizes</p>`:''}
       ${tour.map((city,i)=>{
         const place=s.results[i]
