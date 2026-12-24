@@ -1,4 +1,4 @@
-import {drills,validTotal} from './virtual-calendar.mjs'
+import {checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
 
 const trebles=['T20','T19','T18']
 const sizes=[4,3,3]
@@ -132,6 +132,23 @@ export function careerTargets(state,id){
     Array.isArray(s.attempts)&&Number.isInteger(s.score)&&sessionScore(s.attempts)===s.score)
     .slice(-5).map(s=>s.attempts)
   return targetProgress(id,{sets})
+}
+
+// Follow the same routes even if the player skipped training. A visit
+// total alone cannot establish a practice result for a specific finish.
+export function careerCheckout(state){
+  const m=state.match
+  if(!m||!(m.career||m.pro)||m.board.left.includes(0))return null
+  const points=m.board.left[m.human]
+  const route=checkoutRoutes.get(points)
+  if(!route)return null
+  const hint={route}
+  if(state.hideTraining||!Number.isInteger(state.matchDay))return hint
+  const sessions=state.sessions?.filter(s=>s.matchDay===state.matchDay)
+  const set=careerTargets({sessions},0)
+  const target=set?.targets.find(t=>t.name===points+' · '+route)
+  if(target)hint.note='Guided practice for this match · '+points+' finished '+target.latest+' of '+target.attempts+' times'
+  return hint
 }
 
 export function targetAdvice(progress){

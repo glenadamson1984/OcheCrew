@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {pendingTraining,guardNextTap,savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
+import {careerCheckout,pendingTraining,guardNextTap,savePractice,targetProgress,drillStep,sessionScore,updateAttempts} from '../guided-drills.mjs'
 import {resolveTraining,scores} from '../virtual-calendar.mjs'
 
 test('follow real checkout routes, doubles and scoring targets',()=>{
@@ -229,4 +229,28 @@ test('a complete guided zero is ready for review but earns no credit until confi
   assert.deepEqual(scores(state,1),[])
   assert.deepEqual(scores(resolveTraining(state,3,'done'),1),[])
   assert.deepEqual(scores(resolveTraining(state,3,'log',0),1),[0])
+})
+
+test('Career checkout hints use the drill routes and only this fixture’s confirmed target attempts',()=>{
+  const set={matchDay:14,id:0,choice:'log',guided:true,score:7,
+    attempts:[false,false,true,false,true,true,true,true,true,true]}
+  const match={career:true,human:1,board:{left:[80,41]}}
+  const state={matchDay:14,sessions:[set],match}
+  const saved=structuredClone(state)
+  for(const [points,route,hits] of [[41,'S9 → D16',0],[52,'S20 → D16',1],[64,'T16 → D8',2],[72,'T16 → D12',2],[80,'T20 → D10',2]]){
+    const hint=careerCheckout({...state,match:{...match,board:{left:[100,points]}}})
+    assert.equal(hint.route,route)
+    assert.ok(hint.note.includes(points+' finished '+hits+' of 2'))
+  }
+  assert.deepEqual(state,saved)
+  const plain={route:'S9 → D16'}
+  for(const change of [{choice:'skip'},{choice:'done'},{guided:false},{score:3},{matchDay:7}]){
+    assert.deepEqual(careerCheckout({...state,sessions:[{...set,...change}]}),plain)
+  }
+  assert.deepEqual(careerCheckout({...state,hideTraining:true}),plain)
+  assert.deepEqual(careerCheckout({match}),plain)
+  for(const other of [{career:false},{pub:true,career:false},{board:{left:[0,41]}},{board:{left:[41,100]}}]){
+    assert.equal(careerCheckout({...state,match:{...match,...other}}),null)
+  }
+  assert.deepEqual(careerCheckout({...state,match:{pro:'final',human:0,board:{left:[41,170]}}}),careerCheckout(state))
 })

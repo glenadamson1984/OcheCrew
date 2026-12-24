@@ -5,8 +5,12 @@ export function dateLabel(day){
   })
 }
 
+export const checkoutRoutes=new Map([
+  [41,'S9 → D16'],[52,'S20 → D16'],[64,'T16 → D8'],[72,'T16 → D12'],[80,'T20 → D10']
+])
+
 export const drills=[
-  {name:'Checkout combinations',instructions:'Try each finish twice, up to three darts per try. Count finishes on a double or bull.',targets:['41 · S9 → D16','52 · S20 → D16','64 · T16 → D8','72 · T16 → D12','80 · T20 → D10']},
+  {name:'Checkout combinations',instructions:'Try each finish twice, up to three darts per try. Count finishes on a double or bull.',targets:Array.from(checkoutRoutes,([points,route])=>points+' · '+route)},
   {name:'Doubles ladder',instructions:'Take two turns at each double. Throw up to three darts per turn. Count one success if you hit the target.',targets:['D20','D16','D12','D10','D8']},
   {name:'Scoring rhythm',instructions:'Throw ten visits of three darts. Count how many visits score 60 or more.',targets:['Aim for 20s for five visits, then 19s for five.']}
 ]

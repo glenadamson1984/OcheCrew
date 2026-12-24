@@ -1,4 +1,4 @@
-import {pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
@@ -733,7 +733,8 @@ function visitLog(m){
 function matchView(m){
   const {board,human,wins}=m
   const winner=board.left.indexOf(0)
-  const route=checkout(board.left[human])
+  const hint=careerMode?careerCheckout(state):null
+  const route=hint?.route??checkout(board.left[human])
   const players=['You',escape(m.name)]
   return `<section class="match panel">
     <small>${practice501?'Practice · Competitive 501':m.pro?escape(m.title):m.local?local.title:m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
@@ -746,6 +747,7 @@ function matchView(m){
       return `<div><b>${name}</b><strong>${Number(board.left[side])}</strong><p>Last ${escape(last??'—')}<br>${stats.average} / visit</p></div>`
     }).join('')}</div>
     <b role="status">${winner>=0?(winner===human?'You win the leg!':players[1]+' wins the leg'):'Your throw'+(route?' · '+route:'')}</b>
+    ${hint?.note?'<p class="checkout-practice">'+escape(hint.note)+'</p>':''}
     ${winner>=0?button('accept',wins[winner===human?0:1]+1===m.goal?'Confirm match result':'Next leg',true):`
       <form><label>Visit total · Finish on a double or bull
       <input type="text" name="points" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
