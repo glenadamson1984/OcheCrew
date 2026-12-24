@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
+import {proScout,preparePro,pathway,startPro,settlePro} from '../virtual-school.mjs'
 import {balance} from '../virtual-budget.mjs'
 import {reviewTraining,continueTour} from '../virtual-inbox.mjs'
 import {startSeason} from '../virtual-trophies.mjs'
@@ -152,4 +152,26 @@ test('qualifying practice follows the latest pro review across reloads and respe
   assert.equal(preparePro(ready,id),ready)
   assert.deepEqual(preparePro(state,id,true).plan,[])
   assert.equal(preparePro({...state,season:2},pathway({...state,season:2}).id).plan[0].id,1)
+})
+
+test('qualifying retries carry the same scouting record into the inbox and news',()=>{
+  assert.match(proScout(initial,'Tess Nolan'),/Steady scorer.*First recorded meeting/)
+  let s=initial
+  for(let i=0;i<4;i++)s=play(s,false)
+  const note=proScout(s,'Tess Nolan')
+  assert.match(note,/0–2.*You 0–1 Tess Nolan.*Tess Nolan has won the last 2/)
+  assert.doesNotMatch(note,/deciding leg/)
+  assert.ok(preparePro(s,pathway(s).id).inbox[0].body.includes(note))
+  const won=play(s,true)
+  assert.match(won.inbox[0].body,/You end a run of 2 defeats.*You 1–2 Tess Nolan/)
+  assert.match(proScout({...won,season:2},'Tess Nolan'),/1–2/)
+})
+
+test('world title reversals, deciding legs and sparse history use recorded evidence',()=>{
+  let s=initial
+  for(const won of [true,true,true,true,false,true,true])s=play(s,won)
+  assert.match(s.inbox[0].body,/reverse the result of your last world final.*You 1–1 Zara King/)
+  const sparse={proHistory:[{name:'Zara King',won:false},{name:'Zara King',won:true,wins:[3,2]}]}
+  assert.match(proScout(sparse,'Zara King'),/1–1.*3–2.*deciding leg · 1/)
+  assert.doesNotMatch(proScout({proHistory:[{name:'Zara King',won:false}]},'Zara King'),/undefined|Last meeting/)
 })

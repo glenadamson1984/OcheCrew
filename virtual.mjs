@@ -1,5 +1,5 @@
 import {guide,careerTargets,targetAdvice} from './guided-drills.mjs'
-import {pathway,preparePro,startPro,settlePro} from './virtual-school.mjs'
+import {pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {local,localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
@@ -410,6 +410,7 @@ function proPanel(){
     ${p.id?`<p>Win the Pro Masters to unlock the World Championship. Lose there and retry from the semi-final. All entries are free.</p>
     <b>${dateLabel(p.day)} · ${escape(p.name)} · CPU target ${p.average}</b>
     <p>501 · First to ${p.goal} · ${p.award?'Win €'+p.award+' in virtual funds':'No prize money'}. These matches stay outside Irish Tour rankings.</p>
+    <p class="pro-scout"><small>Mick · Scout report</small><br>${escape(proScout(state,p.name))}</p>
     ${proAction(p)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}
     ${proRecord(p.games)}
   </section>`

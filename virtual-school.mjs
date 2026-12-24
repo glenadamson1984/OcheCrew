@@ -1,6 +1,6 @@
 import {newlyEarned} from './virtual-trophies.mjs'
 import {dateLabel,drills,trainingFocus,formReport} from './virtual-calendar.mjs'
-import {tour,nextLeg,settle} from './virtual-game.mjs'
+import {tour,nextLeg,settle,rivalStyle} from './virtual-game.mjs'
 import {post} from './virtual-budget.mjs'
 
 const stages=[
@@ -11,6 +11,42 @@ const stages=[
   ['World Championship · Semi-final','Luca Moss',12,2,0],
   ['World Championship · Final','Zara King',14,3,2000]
 ]
+
+// Count confirmed results across seasons, including failed qualifying attempts.
+function meetings(state,name){
+  return (state.proHistory||[]).filter(g=>g?.name===name&&typeof g.won==='boolean')
+}
+
+export function proScout(state,name){
+  const games=meetings(state,name)
+  const last=games.at(-1)
+  const notes=[rivalStyle(name)]
+  if(!last)return [...notes,'First recorded meeting.'].join(' ')
+  const wins=games.filter(g=>g.won).length
+  notes.push('Your record against '+name+' is '+wins+'–'+(games.length-wins)+'.')
+  if(last.wins?.length===2){
+    notes.push('Last meeting · '+(last.title||'Pro circuit')+' · You '+last.wins.join('–')+' '+name+'.')
+  }
+  const run=games.length-1-games.findLastIndex(g=>g.won!==last.won)
+  if(run>=2)notes.push((last.won?'You have':name+' has')+' won the last '+run+' meetings.')
+  const close=games.filter(g=>g.wins?.length===2&&Math.min(...g.wins)>0&&Math.abs(g.wins[0]-g.wins[1])===1)
+  if(close.length)notes.push('Matches settled in a deciding leg · '+close.length+'.')
+  return notes.join(' ')
+}
+
+function proReaction(state,result){
+  const games=meetings(state,result.name)
+  const last=games.at(-1)
+  const wins=games.filter(g=>g.won).length+Number(result.won)
+  const record=' Head-to-head · You '+wins+'–'+(games.length+1-wins)+' '+result.name+'.'
+  if(!last)return ' First recorded meeting.'+record
+  const run=games.length-1-games.findLastIndex(g=>g.won===result.won)
+  if(result.stage===5&&last.stage===5&&last.won!==result.won){
+    return (result.won?' You reverse':' '+result.name+' reverses')+' the result of your last world final together.'+record
+  }
+  if(run>=2)return (result.won?' You end':' '+result.name+' ends')+' a run of '+run+' defeats.'+record
+  return record
+}
 
 // Derive the next fixture from confirmed matches. A failed qualifier resets
 // only the trial. A lost world final sends the player back to the semi.
@@ -48,7 +84,7 @@ export function preparePro(state,fixtureId,skip=false){
   const plan=skip||state.hideTraining?[]:[{day:p.day-4,id:focus}]
   const note={source:'Mick · Manager',title:p.title+' · '+p.name,day:plan[0]?.day??p.day,
     proNext:p.id,body:(plan.length?'Optional session · '+drills[focus].name+'. ':'')+
-      'You face '+p.name+' on '+dateLabel(p.day)+'. First to '+p.goal+' in 501. Entry is free.'}
+      'You face '+p.name+' on '+dateLabel(p.day)+'. First to '+p.goal+' in 501. Entry is free. '+proScout(state,p.name)}
   return {...state,plan,matchDay:p.day,proReady:p.id,inbox:[note,...(state.inbox||[])]}
 }
 
@@ -80,7 +116,7 @@ export function settlePro(state){
     after.stage<3?'Trial '+after.attempt+' · '+after.wins+' won, '+after.losses+' lost. Two wins earn a card.':
     'Next up · '+after.title+' against '+after.name+'.'
   const body=p.title+' · You '+r.wins.join('–')+' '+r.name+'. '+detail+
-    (award?' You earned €'+award+' in virtual funds.':'')
+    (award?' You earned €'+award+' in virtual funds.':'')+proReaction(state,record)
   // Compare with previously confirmed qualifying and pro games only.
   const form=formReport(state,r,state.proHistory||[])
   if(form){
