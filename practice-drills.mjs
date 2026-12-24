@@ -1,4 +1,4 @@
-import {guide} from './guided-drills.mjs'
+import {guide,savePractice,targetProgress} from './guided-drills.mjs'
 import {drills} from './virtual-calendar.mjs'
 
 const key='ochecrew.practice.drills.v1'
@@ -22,6 +22,27 @@ function persist(){
   try{localStorage.setItem(key,JSON.stringify({active,data}))}catch{warn()}
 }
 
+const breakdown=document.createElement('section')
+breakdown.className='breakdown'
+panel.querySelector('.trend').after(breakdown)
+
+function showProgress(record){
+  const progress=targetProgress(active,record)
+  if(!progress){
+    breakdown.textContent=record.scores.length?'Save a new session to see results by target. Earlier totals are still included above.':''
+    return
+  }
+  const {targets,size,count,focus}=progress
+  breakdown.innerHTML=`<h3>Results by target</h3>
+    <p>Last ${count} detailed ${count===1?'session':'sessions'} · ${size} attempts per target each time.</p>
+    ${targets.map(t=>`<div class="target-result">
+      <b>${t.name}</b>
+      <span>${t.total}/${size*count} total</span>
+      <small>Latest · ${t.latest}/${size}${t.change===null?'':t.change===0?' · Same as last time':' · '+Math.abs(t.change)+(t.change>0?' more':' fewer')+' than last time'}</small>
+    </div>`).join('')}
+    ${focus?`<p>Give <b>${focus}</b> a few extra turns. It had your lowest success rate over these sessions.</p>`:''}`
+}
+
 function show(){
   const drill=drills[active]
   const record=data[active]
@@ -30,12 +51,12 @@ function show(){
   panel.querySelector('.trend').textContent=recent.length?
     'Last '+recent.length+' · '+recent.map(n=>n+'/10').join(' → ')+' · Best '+Math.max(...record.scores)+'/10':
     'Complete a drill to set your first score.'
+  showProgress(record)
   guide(panel.querySelector('.guided'),active,record.attempts,attempts=>{
     record.attempts=attempts
     persist()
-  },score=>{
-    record.scores.push(score)
-    record.attempts=[]
+  },()=>{
+    data[active]=savePractice(record)
     persist()
     show()
     picker.focus({preventScroll:true})

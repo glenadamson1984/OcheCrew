@@ -9,3 +9,8 @@
 .guided button{width:100%;min-width:0}
 .throw-buttons button:first-child{background:#c3fc83;color:#092923}
 @media print{#standalone{display:none}}
+#standalone .breakdown:not(:empty){margin:16px 0;padding:14px;border-radius:12px;background:#092923}
+#standalone .breakdown h3{margin:0;color:#c3fc83}
+.target-result{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid #ffffff38}
+.target-result span{margin-left:auto;color:#c3fc83;font-weight:700}
+.target-result small{width:100%;color:#d2e5dd;font-size:14px}

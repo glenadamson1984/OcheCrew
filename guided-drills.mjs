@@ -49,3 +49,30 @@ export function guide(root,id,initial,onChange,onFinish,label){
   }
   render()
 }
+
+// Keep at most five completed sets of actual throws for each standalone drill.
+// Legacy totals remain useful, but cannot identify which targets were hit.
+export function savePractice(record){
+  const score=sessionScore(record.attempts)
+  if(score===null)return record
+  return {...record,scores:[...record.scores,score],attempts:[],
+    sets:[...(record.sets||[]),record.attempts.slice()].slice(-5)}
+}
+
+export function targetProgress(id,record){
+  const sets=(record.sets||[]).filter(set=>Array.isArray(set)&&sessionScore(set)!==null).slice(-5)
+  if(!sets.length)return null
+  const size=id===2?5:2
+  const targets=Array.from({length:10/size},(_,index)=>{
+    const start=index*size
+    const hits=set=>set.slice(start,start+size).filter(Boolean).length
+    const latest=hits(sets.at(-1))
+    const change=sets.length>1?latest-hits(sets.at(-2)):null
+    const name=id===2?(index?'60+ aiming at 19s':'60+ aiming at 20s'):drills[id].targets[index]
+    return {name,latest,change,total:sets.reduce((sum,set)=>sum+hits(set),0)}
+  })
+  const low=Math.min(...targets.map(t=>t.total))
+  const weakest=targets.filter(t=>t.total===low)
+  const focus=sets.length>=2&&weakest.length===1?weakest[0].name:null
+  return {targets,size,count:sets.length,focus}
+}
