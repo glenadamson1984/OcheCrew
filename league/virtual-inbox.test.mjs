@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -342,4 +342,30 @@ test('later training dates announce the reordered drill once alongside same-day 
   for(const next of [reviewTraining(start,10,'skipAll'),reviewTraining({...start,hideTraining:true},10,'skip')]){
     assert.deepEqual(next.inbox.filter(m=>!m.exhibition),start.inbox)
   }
+})
+
+test('swaps keep one revised plan per day without losing news or changing the fixture',()=>{
+  const start=continueTour({...first,round:0,results:[0],matchDay:7,
+    result:{...first.result,won:false,wins:[0,2],award:100}})
+  const original=structuredClone(start)
+  const swapped=reviseTraining(start,10,2,1)
+  assert.deepEqual(start,original)
+  assert.deepEqual(swapped.inbox.slice(1),start.inbox)
+  assert.equal(swapped.inbox[0].drillId,1)
+  assert.match(swapped.inbox[0].body,/D20.*Scoring rhythm.*Checkout combinations.*Finn Lake/)
+  assert.equal(reviseTraining(swapped,10,2,1),swapped)
+  assert.deepEqual({...swapped,inbox:start.inbox,plan:start.plan},start)
+  const loaded=JSON.parse(JSON.stringify(readMessage(swapped,0)))
+  const revised=reviseTraining(loaded,10,1,0)
+  assert.equal(revised.inbox.length,swapped.inbox.length)
+  assert.ok(!revised.inbox[0].read)
+  assert.match(revised.inbox[0].body,/80 · T20 → D10.*Scoring rhythm.*Doubles ladder/)
+  assert.ok(fixtureMail(revised)(revised.inbox[0]))
+  const saturday=reviewTraining(revised,10,'skip')
+  const changed=reviseTraining(saturday,14,2,1)
+  assert.deepEqual(changed.inbox.slice(1),saturday.inbox)
+  assert.deepEqual(changed.inbox.filter(m=>m.planUpdate).map(m=>m.day),[14,10])
+  assert.equal(changed.inbox.filter(m=>m.exhibition).length,1)
+  assert.equal(reviseTraining(changed,10,1,0),changed)
+  assert.equal(reviseTraining({...start,hideTraining:true},10,2,1).inbox,start.inbox)
 })

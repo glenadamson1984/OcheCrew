@@ -5,8 +5,8 @@ import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {draftTraining,validTotal,swapTraining,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
+import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
@@ -921,7 +921,7 @@ game.onclick=e=>{
     case 'swap-drill':{
       const card=e.target.closest('[data-day]')
       if(!card||card.querySelector('#training-options').hidden)return
-      const next=swapTraining(state,Number(card.dataset.day),Number(e.target.dataset.current),Number(e.target.dataset.requested))
+      const next=reviseTraining(state,Number(card.dataset.day),Number(e.target.dataset.current),Number(e.target.dataset.requested))
       if(next===state)return
       saveDecision(next)
       game.querySelector('[data-day] h2').focus()

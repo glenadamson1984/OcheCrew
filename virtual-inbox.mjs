@@ -3,7 +3,7 @@ import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
 import {eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
 import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
-import {trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
+import {swapTraining,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
 // on the result page and enters history once, on Continue.
@@ -233,6 +233,25 @@ export function advanceOpening(state,season,skip=false){
     fixtureKey:[season,0,0].join('-'),
     body:dateLabel(state.matchDay)+' · First to two legs of 501. Choose your base average before entry. '+rivalStyle(rival.name)+' '+rivalry(state,rival.name)}
   return {...state,openingDay:null,plan,inbox:[draw,...state.inbox]}
+}
+
+// Keep one current revision per date, preserving the original briefing and
+// unrelated messages (including exhibitions on the same Saturday).
+export function reviseTraining(state,day,current,requested){
+  const next=swapTraining(state,day,current,requested)
+  const event=state.results.length
+  if(next===state||state.hideTraining||event>=tour.length)return next
+  const fixtureKey=[state.season,event,state.round].join('-')
+  const later=next.plan.slice(1).map(s=>dateLabel(s.day)+' · '+drills[s.id].name)
+  const rival=fixture(event,state.round,state.target)
+  const note={
+    source:'Mick · Manager',day,fixtureKey,drillId:requested,planUpdate:true,
+    title:'Updated plan · '+drills[requested].name,
+    body:trainingBrief(next,requested)+' Still to come · '+later.join('. ')+
+      '. You face '+rival.name+' at the '+tour[event]+' on '+dateLabel(state.matchDay)+'.'
+  }
+  const history=(state.inbox||[]).filter(m=>!(m.planUpdate&&m.day===day&&m.fixtureKey===fixtureKey))
+  return {...next,inbox:[note,...history]}
 }
 
 // Only announce the drill reached by this decision. The order may have
