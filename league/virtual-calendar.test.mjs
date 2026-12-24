@@ -164,3 +164,38 @@ test('a first recorded zero is a benchmark and unmeasured decisions have no comp
   assert.deepEqual(rows.map(r=>r.status),['Self-reported','Skipped','0/10','Today'])
   assert.deepEqual(rows.map(r=>r.comparison),[undefined,undefined,'First recorded score',undefined])
 })
+
+import {focusReason,trainingFocus,trainingBrief,formReport} from '../virtual-calendar.mjs'
+
+test('Mick breaks a tie with equally many recent scores and explains the same choice after reload',()=>{
+  const sessions=[
+    {id:0,score:0},{id:0,score:9},{id:0,score:3},
+    {id:1,score:0},{id:1,choice:'done',score:10},{id:1,choice:'skip',score:9},
+    {id:1,choice:'log',score:3},{id:2,score:4}
+  ]
+  const state={...round,round:1,sessions,result:{event:1,scoring:{visits:8,points:480,high:90}}}
+  const reason=focusReason(state,1)
+  assert.match(reason,/Checkout combinations 12\/20 · Doubles ladder 3\/20/)
+  assert.equal(focusReason(state,0),'')
+  assert.ok(trainingBrief(state,1).includes(reason))
+  assert.equal(trainingFocus(state),1)
+  const report=formReport(state,state.result)
+  assert.equal(report.drillId,1)
+  assert.ok(report.body.includes(reason))
+  assert.equal(scheduleTraining(JSON.parse(JSON.stringify(state))).plan[0].id,1)
+  assert.equal(scheduleTraining({...state,round:2}).plan[0].id,0)
+  const falling=formReport(state,state.result,[{scoring:{visits:5,points:400}}])
+  assert.equal(falling.drillId,2)
+  assert.ok(!falling.body.includes(reason))
+})
+
+test('tied drills ignore older outliers and avoid claiming a difference on sparse or equal totals',()=>{
+  const sets=(...rows)=>({sessions:rows.flatMap((row,id)=>row.map(score=>({id,score})))})
+  const state=sets([0,4,5,2],[10,3,5,2],[10,1,2,2])
+  assert.equal(trainingFocus(state),2)
+  assert.match(focusReason(state,2),/Scoring rhythm 5\/30/)
+  for(const tied of [sets([3],[1,3]),sets([4,3],[4,3])]){
+    assert.equal(trainingFocus(tied),0)
+    assert.equal(focusReason(tied,0),'')
+  }
+})

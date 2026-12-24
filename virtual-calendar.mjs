@@ -31,6 +31,29 @@ export function drillRecord(state,id){
     best:totals.length?totals.reduce((best,n)=>Math.max(best,n)):null}
 }
 
+// Compare equal-sized windows only when the latest measured scores tie.
+function practiceFocus(state){
+  const records=drills.map((_,id)=>({id,recent:scores(state,id).slice(-3)}))
+    .filter(r=>r.recent.length)
+  if(!records.length)return {}
+  const low=Math.min(...records.map(r=>r.recent.at(-1)))
+  const tied=records.filter(r=>r.recent.at(-1)===low)
+  const count=Math.min(...tied.map(r=>r.recent.length))
+  if(tied.length===1||count===1)return {id:tied[0].id,low}
+  const totals=tied.map(r=>r.recent.slice(-count).reduce((sum,n)=>sum+n,0))
+  const least=Math.min(...totals)
+  const id=tied[totals.indexOf(least)].id
+  if(totals.filter(n=>n===least).length>1)return {id,low}
+  const comparison=tied.map((r,i)=>drills[r.id].name+' '+totals[i]+'/'+count*10).join(' · ')
+  return {id,low,reason:'Your lowest recent scores tied at '+low+'/10. Over the last '+count+
+    ' measured sessions each, '+drills[id].name+' had the fewest successes. '+comparison+'.'}
+}
+
+export function focusReason(state,id){
+  const focus=practiceFocus(state)
+  return focus.id===id ? (focus.reason??'') : ''
+}
+
 // Snapshot the scheduled drill in the dated briefing. Later scores or swaps
 // must not rewrite what Mick suggested on that day.
 export function trainingBrief(state,id){
@@ -38,8 +61,9 @@ export function trainingBrief(state,id){
   const last=scores(state,id).at(-1)
   const goal=last===undefined?'Log a score to set your benchmark.':
     'Last measured score · '+last+'/10. '+(last===10?'Try to repeat it.':'Aim for '+(last+1)+'/10.')
+  const reason=focusReason(state,id)
   return 'Optional session · '+drill.name+' · 10 attempts. '+drill.instructions+' '+
-    drill.targets.join(' / ').replace(/\.$/,'')+'. '+goal
+    drill.targets.join(' / ').replace(/\.$/,'')+'. '+goal+(reason?' '+reason:'')
 }
 
 // Use the same evidence as Mick's match review. When a save lacks visit
@@ -47,9 +71,7 @@ export function trainingBrief(state,id){
 export function trainingFocus(state,result,history,fallback=0){
   const review=result&&formReport(state,result,history)
   if(review)return review.drillId
-  const measured=drills.map((_,id)=>scores(state,id).at(-1)??11)
-  const low=Math.min(...measured)
-  return low===11?fallback:measured.indexOf(low)
+  return practiceFocus(state).id??fallback
 }
 
 export function scheduleTraining(state){
@@ -118,9 +140,8 @@ export function formReport(state,r,history=state.history){
     const trend=pace===baseline?'Level with':falling?'Below':'Above'
     body+=' '+trend+' your '+baseline+' average across '+recent.length+' earlier measured '+(recent.length===1?'match':'matches')+'.'
   }
-  const measured=drills.map((_,id)=>scores(state,id).at(-1)??11)
-  const low=Math.min(...measured)
-  const drillId=falling||low===11?2:measured.indexOf(low)
+  const {id,low,reason}=practiceFocus(state)
+  const drillId=falling?2:(id??2)
   const drill=scoringPractice(state)
   const rhythm=current.rhythm
   if(drill&&rhythm?.turns){
@@ -129,8 +150,9 @@ export function formReport(state,r,history=state.history){
   }
   const summary=body
   body+=falling?' Let’s rebuild your scoring rhythm over ten visits.':
-    low===11?' Try ten scoring visits to set a practice benchmark.':
+    low===undefined?' Try ten scoring visits to set a practice benchmark.':
     ' Your latest '+drills[drillId].name.toLowerCase()+' score was '+low+'/10. '+(low===10?'See if you can repeat it.':'Aim for '+(low+1)+'/10 next time.')
+  if(!falling&&reason)body+=' '+reason
   return {body,summary,drillId}
 }
 

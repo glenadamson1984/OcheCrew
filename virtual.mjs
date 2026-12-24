@@ -6,7 +6,7 @@ import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} f
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
+import {focusReason,drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
@@ -113,6 +113,7 @@ function updateTrainingOptions(){
 function trainingCard(session){
   const {day,id}=session
   const drill=drills[id]
+  const reason=focusReason(state,id)
   const history=scores(state,id)
   const previous=history.at(-1)
   const focus=targetAdvice(careerTargets(state,id))
@@ -120,6 +121,7 @@ function trainingCard(session){
     <small>${dateLabel(day)} · Manager Mick</small>
     <h2 tabindex="-1">${drill.name}</h2>
     ${trainingOptions(session)}
+    ${reason?`<p class="focus-reason">${escape(reason)}</p>`:''}
     <p>${previous===undefined?'Let’s set a benchmark before Saturday.':previous===10?'You hit all ten last time. Can you repeat it?':'Last time you got '+previous+'/10. Aim for '+(previous+1)+' today.'}</p>
     ${focus?`<p><b>Mick’s tip</b> · ${escape(focus)}</p>`:''}
     <p>${drill.instructions}</p>
