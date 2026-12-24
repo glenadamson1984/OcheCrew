@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {qualifyingInvitation,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {qualifyingInvitation,trainingSummary,trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -645,4 +645,24 @@ test('first encounters and missing rival scores never imply a scoring comparison
     assert.doesNotMatch(reaction({history},r),/points per visit/)
   }
   assert.doesNotMatch(reaction({history:[r]},{...r,scoring:null}),/points per visit/)
+})
+
+test('training summary compares matching scores across pages and separates participation',()=>{
+  const sessions=Array.from({length:12},(_,day)=>({day,matchDay:20,id:0,choice:'log',score:day%10}))
+  sessions.push({day:12,matchDay:20,id:1,choice:'log',score:0},
+    {day:13,matchDay:20,id:0,choice:'done'},{day:14,matchDay:20,id:1,choice:'skip'})
+  const messages=sessions.map(({day})=>({day,trainingFor:20,title:'Plan',drillId:0})).reverse()
+  messages.unshift({...messages[0],drillId:1},{day:15,trainingFor:20,drillId:0})
+  const state=JSON.parse(JSON.stringify({sessions}))
+  const summary=(filter,query)=>trainingSummary(messages,inboxMatches(messages,filter,query,null,state),trainingIndex(state))
+  assert.deepEqual(summary('training'),[
+    {id:1,measured:1,latest:0,previous:null,best:0,reported:0,skipped:1},
+    {id:0,measured:12,latest:1,previous:0,best:9,reported:1,skipped:0}
+  ])
+  assert.deepEqual(summary('measured','recorded 9/10'),[
+    {id:0,measured:1,latest:9,previous:null,best:9,reported:0,skipped:0}
+  ])
+  assert.deepEqual(summary('training','skipped'),[
+    {id:1,measured:0,latest:null,previous:null,best:null,reported:0,skipped:1}
+  ])
 })

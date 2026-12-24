@@ -5,7 +5,7 @@ import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} 
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {qualifyingInvitation,trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {qualifyingInvitation,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalSample,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
@@ -282,6 +282,7 @@ function inboxView(){
       <label>Search inbox<input id="mail-search" type="search" placeholder="Rival, event or report" autocomplete="off"></label>
     </div>
     <p id="mail-count" role="status"></p>
+    <div id="mail-training"></div>
     <div id="mail-list"></div>
     <button type="button" id="mail-more" hidden>Show older messages</button>`:'<p>Your career invitations and reports will appear here.</p>'}
   </details>`
@@ -293,8 +294,18 @@ function updateInbox(append=false,limit=10){
   const messages=state.inbox
   const current=fixtureMail(state)
   const index=trainingIndex(state)
-  const indices=inboxMatches(messages,game.querySelector('#mail-filter').value,game.querySelector('#mail-search').value,current,state,index)
-  if(!append)list.replaceChildren()
+  const filter=game.querySelector('#mail-filter').value
+  const indices=inboxMatches(messages,filter,game.querySelector('#mail-search').value,current,state,index)
+  if(!append){
+    list.replaceChildren()
+    const groups=['training','measured'].includes(filter)?trainingSummary(messages,indices,index):[]
+    const panel=game.querySelector('#mail-training')
+    const expanded=panel.querySelector('details')?.open
+    panel.innerHTML=groups.length?`<details${expanded?' open':''}><summary>Compare matching drills</summary>
+      ${groups.map(g=>`<p><strong>${drills[g.id].name}</strong> · ${g.measured} measured
+        ${g.measured?`<br>Latest ${g.latest}/10${g.previous===null?'':' · Previous '+g.previous+'/10'} · Best ${g.best}/10`:''}
+        ${filter==='training'?`<br>${g.reported} self-reported · ${g.skipped} skipped`:''}</p>`).join('')}</details>`:''
+  }
   const offset=list.childElementCount
   const {page,total}=inboxPage(indices,Array.from(list.children,el=>Number(el.dataset.message)),limit)
   const html=page.map(i=>{

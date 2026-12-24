@@ -458,3 +458,26 @@ export function inboxMatches(messages,filter='all',query='',current,state={},ind
   })
   return indices
 }
+
+// Training filters return one briefing per session, newest first. Summarise
+// all matches before paging and use the drill actually played after swaps.
+export function trainingSummary(messages,indices,index){
+  const groups=new Map()
+  for(const i of indices){
+    const m=messages[i]
+    const result=index.get(m.trainingFor+'-'+m.day)
+    if(!result)continue
+    const {id,score,choice}=result.record
+    if(!result.measured&&choice!=='done'&&choice!=='skip')continue
+    const group=groups.get(id)||{id,measured:0,latest:null,previous:null,best:null,reported:0,skipped:0}
+    if(result.measured){
+      if(group.measured===0)group.latest=score
+      if(group.measured===1)group.previous=score
+      group.best=Math.max(group.best??0,score)
+      group.measured++
+    }else if(choice==='done')group.reported++
+    else group.skipped++
+    groups.set(id,group)
+  }
+  return [...groups.values()]
+}
