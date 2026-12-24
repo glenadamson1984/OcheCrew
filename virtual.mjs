@@ -8,7 +8,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory} from './virtual-game.mjs'
+import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -434,6 +434,27 @@ function openingCard(){
     ${state.hideTraining?'':button('direct','Skip to match')}
   </section>`
 }
+function quickCard({start,goal,average,legs,wins}){
+  const visits=legs.reduce((sum,l)=>sum+l.visits,0)
+  const points=legs.reduce((sum,l)=>sum+l.points,0)
+  const best=Math.max(...legs.map(l=>l.high))
+  const complete=legs.length===wins[0]+wins[1]
+  return `<div class="quick-card">
+    <small>${Number(start)} · First to ${Number(goal)} · CPU target ${Number(average)}</small>
+    ${complete&&visits?`<p>Your scoring · ${(points/visits).toFixed(1)} per visit · Best ${best}</p>`:!complete?'<p>Earlier legs unavailable in this save.</p>':''}
+    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':'CPU'}</b>Checkout ${Number(l.finish)}</div>`).join('')}
+  </div>`
+}
+
+function recentQuick(){
+  const cards=state.quickHistory||[]
+  if(!cards.length)return ''
+  return `<section class="cup-entry quick-history"><small>Last 10 Quick Matches · This browser</small>
+    ${cards.map((card,i)=>`<details><summary>${i===0?'Latest · ':''}You ${escape(card.wins.join('–'))} CPU · ${Number(card.start)} game</summary>
+      ${quickCard(card)}</details>`).join('')}
+  </section>`
+}
+
 function home(){
   const fee=entryCost(state)
   const session=state.plan?.[0]
@@ -453,6 +474,7 @@ function home(){
     <div class="fields">${select('start','Game',[301,501],state.start)}${select('goal','First to (legs)',[1,2,3,5],state.goal)}</div>
     <p>Straight in · Double out<br>You start, then alternate each leg.</p>
     ${button('quick','Start quick match',true)}
+    ${recentQuick()}
     <div class="cup-entry"><small>Standalone knockout</small><h2>${cupLink}</h2>
     <p>Choose a 4, 8 or 16-player draw or resume your saved bracket.</p></div>
     <div class="cup-entry"><small>Full season</small><h2>${leagueLink}</h2>
@@ -566,6 +588,7 @@ function summary(r){
     ${career&&r.award?drawView({season:state.season,event:r.event}):''}
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
+    ${!careerMode&&r.card?quickCard(r.card):''}
     ${button('home',label,true)}
     ${matchReview(form)}
     ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
@@ -740,7 +763,7 @@ game.onclick=e=>{
       if(m?.pro){save(settlePro(state));break}
       if(leagueMode){save(confirmWeek(state));break}
       if(cupMode){save(confirmTie(state));break}
-      const next=settleBudget(state)
+      const next=careerMode?settleBudget(state):confirmQuick(state)
       if(next.result?.event!==undefined){
         next.result.unlocks=newlyEarned(state,next)
       }

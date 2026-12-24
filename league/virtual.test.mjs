@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cpu,nextLeg,play,settle,fixture,legHistory} from '../virtual-game.mjs'
+import {cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
 import {visit} from '../score.mjs'
 
 test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
@@ -76,4 +76,31 @@ test('undo removes both visits from history and a fresh leg starts empty',()=>{
   const played=play(m,'100')
   assert.deepEqual(legHistory(played)[1],{player:true,points:100,left:401})
   assert.deepEqual(legHistory({...played,board:played.previous}),[])
+})
+
+test('Quick Match retains confirmed legs across reload and changes of throw',()=>{
+  const match={name:'CPU',career:false,start:301,goal:2,average:45,wins:[0,0],human:0,
+    board:{left:[0,241],visits:[180,60,121]}}
+  const first=JSON.parse(JSON.stringify(confirmQuick({match,results:[2]})))
+  assert.equal(first.quickHistory,undefined)
+  assert.equal(confirmQuick(first),first)
+  const second=confirmQuick({...first,match:{...first.match,board:{left:[0,201],visits:[180,100,121]}}})
+  const done=confirmQuick({...second,match:{...second.match,board:{left:[0,241],visits:[170,60,131]}}})
+  assert.deepEqual(done.results,[2])
+  assert.deepEqual(done.quickHistory,[done.result.card])
+  assert.deepEqual(done.result.card.wins,[2,1])
+  assert.deepEqual(done.result.card.legs.map(l=>[l.won,l.points,l.visits,l.high,l.finish]),
+    [[true,301,2,180,121],[false,100,1,100,121],[true,301,2,170,131]])
+  assert.equal(confirmQuick(done),done)
+})
+
+test('Quick Match keeps ten recent cards and leaves missing legacy legs absent',()=>{
+  const match={career:false,start:301,goal:2,average:45,wins:[0,1],human:1,
+    board:{left:[0,201],visits:[180,100,121]}}
+  const done=confirmQuick({match,quickHistory:Array.from({length:10},(_,i)=>i)})
+  assert.equal(done.quickHistory.length,10)
+  assert.equal(done.quickHistory.at(-1),8)
+  assert.deepEqual(done.result.card.legs.map(l=>l.number),[2])
+  const pub={match:{...match,pub:1}}
+  assert.equal(confirmQuick(pub),pub)
 })

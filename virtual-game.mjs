@@ -119,3 +119,24 @@ export function legHistory({board,human}){
   }
   return rows
 }
+
+// Compact scorecards for standalone Quick Match only. Older saves may start mid-match.
+export function confirmQuick(state){
+  const m=state.match
+  if(!m||m.career!==false||m.pub||m.pro||!m.board.left.includes(0))return state
+  const next=settle(state)
+  const {start,goal,average,human,board}=m
+  const visits=board.visits.filter((_,i)=>i%2===human)
+  const leg={
+    number:m.wins[0]+m.wins[1]+1,
+    won:board.left[human]===0,
+    finish:board.visits.at(-1),
+    points:visits.reduce((total,n)=>total+n,0),
+    visits:visits.length,
+    high:visits.reduce((best,n)=>Math.max(best,n),0)
+  }
+  const legs=[...(m.quickLegs||[]),leg]
+  if(next.match)return {...next,match:{...next.match,quickLegs:legs}}
+  const card={start,goal,average,wins:next.result.wins,legs}
+  return {...next,result:{...next.result,card},quickHistory:[card,...(state.quickHistory||[])].slice(0,10)}
+}
