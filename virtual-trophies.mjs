@@ -22,6 +22,24 @@ function proHonours(games){
   return {card,masters,worlds,prizes}
 }
 
+// Count recorded matches only. Placings alone cannot tell us how many
+// visits were thrown, and short legs must not outweigh longer ones.
+function matchRecord(){
+  return {won:0,lost:0,measured:0,visits:0,points:0,high:0}
+}
+
+function includeMatch(record,game){
+  if(typeof game.won!=='boolean')return
+  if(game.won)record.won++
+  else record.lost++
+  const s=game.scoring
+  if(!Number.isInteger(s?.visits)||s.visits<=0||!Number.isFinite(s.points)||!Number.isFinite(s.high))return
+  record.measured++
+  record.visits+=s.visits
+  record.points+=s.points
+  record.high=Math.max(record.high,s.high)
+}
+
 // One result per city per season. The inbox can cover only part of an old
 // season, so reconstruct known payouts without inventing missing results.
 export function cabinet(state){
@@ -45,12 +63,20 @@ export function cabinet(state){
     proGames.set(g.id??g,g)
   }
   const proHistory=[...proGames.values()]
+  const matches=[...games.values()]
+  const record=matchRecord()
+  const bySeason=new Map()
+  for(const game of [...matches,...proHistory]){
+    if(!bySeason.has(game.season))bySeason.set(game.season,matchRecord())
+    includeMatch(record,game)
+    includeMatch(bySeason.get(game.season),game)
+  }
   const seasons=Array.from(records,([season,results])=>({
+    record:bySeason.get(season)||matchRecord(),
     season,results,pro:proHonours(proHistory.filter(g=>g.season===season)),
     earnings:results.reduce((sum,r)=>sum+prizes[r],0),
     wins:results.filter(r=>r===3).length
   })).sort((a,b)=>b.season-a.season)
-  const matches=[...games.values()]
   const titles=Number(state.titles)||0
   const events=seasons.flatMap(s=>s.results)
   const partial=events.length<tour.length*(state.season-1)+state.results.length
@@ -60,9 +86,9 @@ export function cabinet(state){
   }),{card:false,masters:0,worlds:0,prizes:0})
   const badges=[
     ['Opening shot','Win a career match',titles>0||state.round>0||events.some(n=>n>0)||matches.some(m=>m.won)],
-    ['Last leg nerve','Win a recorded decider 2–1',matches.some(m=>m.won&&m.wins[1]===1)],
+    ['Last leg nerve','Win a recorded decider 2–1',matches.some(m=>m.won&&m.wins?.[1]===1)],
     ['Silverware','Win a tour title',titles>0],
-    ['Clean finish','Win a recorded final 2–0',matches.some(m=>m.round===2&&m.won&&m.wins[1]===0)],
+    ['Clean finish','Win a recorded final 2–0',matches.some(m=>m.round===2&&m.won&&m.wins?.[1]===0)],
     ['Tour regular','Finish all four events in a season',seasons.some(s=>s.results.filter(Number.isInteger).length===tour.length)],
     ['Grand sweep','Win all four titles in one season',seasons.some(s=>s.wins===tour.length)],
     ['Tour card','Win two matches in one Qualifying School trial',pro.card],
@@ -70,7 +96,7 @@ export function cabinet(state){
     ['World champion','Win the World Championship final',pro.worlds>0],
     ['Back on top','Win the world title in two different seasons',seasons.filter(s=>s.pro.worlds>0).length>=2]
   ].map(([name,rule,earned])=>({name,rule,earned}))
-  return {seasons,earnings,titles,partial,badges,pro,proHistory}
+  return {seasons,earnings,titles,partial,badges,pro,proHistory,record}
 }
 
 export function newlyEarned(before,after){

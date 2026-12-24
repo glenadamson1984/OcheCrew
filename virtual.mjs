@@ -243,8 +243,14 @@ function rankingView(){
     </details>`).join('')}
   </dialog>`
 }
+function recordView({won,lost,visits,points,high,measured}){
+  if(!won&&!lost)return '<p>No matches recorded yet.</p>'
+  return `<p class="match-record"><b>${won} won · ${lost} lost</b><br>
+    ${visits?`${(points/visits).toFixed(1)} points per visit · Best visit ${high}<br>
+    Scoring recorded in ${measured} of ${won+lost} matches · ${visits} visits`:'No visit scores recorded.'}</p>`
+}
 function trophyRoom(){
-  const {seasons,earnings,titles,partial,badges,pro,proHistory}=cabinet(state)
+  const {seasons,earnings,titles,partial,badges,pro,proHistory,record}=cabinet(state)
   const labels=['Last 8','Last 4','Runner-up','Winner']
   return `<dialog id="trophies" aria-labelledby="room-title">
     <div class="row"><h2 id="room-title">Trophy Room</h2>${button('close-room','Close')}</div>
@@ -258,6 +264,9 @@ function trophyRoom(){
     <p>Professional prizes · ${euros(pro.prizes)}</p>
     <p>Gross tournament prizes exclude local side matches and entry fees. Only Irish Tour events count towards World Rankings. Virtual funds have no cash value.</p>
     ${partial?'<p>Some older results are missing. Your lifetime title count is preserved. Earnings cover recorded events only.</p>':''}
+    <h3>Career match record</h3>
+    ${recordView(record)}
+    <p>Recorded Irish Tour, Qualifying School and professional matches only. Open a season below to compare results.</p>
     <h3>Badges · ${badges.filter(b=>b.earned).length} of ${badges.length}</h3>
     <div class="medals">${badges.map(b=>`<div class="${b.earned?'earned':''}">
       <small>${b.earned?'★ Earned':'Locked'}</small><b>${b.name}</b><p>${b.rule}</p></div>`).join('')}</div>
@@ -265,6 +274,7 @@ function trophyRoom(){
     <h3>Season history</h3>
     ${seasons.map(s=>`<details ${s.season===state.season?'open':''}>
       <summary>Season ${s.season} · ${s.wins+s.pro.masters+s.pro.worlds} titles · ${euros(s.earnings+s.pro.prizes)}</summary>
+      ${recordView(s.record)}
       ${s.pro.card?`<p>Tour card earned · Masters wins ${s.pro.masters} · World titles ${s.pro.worlds} · ${euros(s.pro.prizes)} professional prizes</p>`:''}
       ${tour.map((city,i)=>{
         const place=s.results[i]

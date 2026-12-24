@@ -63,3 +63,27 @@ test('qualifying wins in different trials do not earn a card',()=>{
   assert.equal(cabinet({...fresh,proHistory}).pro.card,false)
   assert.equal(cabinet({...fresh,proHistory:[...proHistory,{season:1,stage:1,won:true}]}).pro.card,true)
 })
+
+test('career and season records weight visits, count zero scores and deduplicate confirmed results',()=>{
+  const win={season:1,event:0,round:0,won:true,wins:[2,0],scoring:{visits:6,points:1002,high:180}}
+  const qualifier={season:1,id:'pro-1-0',stage:0,won:false,scoring:{visits:4,points:0,high:0}}
+  const loss={season:2,event:0,round:0,won:false,wins:[1,2],award:100}
+  const state={...fresh,season:2,archives:{1:[1,0,0,0]},results:[0],
+    history:[win,win,loss],result:loss,proHistory:[qualifier,qualifier]}
+  const room=cabinet(JSON.parse(JSON.stringify(state)))
+  assert.deepEqual(room.record,{won:1,lost:2,measured:2,visits:10,points:1002,high:180})
+  assert.equal(room.seasons[0].record.measured,0)
+  assert.equal(room.seasons[0].record.lost,1)
+  assert.equal(room.seasons[1].record.points/room.seasons[1].record.visits,100.2)
+  assert.equal(room.seasons[1].record.lost,1)
+})
+
+test('an Irish Tour result counts once before and after Continue and local games are excluded',()=>{
+  const result={event:0,round:0,name:'Rory Flint',won:true,wins:[2,1],award:0}
+  const s={...fresh,round:1,result}
+  assert.equal(cabinet(s).record.won,1)
+  const next=continueTour(s)
+  assert.deepEqual(cabinet(next).record,cabinet(s).record)
+  assert.equal(cabinet({...next,result:{pub:true,won:true}}).record.won,1)
+  assert.equal(cabinet({...fresh,results:[3]}).record.won,0)
+})
