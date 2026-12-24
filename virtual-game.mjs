@@ -28,6 +28,26 @@ export function rivalStyle(name){
   return profiles.get(name)?.style||''
 }
 
+// Callers supply only confirmed meetings with this rival, in play order.
+// Sum visits before rounding so short matches carry their actual weight.
+export function rivalScoring(games,result){
+  const valid=s=>Number.isSafeInteger(s?.visits)&&s.visits>0&&
+    Number.isSafeInteger(s.points)&&s.points>=0&&s.points<=180*s.visits
+  const recent=games.map(g=>g.scoring).filter(valid).slice(-3)
+  if(!recent.length)return ''
+  const visits=recent.reduce((sum,s)=>sum+s.visits,0)
+  const points=recent.reduce((sum,s)=>sum+s.points,0)
+  const average=(points/visits).toFixed(1)
+  const span=recent.length===1?'last measured meeting':'last '+recent.length+' measured meetings'
+  if(!result)return 'You averaged '+average+' points per visit across '+visits+
+    (visits===1?' visit':' visits')+' in your '+span+' with this rival.'
+  if(!valid(result.scoring))return ''
+  const current=(result.scoring.points/result.scoring.visits).toFixed(1)
+  const trend=current===average?'level with':Number(current)>Number(average)?'above':'below'
+  return 'You averaged '+current+' points per visit, '+trend+' your '+average+
+    ' average from your '+span+' with '+result.name+'.'
+}
+
 export function fixture(event, round, target) {
   return {
     name:rivals[(event*2+round)%rivals.length],

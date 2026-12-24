@@ -2,7 +2,7 @@ import {careerTargets,sessionScore,targetAdvice} from './guided-drills.mjs'
 import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
 import {openingPairs,opponentPreview,eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
-import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
+import {rivalScoring,tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
 import {drillRecord,measuredSession,swapTraining,trainingFocus,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
@@ -26,11 +26,15 @@ export function rivalry(state,name){
   if(close.length>=2)notes.push(close.length+' meetings went to a deciding leg.')
   const finals=games.filter(g=>g.round===2)
   if(finals.length)notes.push('Finals won against each other · You '+finals.filter(g=>g.won).length+' · '+name+' '+finals.filter(g=>!g.won).length+'.')
-  return notes.join(' ')
+  return [...notes,rivalScoring(games)].filter(Boolean).join(' ')
 }
 
 export function reaction(state,r){
   const games=meetings(state,r.name)
+  return [rivalVerdict(games,r),rivalScoring(games,r)].filter(Boolean).join(' ')
+}
+
+function rivalVerdict(games,r){
   const last=games.at(-1)
   const finals=games.filter(g=>g.round===2)
   const run=games.length-1-games.findLastIndex(g=>g.won===r.won)

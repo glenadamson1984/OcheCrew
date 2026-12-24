@@ -1,6 +1,6 @@
 import {newlyEarned} from './virtual-trophies.mjs'
 import {dateLabel,trainingBrief,trainingFocus,formReport} from './virtual-calendar.mjs'
-import {tour,nextLeg,settle,rivalStyle} from './virtual-game.mjs'
+import {rivalScoring,tour,nextLeg,settle,rivalStyle} from './virtual-game.mjs'
 import {post} from './virtual-budget.mjs'
 
 const stages=[
@@ -31,14 +31,15 @@ export function proScout(state,name){
   if(run>=2)notes.push((last.won?'You have':name+' has')+' won the last '+run+' meetings.')
   const close=games.filter(g=>g.wins?.length===2&&Math.min(...g.wins)>0&&Math.abs(g.wins[0]-g.wins[1])===1)
   if(close.length)notes.push('Matches settled in a deciding leg · '+close.length+'.')
-  return notes.join(' ')
+  return [...notes,rivalScoring(games)].filter(Boolean).join(' ')
 }
 
 function proReaction(state,result){
   const games=meetings(state,result.name)
   const last=games.at(-1)
   const wins=games.filter(g=>g.won).length+Number(result.won)
-  const record=' Head-to-head · You '+wins+'–'+(games.length+1-wins)+' '+result.name+'.'
+  const scoring=rivalScoring(games,result)
+  const record=' Head-to-head · You '+wins+'–'+(games.length+1-wins)+' '+result.name+'.'+(scoring?' '+scoring:'')
   if(!last)return ' First recorded meeting.'+record
   const run=games.length-1-games.findLastIndex(g=>g.won===result.won)
   if(result.stage===5&&last.stage===5&&last.won!==result.won){

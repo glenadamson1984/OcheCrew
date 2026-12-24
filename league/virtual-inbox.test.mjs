@@ -617,3 +617,32 @@ test('tour completion invites once on the result date and waits for a qualifying
     assert.equal(preparePro(later,preview.proNext),later)
   }
 })
+
+test('rival scoring weights the last three measured meetings and excludes the pending result',()=>{
+  const name='Rory Flint'
+  const game=(points,visits)=>({name,won:false,scoring:{points,visits}})
+  const state={season:3,round:1,matchDay:7,target:50,results:[],
+    history:[game(180,1),game(0,2),game(200,4),game(400,4),
+      {...game(180,1),name:'Nina Bell'},game(181,1),game(50,0),{name,won:true}],
+    result:{...game(350,5),won:true,event:0,round:0,wins:[2,0],award:0}}
+  const before=structuredClone(state)
+  assert.match(rivalry(state,name),/60.0 points per visit across 10 visits in your last 3 measured meetings/)
+  const note=reaction(state,state.result)
+  assert.match(note,/70.0 points per visit, above your 60.0 average/)
+  const next=JSON.parse(JSON.stringify(continueTour(state)))
+  assert.ok(next.inbox.find(m=>m.source==='Virtual News').body.includes(note))
+  assert.equal(continueTour(next),next)
+  assert.deepEqual(state,before)
+  assert.match(rivalry(next,name),/73.1 points per visit across 13 visits/)
+  assert.match(reaction(state,{...state.result,scoring:{points:0,visits:3}}),/0.0 points per visit, below/)
+  assert.match(reaction(state,{...state.result,scoring:{points:120,visits:2}}),/level with/)
+})
+
+test('first encounters and missing rival scores never imply a scoring comparison',()=>{
+  const r={name:'Nina Bell',won:true,wins:[2,1],scoring:{points:501,visits:7}}
+  for(const history of [[],[{name:r.name,won:true}],[{...r,scoring:{points:-1,visits:3}}]]){
+    assert.doesNotMatch(rivalry({history},r.name),/points per visit/)
+    assert.doesNotMatch(reaction({history},r),/points per visit/)
+  }
+  assert.doesNotMatch(reaction({history:[r]},{...r,scoring:null}),/points per visit/)
+})
