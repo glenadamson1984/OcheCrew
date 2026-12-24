@@ -217,3 +217,19 @@ test('the intervening Saturday delivers one identical exhibition for every train
   }
   assert.equal(updates(continueTour({...first,hideTraining:true})).length,0)
 })
+
+test('exhibition news tracks the upcoming rival even in defeat and distinguishes comebacks from deciders',()=>{
+  const story=season=>continueTour({...first,season,target:50,matchDay:7,round:0,results:[0],hideTraining:true,
+    result:{...first.result,won:false,wins:[0,2],award:100}}).inbox.find(m=>m.exhibition)
+  const sweep=story(1)
+  assert.match(sweep.body,/Finn Lake beat Max Vale 2–0/)
+  assert.match(sweep.body,/Finn Lake checked out 50 with Max Vale on 30/)
+  assert.match(sweep.body,/Finn Lake averaged 50.1 points per visit across 20 visits, with a best of 127/)
+  const comeback=story(2)
+  assert.match(comeback.title,/Rory Flint rallies from a leg down/)
+  assert.match(comeback.body,/Rory Flint beat Finn Lake 2–1/)
+  assert.match(comeback.body,/Finn Lake averaged 53.8 points per visit across 23 visits, with a best of 83/)
+  assert.match(story(3).title,/Finn Lake takes the deciding leg/)
+  assert.match(story(4).title,/Finn Lake upsets Sam Quinn/)
+  assert.deepEqual(inboxMatches([sweep,comeback],'news','Finn Lake checked out 153'),[1])
+})

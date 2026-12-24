@@ -85,13 +85,24 @@ function exhibition(state,event,day){
   const players=[upcoming.name,opponent]
   const pace=[upcoming.average,upcoming.average+(random()<0.5?-5:5)]
   const wins=[0,0]
+  // Follow the next rival (side zero) even when the throw alternates.
+  // Observe the existing simulation without taking any extra random draws.
+  let points=0,visits=0,high=0
+  const finishes=[]
   const opening=Math.floor(random()*2)
   while(!wins.includes(2)){
     const left=[501,501]
     let turn=(opening+wins[0]+wins[1])%2
     for(let visit=0;visit<500;visit++){
-      left[turn]-=cpu(left[turn],pace[turn],random,players[turn])
+      const score=cpu(left[turn],pace[turn],random,players[turn])
+      if(turn===0){
+        visits++
+        points+=score
+        high=Math.max(high,score)
+      }
+      left[turn]-=score
       if(!left[turn]){
+        finishes.push({side:turn,score,left:left[1-turn]})
         wins[turn]++
         break
       }
@@ -102,11 +113,16 @@ function exhibition(state,event,day){
   const winner=wins.indexOf(2)
   const loser=1-winner
   const upset=pace[winner]<pace[loser]
-  const title=upset?players[winner]+' upsets '+players[loser]:
+  const comeback=finishes[0].side!==winner
+  const last=finishes.at(-1)
+  const title=comeback?players[winner]+' rallies from a leg down':
+    upset?players[winner]+' upsets '+players[loser]:
     wins[loser]?players[winner]+' takes the deciding leg':players[winner]+' wins in straight legs'
   return {source:'Virtual News',title,day,exhibition:true,fixtureKey:[state.season,event,0].join('-'),
     body:'Simulated exhibition · '+players[winner]+' beat '+players[loser]+' 2–'+wins[loser]+
-      ' in a non-ranking 501 match. You face '+upcoming.name+' at the '+tour[event]+' on '+dateLabel(state.matchDay)+'.'}
+      ' in a non-ranking 501 match. '+players[winner]+' checked out '+last.score+
+      ' with '+players[loser]+' on '+last.left+'. '+upcoming.name+' averaged '+(points/visits).toFixed(1)+
+      ' points per visit across '+visits+' visits, with a best of '+high+'. You face '+upcoming.name+' at the '+tour[event]+' on '+dateLabel(state.matchDay)+'.'}
 }
 
 function worldUpdate(fromDay,next){
