@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {practiceRival,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
+import {practiceForm,practiceRival,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
 import {visit} from '../score.mjs'
 
 test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
@@ -126,4 +126,29 @@ test('501 rehearsal uses the rival profile and only writes a practice scorecard'
     assert.deepEqual(state.results,[])
     assert.equal(confirmQuick(state),state)
   }
+})
+
+test('practice form separates opponents and targets and weights scoring by visits',()=>{
+  const card=(points,visits,rival='Nina Bell',average=50)=>({
+    start:501,goal:1,average,rival,legs:[{points,visits,won:points===501}]
+  })
+  const cards=[card(501,3),card(501,5,'Rory Flint'),card(501,4,'Nina Bell',60),
+    {...card(501,6),rival:undefined},card(0,0),card(0,7)]
+  const before=JSON.stringify(cards)
+  assert.deepEqual(practiceForm(cards,50,'Nina Bell'),{
+    count:2,wins:1,best:3,average:'50.1',trend:['0.0','167.0']
+  })
+  assert.equal(practiceForm(cards,50).best,6)
+  assert.equal(practiceForm(cards,60,'Nina Bell').best,4)
+  assert.equal(practiceForm(cards,60),null)
+  assert.equal(JSON.stringify(cards),before)
+})
+
+test('practice form keeps only recent comparable legs and never invents a win',()=>{
+  const cards=Array.from({length:11},(_,i)=>({start:501,goal:1,average:40,
+    legs:[{points:i===10?501:100-i,visits:5,won:i===10}]}))
+  const form=practiceForm(cards,40)
+  assert.equal(form.count,10)
+  assert.equal(form.best,null)
+  assert.deepEqual(form.trend,['19.2','19.4','19.6','19.8','20.0'])
 })

@@ -8,7 +8,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -561,23 +561,27 @@ function recentQuick(){
 }
 
 const practiceReturn='<a href="/darts-practice.html?from=practice501#standalone">Guided drills</a> · <a href="/virtual.html?mode=career">Return to Career Mode</a>'
+function practiceComparison(average,rival){
+  const form=practiceForm(state.quickHistory||[],average,rival)
+  const opponent=escape(rival||'CPU')+' '+Number(average)
+  if(!form)return `<p>No recent practice legs against ${opponent}. Play one to set a benchmark.</p>`
+  const {wins,count,best,trend}=form
+  return `<p>Against ${opponent} · ${wins} win${wins===1?'':'s'} in ${count} recent leg${count===1?'':'s'}${best?' · Best win in '+best+' visits':''}</p>
+    <p>Your average · ${form.average} points per visit</p>
+    ${trend.length>1?`<p>Last ${trend.length} leg averages · Oldest first<br>${trend.join(' → ')}</p>`:''}`
+}
 function practiceView(){
-  const cards=state.quickHistory||[]
   const result=state.result
-  const latest=cards[0]
-  const comparable=cards.filter(c=>c.average===latest?.average&&c.rival===latest?.rival)
-  const wins=comparable.filter(c=>c.wins[0]===1)
-  const best=wins.length?Math.min(...wins.map(c=>c.legs[0].visits)):null
   return `<section class="match panel">
     <small>Train · Competitive 501</small>
-    <h1>${result?(result.won?'Leg won':'CPU wins'):'Race to zero'}</h1>
-    ${latest?`<p>Against ${escape(latest.rival||'CPU')} ${Number(latest.average)} · ${wins.length} win${wins.length===1?'':'s'} in ${comparable.length} recent leg${comparable.length===1?'':'s'}${best?' · Best win in '+best+' visits':''}</p>`:''}
+    <h1>${result?(result.won?'Last leg won':'Last leg lost'):'Race to zero'}</h1>
     ${result?quickCard(result.card):'<p>One leg of 501. You throw first. Finish on a double or bull before the CPU checks out.</p>'}
     ${rehearsal?`<h2>${escape(rehearsal.name)} · Target ${rehearsal.average}</h2>
       <p>${escape(rivalStyle(rehearsal.name))}</p>
       ${button('practice-leg','Play practice leg against '+escape(rehearsal.name),true)}
       <a href="/virtual.html?mode=practice501">Choose a different CPU average</a>`:
       slider('pace','CPU average',state.quick)+button('practice-leg',result?'Play another leg':'Start practice leg',true)}
+    <div id="practice-form" role="status">${practiceComparison(rehearsal?.average??state.quick,rehearsal?.name)}</div>
     <p>Practice only · Your last ten legs stay in this browser. Career and Quick Match saves stay separate.</p>
     <div>${practiceReturn}</div>
     ${recentQuick()}
@@ -789,6 +793,9 @@ function score(raw,zero=false){
 }
 game.oninput=e=>{
   if(e.target.id==='mail-search')updateInbox()
+  if(practice501&&e.target.id==='pace'){
+    game.querySelector('#practice-form').innerHTML=practiceComparison(e.target.valueAsNumber)
+  }
   if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
 }
 game.onchange=e=>{

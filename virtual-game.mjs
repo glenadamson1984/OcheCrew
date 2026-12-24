@@ -153,3 +153,23 @@ export function confirmQuick(state){
   const card={start,goal,average,wins:next.result.wins,legs,...(m.rehearsal?{rival:m.name}:{})}
   return {...next,result:{...next.result,card},quickHistory:[card,...(state.quickHistory||[])].slice(0,10)}
 }
+
+// Practice history is newest first. A named rival has a different playing
+// style from the generic CPU, even at the same target average.
+export function practiceForm(cards,average,rival){
+  const legs=cards.slice(0,10)
+    .filter(c=>c.start===501&&c.goal===1&&c.average===average&&c.rival===rival)
+    .map(c=>c.legs?.[0])
+    .filter(l=>typeof l?.won==='boolean'&&Number.isInteger(l.visits)&&l.visits>0&&
+      Number.isInteger(l.points)&&l.points>=0&&l.points<=501)
+  if(!legs.length)return null
+  const wins=legs.filter(l=>l.won)
+  const points=legs.reduce((sum,l)=>sum+l.points,0)
+  const visits=legs.reduce((sum,l)=>sum+l.visits,0)
+  return {
+    wins:wins.length,count:legs.length,
+    best:wins.length?Math.min(...wins.map(l=>l.visits)):null,
+    average:(points/visits).toFixed(1),
+    trend:legs.slice(0,5).reverse().map(l=>(l.points/l.visits).toFixed(1))
+  }
+}
