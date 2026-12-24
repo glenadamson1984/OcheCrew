@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {opponentPreview,finalistRoute,eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
-import {fixture,prizes} from '../virtual-game.mjs'
+import {openingPairs,opponentPreview,finalistRoute,eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
+import {settle,fixture,prizes} from '../virtual-game.mjs'
 
 test('all draws pay the correct prize pool and honour actual head-to-head wins and losses',()=>{
   for(let season=1;season<=12;season++)for(let event=0;event<4;event++)for(let place=0;place<4;place++){
@@ -188,5 +188,32 @@ test('semi-final preview preserves all four opening ties through elimination or 
       assert.equal(awards[draw[2][0].winner],prizes[3])
       assert.deepEqual(rankings({...end,history:[]}).events[0].awards,eventPayouts(season,event,place))
     }
+  }
+})
+
+test('published quarter-finals survive an opening loss, reload and archive without repricing older draws',()=>{
+  for(let season=1;season<=12;season++)for(let event=0;event<4;event++){
+    const pairs=openingPairs(season,event)
+    assert.equal(new Set(pairs.flat()).size,8)
+    const match={career:true,name:fixture(event,0,50).name,goal:2,wins:[1,1],human:0,
+      board:{left:[200,0],visits:[100,180,100,180,101,141]}}
+    const end=settle({season,round:0,results:Array(event).fill(0),target:50,match,matchDay:7})
+    const draw=eventDraw(end,season,event,0)
+    assert.equal(draw[0][0].score,'2–1')
+    for(const [i,tie] of draw[0].entries()){
+      assert.deepEqual([tie.winner,tie.loser].sort(),[...pairs[i]].sort())
+      const semi=draw[1][Math.floor(i/2)]
+      assert.ok([semi.winner,semi.loser].includes(tie.winner))
+    }
+    const saved=JSON.parse(JSON.stringify(continueTour(end)))
+    const archived={...saved,season:season+1,results:[],archives:{[season]:saved.results}}
+    for(const state of [end,saved,archived]){
+      assert.deepEqual(eventDraw(state,season,event,0),draw)
+      const awards=rankings(state).events[0].awards
+      for(const [i,ties] of draw.entries())for(const t of ties)assert.equal(awards[t.loser],prizes[i])
+      assert.equal(awards[draw[2][0].winner],prizes[3])
+    }
+    delete end.result.fixedDraw
+    assert.deepEqual(rankings(end).events[0].awards,eventPayouts(season,event,0))
   }
 })

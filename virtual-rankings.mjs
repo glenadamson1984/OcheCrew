@@ -29,7 +29,46 @@ function fixedDraw(state,season,event,round=1){
   return state.history?.some(g=>g.season===season&&g.event===event&&g.round===round&&g.won&&g.fixedDraw)
 }
 
+// Pair order determines the two halves. Alphabetise each rival pair so
+// the order of names doesn't give away the simulated winner.
+export function openingPairs(season,event){
+  const [quarter]=eventDraw({},season,event,3)
+  return quarter.map(t=>t.simulated?[t.winner,t.loser].sort():['You',t.loser])
+}
+
+function openingLoss(state,season,event){
+  const pending=state.season===season&&state.result?.event===event?state.result:null
+  const game=pending||state.history?.find(g=>g.season===season&&g.event===event&&g.round===0)
+  return game?.fixedDraw&&game.round===0&&game.won===false?game:null
+}
+
+// After a first-round exit, finish the published bracket. Derive the prize
+// table from these same ties so the draw and rankings cannot disagree.
+function finishDraw(season,event,loss){
+  const [quarter]=eventDraw({},season,event,3)
+  const {wins,scoring}=loss
+  quarter[0]={winner:quarter[0].loser,loser:'You',simulated:false,
+    score:wins?.length===2?wins[1]+'–'+wins[0]:null,
+    average:scoring?.visits>0&&Number.isFinite(scoring.points)?(scoring.points/scoring.visits).toFixed(1):null}
+  function play(a,b,slot){
+    const seed=season*37+event*17+slot*11+rivals.indexOf(a)*7+rivals.indexOf(b)
+    const [winner,loser]=seed%5<3?[a,b]:[b,a]
+    return {winner,loser,simulated:true,score:seed%3?'2–1':'2–0'}
+  }
+  const [a,b,c,d]=quarter.map(t=>t.winner)
+  const semi=[play(a,b,0),play(c,d,1)]
+  return [quarter,semi,[play(semi[0].winner,semi[1].winner,2)]]
+}
+
 function drawAwards(state,season,event,place){
+  const loss=place===0&&openingLoss(state,season,event)
+  if(loss){
+    const draw=finishDraw(season,event,loss)
+    const awards={}
+    draw.forEach((ties,i)=>ties.forEach(t=>awards[t.loser]=prizes[i]))
+    awards[draw[2][0].winner]=prizes[3]
+    return awards
+  }
   if(place===1&&fixedDraw(state,season,event,0)){
     // The same four quarter-final winners advance regardless of the player's
     // semi-final result. Simulate the title only after the player goes out.
@@ -129,6 +168,8 @@ function rankingUpdate(rows,player,recent,partial){
 // Build the draw backwards from the existing prize allocation. Pair each
 // winner with a loser from that round, reserving the player's actual route.
 export function eventDraw(state,season,event,place){
+  const loss=place===0&&openingLoss(state,season,event)
+  if(loss)return finishDraw(season,event,loss)
   const fixedSemi=place===1&&fixedDraw(state,season,event,0)
   const awards=drawAwards(state,season,event,place)
   const byPlace=i=>Object.keys(awards).filter(name=>awards[name]===prizes[i])

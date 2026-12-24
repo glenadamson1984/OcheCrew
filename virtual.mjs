@@ -1,7 +1,7 @@
 import {scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
-import {opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
+import {openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
@@ -183,13 +183,24 @@ function rivalFormView(name){
     ${button('ranks','Compare virtual rankings')}
   </div>`
 }
+function openingDraw(){
+  if(state.round!==0)return ''
+  const pairs=openingPairs(state.season,state.results.length)
+  return `<details class="opening-draw">
+    <summary>Quarter-final draw · ${tour[state.results.length]}</summary>
+    ${pairs.map(([a,b],i)=>`${i%2?'':'<h4>'+(i?'Other half':'Your half')+'</h4>'}
+      <p>${escape(a)} vs ${escape(b)}</p>`).join('')}
+    <small>The two winners in each half meet in the semi-finals.</small>
+  </details>`
+}
+
 function routeView(){
   const route=tourRoute(state)
   if(!route)return ''
   const {stages,fee,paid,exit,advance}=route
   const opponentPath=opponentPreview(state)
   const net=amount=>amount===fee?'break even':euros(Math.abs(amount-fee))+(amount>fee?' gain':' loss')
-  return `<details class="tour-route">
+  return openingDraw()+`<details class="tour-route">
     <summary>Road to the final · ${tour[state.results.length]}</summary>
     ${stages.map(stage=>`<div class="stop ${stage.current?'current':''}">
       <b>${stage.label}<br>${stage.name?escape(stage.name):stage.completed?'Advanced':'If you advance'}</b>

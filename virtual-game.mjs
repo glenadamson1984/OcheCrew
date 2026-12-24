@@ -131,7 +131,7 @@ export function settle(state){
   const place=side===1?round:round+1
   const results=done?[...state.results,place]:state.results
   return {...state,results,round:done?0:round+1,match:null,
-    result:{...result,event:state.results.length,round,award:done?prizes[place]:0}}
+    result:{...result,...(place===0?{fixedDraw:true}:{}),event:state.results.length,round,award:done?prizes[place]:0}}
 }
 
 // Walk back from the saved board. A zero doesn't tell us why a visit scored nothing.
