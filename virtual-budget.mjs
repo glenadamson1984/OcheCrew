@@ -1,4 +1,4 @@
-import {tour,rounds,fixture,prizes,nextLeg,settle} from './virtual-game.mjs'
+import {rivalSample,tour,rounds,fixture,prizes,nextLeg,settle} from './virtual-game.mjs'
 import {formReport} from './virtual-calendar.mjs'
 import {cabinet} from './virtual-trophies.mjs'
 
@@ -9,16 +9,26 @@ export const local={title:'Canal House Challenge',fee:25,prize:125,name:'Erin Da
 
 // Local reviews are newest first. Older reviews only recorded the outcome
 // in the opening sentence, so recognise just those exact templates.
-export function localRecord(state,venue){
+export function localMeetings(state,venue){
   const name=venue==='canal'?local.name:'Jo Lane'
-  const label=venue==='canal'?local.title:'The Lantern'
-  const outcomes=[]
+  const title=venue==='canal'?local.title:'The Lantern'
+  const games=[]
   for(const m of state.inbox||[]){
     if(m.localVenue!==venue)continue
-    if(typeof m.localWon==='boolean')outcomes.push(m.localWon)
-    else if(m.body?.startsWith('You beat '+name+' at '+label+'.'))outcomes.push(true)
-    else if(m.body?.startsWith('You lost to '+name+' at '+label+'.'))outcomes.push(false)
+    let won=m.localWon
+    if(typeof won!=='boolean'){
+      if(m.body?.startsWith('You beat '+name+' at '+title+'.'))won=true
+      else if(m.body?.startsWith('You lost to '+name+' at '+title+'.'))won=false
+      else continue
+    }
+    games.push({name,title,won,day:m.day,scoring:m.scoring})
   }
+  return games.reverse()
+}
+
+export function localRecord(state,venue){
+  const name=venue==='canal'?local.name:'Jo Lane'
+  const outcomes=localMeetings(state,venue).map(g=>g.won).reverse()
   const wins=outcomes.filter(Boolean).length
   const last=outcomes[0]
   const change=outcomes.findIndex(won=>won!==last)
@@ -143,9 +153,9 @@ export function settleBudget(s){
     // Compare 301 and 501 separately. Inbox messages are newest first.
     const venue=challenge?'canal':'lantern'
     const inbox=paid.inbox||[]
-    const recent=inbox.filter(m=>m.localVenue===venue&&m.scoring).slice(0,3).reverse()
+    const recent=rivalSample(localMeetings(s,venue))
     const form=formReport(s,r,recent)
-    if(!form&&!recovered)return paid
+    // A confirmed result still counts head-to-head without a scoring sample.
     const outcome=(r.won?'You beat ':'You lost to ')+r.name+' at '+label+'. '
     const advice=recovered?'You can now afford the '+tour[s.results.length]+' entry. The choice is yours.':shortlist(paid).advice
     const body=outcome+localReaction(localRecord(s,venue),r.won)+(form?form.body+' ':'')+'Virtual balance · €'+balance(paid)+'. '+advice

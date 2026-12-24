@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {draftPace,tourPace,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
+import {rivalScoring,rivalSample} from '../virtual-game.mjs'
+import {draftPace,localMeetings,tourPace,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
 import {continueTour} from '../virtual-inbox.mjs'
 import {rankings} from '../virtual-rankings.mjs'
 
@@ -36,7 +37,11 @@ test('zero balance recovery, no charge on loss, one message on reaching affordab
   s=continueTour(finish(pubMatch(s),false))
   assert.equal(balance(s),0)
   for(let i=0;i<2;i++)s=reload(continueTour(finish(pubMatch(s),true)))
-  assert.equal(s.inbox.length,1)
+  assert.equal(s.inbox.filter(m=>m.title==='Back in the draw').length,1)
+  assert.equal(s.inbox.length,3)
+  assert.equal(localRecord(s,'lantern').wins,2)
+  assert.equal(localRecord(s,'lantern').losses,1)
+  assert.equal(rivalScoring(localMeetings(s,'lantern')),'')
   assert.equal(s.matchDay,7)
   assert.equal(rankings(s).player.rank,null)
   assert.equal(balance(s),100)
@@ -234,4 +239,24 @@ test('side match results return to the same training decision with both drafts a
       assert.equal(balance(returned),balance(result))
     }
   }
+})
+
+test('local scout and manager share the last three measured meetings at one venue',()=>{
+  const game=(day,points,visits)=>({day,localVenue:'lantern',localWon:false,scoring:{points,visits}})
+  const state=reload({...withBudget(initial),inbox:[
+    {...game(12,501,3),localVenue:'canal'},game(11,181,1),
+    {...game(10,90,1),localWon:undefined},game(9,0,2),
+    {...game(9,120,2),localWon:undefined,body:'You lost to Jo Lane at The Lantern.'},
+    game(8,180,1),game(7,30,1)
+  ]})
+  const before=structuredClone(state)
+  const games=localMeetings(state,'lantern')
+  assert.deepEqual(rivalSample(games).map(g=>g.day),[8,9,9])
+  assert.match(rivalScoring(games),/60.0 points per visit across 5 visits/)
+  assert.match(rivalScoring(localMeetings(state,'canal')),/167.0 points per visit/)
+  assert.deepEqual(state,before)
+  const active=pubMatch(state)
+  const result=settleBudget({...active,match:{...active.match,board:{left:[0,241],visits:[180,60,121]}}})
+  assert.match(result.result.form.body,/Above your 60.0 average across 3 earlier measured matches/)
+  assert.equal(settleBudget(reload(result)).inbox.length,state.inbox.length+1)
 })
