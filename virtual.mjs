@@ -1,7 +1,7 @@
 import {scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
-import {openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
+import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
@@ -356,8 +356,23 @@ function movement(change){
   if(change===null)return '—'
   return change===0?'Even':change>0?'Up '+change:'Down '+Math.abs(change)
 }
+function comparisonView(table,name){
+  const comparison=compareRival(table,name)
+  if(!comparison)return ''
+  const {gap,prizes}=comparison
+  const lead=gap===0?'You are level with '+name:
+    'You '+(gap>0?'lead ':'trail ')+name+' by '+euros(Math.abs(gap))
+  return `<p><b>${escape(lead)}.</b> Virtual ranking prizes only.</p>
+    ${prizes.map(p=>`<p><small>Season ${Number(p.season)} · ${tour[p.event]}</small><br>
+      You ${euros(p.you)} · ${escape(name)} ${euros(p.rival)}
+      ${p.expires?'<br>Both prizes drop out after your next Irish Tour event.':''}</p>`).join('')}`
+}
+
 function rankingView(){
-  const {rows,events,partial,player,update}=rankings(state)
+  const table=rankings(state)
+  const {rows,events,partial,player,update}=table
+  const opponents=rows.filter(row=>row.name!=='You')
+  const next=state.results.length<tour.length?fixture(state.results.length,state.round,0).name:opponents[0].name
   return `<dialog id="rankings" aria-labelledby="ranking-title">
     <div class="row"><h2 id="ranking-title">World Rankings</h2>${button('close-ranks','Close')}</div>
     <small>Virtual · Your Irish Tour</small>
@@ -369,6 +384,12 @@ function rankingView(){
     <table class="ladder"><caption>Virtual earnings · ${events.length} of 4 events</caption>
     <thead><tr><th>#</th><th>Player</th><th>Change</th><th>Total</th></tr></thead>
     <tbody>${rows.map(r=>`<tr class="${r.name==='You'?'current':''}"><td>${r.rank??'–'}</td><th scope="row">${escape(r.name)}</th><td>${movement(r.change)}</td><td>${euros(r.total)}</td></tr>`).join('')}</tbody></table>
+    ${events.length?`<section class="training">
+      <label>Compare virtual prizes with
+        <select id="compare-rival">${opponents.map(({name})=>`<option ${name===next?'selected':''}>${escape(name)}</option>`).join('')}</select>
+      </label>
+      <div id="rival-prizes" aria-live="polite">${comparisonView(table,next)}</div>
+    </section>`:''}
     ${events.map(({season,event,awards})=>`<details>
       <summary>S${Number(season)} · ${tour[event]} · ${euros(awards.You)}</summary>
       ${drawView({season,event})}
@@ -981,6 +1002,9 @@ game.onchange=e=>{
   if(e.target.id==='base'){
     const next=draftPace(state,e.target.valueAsNumber)
     if(next!==state)persist(next)
+  }
+  if(e.target.id==='compare-rival'){
+    game.querySelector('#rival-prizes').innerHTML=comparisonView(rankings(state),e.target.value)
   }
   if(e.target.id==='mail-filter')updateInbox()
   if(e.target.id==='hideTraining'){

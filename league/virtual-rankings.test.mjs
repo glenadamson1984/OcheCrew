@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {openingPairs,opponentPreview,finalistRoute,eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
+import {compareRival,openingPairs,opponentPreview,finalistRoute,eventPayouts,rankings,eventDraw,rivalForm} from '../virtual-rankings.mjs'
 import {settle,fixture,prizes} from '../virtual-game.mjs'
 
 test('all draws pay the correct prize pool and honour actual head-to-head wins and losses',()=>{
@@ -246,4 +246,30 @@ test('missing earlier history never invents a quarter-final win in the final bri
   const next=continueTour({season:1,results:[],round:2,matchDay:14,target:50,
     result:{event:0,round:1,won:true,name:'Nina Bell',wins:[2,1],award:0}})
   assert.equal(next.inbox[0].drawProgress,'Semi-final · You 2–1 Nina Bell\nFinal · You vs Finn Lake')
+})
+
+test('rival comparisons reconcile every prize and identify the next expiring pair across seasons',()=>{
+  const state={season:2,results:[0],archives:{1:[3,0,1,2]}}
+  const table=rankings(state)
+  const before=structuredClone(table)
+  for(const row of table.rows.filter(r=>r.name!=='You')){
+    const comparison=compareRival(table,row.name)
+    assert.equal(comparison.gap,table.player.total-row.total)
+    assert.equal(comparison.prizes.reduce((sum,p)=>sum+p.you-p.rival,0),comparison.gap)
+    assert.deepEqual(comparison.prizes.map(p=>[p.season,p.event,p.expires]),
+      [[2,0,false],[1,3,false],[1,2,false],[1,1,true]])
+    const next=compareRival(rankings({...state,results:[0,3]}),row.name)
+    assert.deepEqual(next.prizes.slice(1),comparison.prizes.slice(0,3).map((p,i)=>({...p,expires:i===2})))
+  }
+  assert.deepEqual(table,before)
+})
+
+test('rival comparisons handle ties, first events, unranked saves and unknown players',()=>{
+  assert.equal(compareRival(rankings({season:1,results:[]}),'Rory Flint'),null)
+  const first=rankings({season:1,results:[0]})
+  const tied=first.rows.find(r=>r.name!=='You'&&r.rank===first.player.rank)
+  assert.equal(compareRival(first,tied.name).gap,0)
+  assert.equal(compareRival(first,tied.name).prizes[0].expires,false)
+  assert.equal(compareRival(first,'You'),null)
+  assert.equal(compareRival(first,'Unknown'),null)
 })

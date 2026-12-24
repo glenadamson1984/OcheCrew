@@ -144,6 +144,16 @@ export function rankings(state){
   return {rows,events,partial,player,update}
 }
 
+// Reuse the published awards, including fixed brackets and legacy payouts.
+export function compareRival({rows,events,player},name){
+  const rival=rows.find(row=>row.name===name)
+  if(!events.length||!rival||name==='You')return null
+  const prizes=events.map(({season,event,awards},i)=>({
+    season,event,you:awards.You,rival:awards[name],expires:i===3
+  }))
+  return {gap:player.total-rival.total,prizes}
+}
+
 // Snapshot the standings at the end of a tournament so older news never
 // changes when another prize enters or leaves the four-event window.
 function rankingUpdate(rows,player,recent,partial){
