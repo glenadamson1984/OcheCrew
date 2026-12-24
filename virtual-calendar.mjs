@@ -36,13 +36,30 @@ export function scheduleTraining(state){
   return {...state,matchDay,plan:state.hideTraining?[]:order.map((id,i)=>({day:day+offsets[i],id}))}
 }
 
+export function validTotal(value){
+  return Number.isInteger(value)&&value>=0&&value<=10
+}
+
+// A draft belongs only to the active session. Clearing the input or making
+// it invalid removes the previous total so it cannot reappear on reload.
+export function draftTraining(state,day,id,value){
+  const session=state.plan?.[0]
+  if(!session||state.match||state.result||session.day!==day||session.id!==id)return state
+  const draft=validTotal(value)?value:undefined
+  if(session.draft===draft)return state
+  const updated={...session}
+  if(draft===undefined)delete updated.draft
+  else updated.draft=draft
+  return {...state,plan:[updated,...state.plan.slice(1)]}
+}
+
 export function resolveTraining(state,day,choice,score=null){
   const session=state.plan?.[0]
   if(!session||session.day!==day||state.match||state.result)return state
   if(!['skip','done','log','skipAll'].includes(choice))return state
-  if(choice==='log'&&(!Number.isInteger(score)||score<0||score>10))return state
+  if(choice==='log'&&!validTotal(score))return state
   const count=choice==='skipAll'?state.plan.length:1
-  const records=state.plan.slice(0,count).map(s=>({...s,matchDay:state.matchDay,choice:choice==='skipAll'?'skip':choice,score:choice==='log'?score:null}))
+  const records=state.plan.slice(0,count).map(({draft,...s})=>({...s,matchDay:state.matchDay,choice:choice==='skipAll'?'skip':choice,score:choice==='log'?score:null}))
   return {...state,plan:state.plan.slice(count),sessions:[...(state.sessions||[]),...records]}
 }
 
@@ -93,9 +110,9 @@ export function fixturePlan(state){
 export function swapTraining(state,day,current,requested){
   const today=state.plan?.[0]
   if(!today||state.match||state.result||today.day!==day||today.id!==current||
-    today.attempts?.length||!Number.isInteger(requested)||!drills[requested])return state
+    today.attempts?.length||validTotal(today.draft)||!Number.isInteger(requested)||!drills[requested])return state
   const index=state.plan.findIndex(s=>s.id===requested)
-  if(index<=0||state.plan[index].attempts?.length)return state
+  if(index<=0||state.plan[index].attempts?.length||validTotal(state.plan[index].draft))return state
   const plan=state.plan.slice()
   plan[0]={...today,id:requested}
   plan[index]={...plan[index],id:current}

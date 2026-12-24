@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {swapTraining,fixturePlan,scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
+import {draftTraining,swapTraining,fixturePlan,scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
 
 const round={results:[3],round:2,target:48,result:{event:1,round:1},matchDay:7}
 const start={...scheduleTraining(round),result:null}
@@ -99,4 +99,36 @@ test('never swap in-progress, unplanned or unavailable sessions',()=>{
   }
   const state={plan}
   for(const id of [0,2,3,-1,NaN])assert.equal(swapTraining(state,10,0,id),state)
+})
+
+test('manual drafts survive reload without scoring or moving the fixture',()=>{
+  const initial={...start,plan:[{day:10,id:0,attempts:[false]},{day:12,id:1}]}
+  for(const value of [0,6,10]){
+    const state=JSON.parse(JSON.stringify(draftTraining(initial,10,0,value)))
+    assert.equal(state.plan[0].draft,value)
+    assert.deepEqual(state.plan[0].attempts,[false])
+    assert.deepEqual(scores(state,0),[])
+    assert.equal(swapTraining(state,10,0,1),state)
+    assert.equal(draftTraining(state,10,0,value),state)
+    for(const choice of ['skip','skipAll','done','log']){
+      const next=resolveTraining(state,10,choice,value)
+      assert.deepEqual(scores(next,0),choice==='log'?[value]:[])
+      assert.ok(next.sessions.every(s=>!('draft' in s)))
+      assert.equal(draftTraining(next,10,0,value),next)
+      assert.equal(next.matchDay,initial.matchDay)
+      assert.deepEqual(next.results,initial.results)
+    }
+    for(const invalid of [NaN,11,-1,2.5,null,'']){
+      assert.deepEqual(draftTraining(state,10,0,invalid),initial)
+    }
+  }
+})
+
+test('draft alone prevents a swap until cleared and cannot follow a swapped drill',()=>{
+  const initial={plan:[{day:10,id:0},{day:12,id:1}]}
+  const state=draftTraining(initial,10,0,0)
+  assert.equal(swapTraining(state,10,0,1),state)
+  const swapped=swapTraining(draftTraining(state,10,0,NaN),10,0,1)
+  assert.equal(swapped.plan[0].id,1)
+  assert.equal(draftTraining(swapped,10,0,4),swapped)
 })

@@ -6,7 +6,7 @@ import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} f
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {swapTraining,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
+import {draftTraining,validTotal,swapTraining,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
@@ -81,7 +81,7 @@ function scheduleView(){
 
 function trainingOptions(session){
   if(state.plan.length<2)return ''
-  return `<details id="training-options" ${session.attempts?.length?'hidden':''}>
+  return `<details id="training-options" ${session.attempts?.length||validTotal(session.draft)?'hidden':''}>
     <summary>Swap today’s drill</summary>
     <p>Choose a later drill for today. ${drills[session.id].name} takes its place. Dates stay the same.</p>
     ${state.plan.slice(1).map(({day,id})=>{
@@ -113,12 +113,13 @@ function trainingCard(session){
     ${focus?`<p><b>Mick’s tip</b> · ${escape(focus)}</p>`:''}
     <p>${drill.instructions}</p>
     ${id===2?'<a href="/darts-practice.html?drill=3#standalone">Practise T20, T19 and T18 separately</a>':''}
-    <details ${session.attempts?.length?'open':''}><summary>Start training</summary>
+    <details ${session.attempts?.length||validTotal(session.draft)?'open':''}><summary>Start training</summary>
       <div class="guided"></div>
       <p>Already practised? Enter your total below instead.</p>
       <ul>${drill.targets.map(t=>`<li>${t}</li>`).join('')}</ul>
       <form id="drill"><label>Successes out of 10 (optional)
-        <input type="number" min="0" max="10" required inputmode="numeric" name="hits"></label>
+        <input type="number" min="0" max="10" required inputmode="numeric" name="hits" data-id="${id}" value="${validTotal(session.draft)?session.draft:''}" aria-describedby="draft-note"></label>
+        <p id="draft-note">Totals from 0 to 10 autosave as drafts. Only saving the score counts it towards your results. Skipping or self-reporting clears the draft.</p>
         <button class="primary">Save score and continue</button>
       </form>
     </details>
@@ -800,7 +801,7 @@ function render(){
   if(root){
     const session=state.plan[0]
     guide(root,session.id,session.attempts,attempts=>{
-      persist({...state,plan:[{...session,attempts},...state.plan.slice(1)]})
+      persist({...state,plan:[{...state.plan[0],attempts},...state.plan.slice(1)]})
       updateTrainingOptions()
     },score=>advance(root,'log',score,true),'Save score and advance',careerTargets(state,session.id))
   }
@@ -817,7 +818,12 @@ function score(raw,zero=false){
   game.querySelector('input')?.focus()
 }
 game.oninput=e=>{
-  if(e.target.name==='hits')updateTrainingOptions()
+  if(e.target.name==='hits'){
+    const day=Number(e.target.closest('[data-day]').dataset.day)
+    const next=draftTraining(state,day,Number(e.target.dataset.id),e.target.valueAsNumber)
+    if(next!==state)persist(next)
+    updateTrainingOptions()
+  }
   if(e.target.id==='mail-search')updateInbox()
   if(practice501&&e.target.id==='pace'){
     game.querySelector('#practice-form').innerHTML=practiceComparison(e.target.valueAsNumber)
