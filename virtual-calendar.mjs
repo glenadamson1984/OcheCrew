@@ -32,7 +32,7 @@ export function resolveTraining(state,day,choice,score=null){
   if(!['skip','done','log','skipAll'].includes(choice))return state
   if(choice==='log'&&(!Number.isInteger(score)||score<0||score>10))return state
   const count=choice==='skipAll'?state.plan.length:1
-  const records=state.plan.slice(0,count).map(s=>({...s,choice:choice==='skipAll'?'skip':choice,score:choice==='log'?score:null}))
+  const records=state.plan.slice(0,count).map(s=>({...s,matchDay:state.matchDay,choice:choice==='skipAll'?'skip':choice,score:choice==='log'?score:null}))
   return {...state,plan:state.plan.slice(count),sessions:[...(state.sessions||[]),...records]}
 }
 
@@ -59,4 +59,21 @@ export function formReport(state,r,history=state.history){
     low===11?' Try ten scoring visits to set a practice benchmark.':
     ' Your latest '+drills[drillId].name.toLowerCase()+' score was '+low+'/10. '+(low===10?'See if you can repeat it.':'Aim for '+(low+1)+'/10 next time.')
   return {body,drillId}
+}
+
+// Anchor completed sessions to their actual fixture. Older scores still count
+// in trends, but without a fixture date we cannot assign them to a particular week.
+export function fixturePlan(state){
+  const {matchDay,plan=[],sessions=[]}=state
+  if(!Number.isInteger(matchDay))return null
+  const past=sessions.filter(s=>s.matchDay===matchDay)
+  if(!past.length&&!plan.length)return null
+  const days=matchDay-(plan[0]?.day??matchDay)
+  const rows=past.map(s=>({day:s.day,name:drills[s.id].name,
+    status:s.choice==='skip'?'Skipped':Number.isInteger(s.score)?s.score+'/10':'Self-reported'}))
+  for(const [i,s] of plan.entries()){
+    rows.push({day:s.day,name:drills[s.id].name,status:i?'Optional':'Today',current:i===0})
+  }
+  rows.push({day:matchDay,name:'Match day',status:days?'Upcoming':'Today',current:!days})
+  return {days,rows}
 }

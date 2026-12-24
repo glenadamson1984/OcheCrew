@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
+import {fixturePlan,scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
 
 const round={results:[3],round:2,target:48,result:{event:1,round:1},matchDay:7}
 const start={...scheduleTraining(round),result:null}
@@ -31,4 +31,24 @@ test('two-week gap, stale actions and reversible preference',()=>{
   assert.deepEqual(scheduleTraining({...round,hideTraining:true}).plan,[])
   assert.equal(scheduleTraining({...round,hideTraining:false}).plan.length,1)
   assert.equal(scheduleTraining({...s,result:{won:true}}).plan,s.plan)
+})
+
+test('two-week plan tracks only the selected fixture and distinguishes scores from attendance',()=>{
+  const state={...scheduleTraining({...round,round:0}),result:null,sessions:[{id:0,day:3,choice:'done'}]}
+  const copy=structuredClone(state)
+  assert.deepEqual(fixturePlan(state).rows.map(r=>r.day),[10,14,17,21])
+  assert.equal(fixturePlan(state).days,11)
+  assert.deepEqual(state,copy)
+  const done=resolveTraining(state,10,'done')
+  const logged=resolveTraining(done,14,'log',0)
+  assert.equal(fixturePlan(logged).days,4)
+  assert.deepEqual(fixturePlan(logged).rows.map(r=>r.status),['Self-reported','0/10','Today','Upcoming'])
+  const ready=JSON.parse(JSON.stringify(resolveTraining(logged,17,'skip')))
+  assert.deepEqual(fixturePlan(ready).rows.map(r=>r.status),['Self-reported','0/10','Skipped','Today'])
+  assert.equal(fixturePlan(ready).rows.filter(r=>r.current).length,1)
+  assert.equal(fixturePlan({...ready,matchDay:28}),null)
+  assert.equal(fixturePlan({...state,plan:[]}),null)
+  const direct=resolveTraining(state,10,'skipAll')
+  assert.equal(fixturePlan(direct).days,0)
+  assert.equal(fixturePlan(direct).rows.filter(r=>r.status==='Skipped').length,3)
 })

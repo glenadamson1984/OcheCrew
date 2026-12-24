@@ -6,7 +6,7 @@ import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
+import {fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
 
@@ -63,6 +63,20 @@ function slider(id,title,n){
 function select(id,title,options,current){
   return `<label>${title}<select id="${id}">${options.map(n=>`<option ${n===current?'selected':''}>${n}</option>`).join('')}</select></label>`
 }
+function scheduleView(){
+  const schedule=fixturePlan(state)
+  if(!schedule)return ''
+  const {days,rows}=schedule
+  return `<section class="fixture-plan" aria-label="Training and fixture dates">
+    <b>${days?days+' virtual '+(days===1?'day':'days')+' to match day':'Match day is here'}</b>
+    <ol>${rows.map(row=>`<li ${row.current?'aria-current="date"':''}>
+      <div><small>${dateLabel(row.day)}</small><br>${row.name}</div>
+      <span>${row.status}</span>
+    </li>`).join('')}</ol>
+    ${days?'<p>Advance whenever you’re ready. Skipping has no penalty.</p>':''}
+  </section>`
+}
+
 function trainingCard(session){
   const {day,id}=session
   const drill=drills[id]
@@ -85,7 +99,7 @@ function trainingCard(session){
     ${button('done','I did the training')}
     ${button('skip','Skip training')}
     ${state.plan.length>1?button('skipAll','Skip to match'):''}
-    <p>Next · ${state.plan[1]?dateLabel(state.plan[1].day)+' training':dateLabel(state.matchDay)+' match day'}. No penalty for skipping.</p>
+    <p>Next · ${state.plan[1]?dateLabel(state.plan[1].day)+' · '+drills[state.plan[1].id].name:dateLabel(state.matchDay)+' · Match day'}</p>
   </section>`
 }
 function trainingRecord(){
@@ -317,7 +331,7 @@ function finances(){
   </section>`
 }
 function proAction(p){
-  if(p.ready)return state.plan?.length?trainingCard(state.plan[0]):button('pro','Play · '+dateLabel(p.day),true)
+  if(p.ready)return scheduleView()+(state.plan?.length?trainingCard(state.plan[0]):button('pro','Play · '+dateLabel(p.day),true))
   const next=state.hideTraining?dateLabel(p.day)+' · Match day':dateLabel(p.day-4)+' · Optional training'
   return `<div class="training" data-pro-week="${p.id}">
     ${button('prepare-pro','Continue · '+next,true)}
@@ -404,7 +418,7 @@ function home(){
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>
     </details>`:''}
-    ${complete?proPanel():session?trainingCard(session):''}
+    ${complete?proPanel():scheduleView()+(session?trainingCard(session):'')}
     ${complete?'':`<p>${session?'Complete or skip training to advance to your next date.':'Play your tour fixture and choose Continue after the result to advance the calendar. The Lantern is an optional pub game and keeps the same date.'}</p>`}
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${!complete?proPanel():''}

@@ -138,3 +138,9 @@ header a:first-child{font-size:21px}
 #mail-count{font-size:14px}
 #mail-more{width:100%;margin-top:12px}
 @media(max-width:520px){.mail-tools{grid-template-columns:1fr}}
+.fixture-plan{border:1px solid var(--line);border-radius:14px;padding:14px}
+.fixture-plan ol{list-style:none;padding:0;margin:8px 0}
+.fixture-plan li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0;font-size:14px;flex-wrap:wrap}
+.fixture-plan li[aria-current]{font-weight:800;color:var(--lime)}
+.fixture-plan small{letter-spacing:.6px;color:#c4dbd3;font-size:11px}
+.fixture-plan p{font-size:14px}
