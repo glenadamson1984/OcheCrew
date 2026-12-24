@@ -461,3 +461,29 @@ test('Mick compares 60+ practice with confirmed scoring visits only across both 
   delete loaded.match.scoring.rhythm
   assert.equal(settle(loaded).result.scoring.rhythm,undefined)
 })
+
+import {openingPairs} from '../virtual-rankings.mjs'
+
+test('Draws finds both halves at every tour stop and keeps past pairings read-only',()=>{
+  for(const hideTraining of [true,false]){
+    let state=advanceOpening(openSeason(withBudget({season:1,round:0,results:[],target:45,hideTraining})),1)
+    for(let event=0;event<4;event++){
+      state=JSON.parse(JSON.stringify(state))
+      const current=fixtureMail(state)
+      const pairs=openingPairs(1,event)
+      const matches=inboxMatches(state.inbox,'draws',pairs[3][1],current,state)
+      const draws=matches.map(i=>state.inbox[i]).filter(m=>m.openingDraw)
+      assert.equal(draws.length,event+1)
+      assert.deepEqual(draws.filter(current),[draws[0]])
+      const {near,far}=draws[0].openingDraw
+      assert.deepEqual([near,far].flatMap(half=>half.split(' · ')),pairs.map(p=>p.join(' vs ')))
+      const read=readMessage(state,state.inbox.indexOf(draws[0]))
+      assert.deepEqual({...read,inbox:state.inbox},state)
+      state=continueTour({...read,plan:[],results:[...read.results,0],
+        result:{event,round:0,name:pairs[0][1],won:false,wins:[0,2],award:100,fixedDraw:true}})
+      assert.equal(continueTour(state),state)
+    }
+    assert.equal(state.inbox.filter(m=>m.openingDraw).length,4)
+    assert.ok(state.inbox.filter(m=>m.openingDraw).every(m=>m.read&&!fixtureMail(state)(m)))
+  }
+})

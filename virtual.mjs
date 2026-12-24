@@ -274,6 +274,9 @@ function updateInbox(append=false,limit=10){
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b>${status?'<small>'+escape(status)+'</small>':''}</summary>
       <p>${escape(m.body)}</p>
+      ${m.openingDraw?`<div class="mail-draw"><b>Quarter-final draw</b>
+        <p>Your half<br>${escape(m.openingDraw.near)}</p>
+        <p>Other half<br>${escape(m.openingDraw.far)}</p></div>`:''}
       ${m.draw?drawView(m.draw):''}
       ${Number.isInteger(m.drillId)&&drills[m.drillId]?`<p><a href="/darts-practice.html?drill=${m.drillId}#standalone">Practise ${drills[m.drillId].name.toLowerCase()} separately</a></p>`:''}
       ${linked&&state.openingDay!=null?'<a href="#opening">View invitation</a>':''}

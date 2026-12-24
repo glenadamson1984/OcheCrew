@@ -1,7 +1,7 @@
 import {careerTargets,sessionScore,targetAdvice} from './guided-drills.mjs'
 import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
-import {opponentPreview,eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
+import {openingPairs,opponentPreview,eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
 import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
 import {validTotal,swapTraining,trainingFocus,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
@@ -172,6 +172,12 @@ export function halfwayReview(state){
 }
 
 // Record the finished fixture and deliver the new draw together on Continue.
+// Snapshot the published ties so archived mail never changes with a later draw.
+function drawBrief(season,event){
+  const pairs=openingPairs(season,event).map(pair=>pair.join(' vs '))
+  return {near:pairs.slice(0,2).join(' · '),far:pairs.slice(2).join(' · ')}
+}
+
 // Older browser saves may have a pending result but no inbox or match history.
 export function continueTour(state){
   const r=state.result
@@ -198,6 +204,7 @@ export function continueTour(state){
     mail.unshift({source:'Mick · Manager',title:rounds[next.round]+' against '+rival.name,
       day:session?.day??next.matchDay,fixtureKey:[next.season,event,next.round].join('-'),
       ...(session?{drillId:session.id,trainingFor:next.matchDay}:{}),
+      ...(next.round===0?{openingDraw:drawBrief(next.season,event)}:{}),
       body:advice+(form?' '+form.summary:'')+' '+tour[event]+' is up next on '+dateLabel(next.matchDay)+
         '. '+rival.name+' is aiming for a '+rival.average+' average. '+rivalStyle(rival.name)+' '+rivalry(next,rival.name)+(scout?' '+scout.note:'')+(route?' '+route:'')+training})
   }
@@ -241,6 +248,7 @@ export function advanceOpening(state,season,skip=false){
   const plan=session?[session]:[]
   const draw={source:'Irish Tour · Draw',day:plan[0]?.day??state.matchDay,
     title:tour[0]+' · '+rounds[0]+' against '+rival.name,
+    openingDraw:drawBrief(season,0),
     fixtureKey:[season,0,0].join('-'),
     ...(session?{drillId:session.id,trainingFor:state.matchDay}:{}),
     body:dateLabel(state.matchDay)+' · First to two legs of 501. Choose your base average before entry. '+rivalStyle(rival.name)+' '+rivalry(state,rival.name)+
@@ -407,9 +415,9 @@ export function inboxMatches(messages,filter='all',query='',current,state={},ind
     if(filter==='unread'&&m.read)return
     if(filter==='manager'&&m.source!=='Mick · Manager')return
     if(filter==='news'&&m.source!=='Virtual News')return
-    if(filter==='draws'&&!m.draw&&m.source!=='Irish Tour · Draw')return
+    if(filter==='draws'&&!m.draw&&!m.openingDraw&&m.source!=='Irish Tour · Draw')return
     if(terms.length){
-      const text=[m.source,m.title,m.body,dateLabel(m.day),briefingStatus(state,m,index)].join(' ').toLowerCase()
+      const text=[m.source,m.title,m.body,m.openingDraw?.near,m.openingDraw?.far,dateLabel(m.day),briefingStatus(state,m,index)].join(' ').toLowerCase()
       if(!terms.every(term=>text.includes(term)))return
     }
     indices.push(i)
