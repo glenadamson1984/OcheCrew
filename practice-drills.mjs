@@ -68,12 +68,15 @@ if(targeted)active=Number(requested)
 
 // Only return to known Virtual screens, even when the link was shared.
 const destinations=new Map([
+  ['practice501',['Competitive 501','/virtual.html?mode=practice501']],
   ['quick',['Quick Match','/virtual.html']],
   ['career',['Career Mode','/virtual.html?mode=career']],
   ['cup',['Tournaments','/virtual.html?mode=cup']],
   ['league',['Virtual Leagues','/virtual.html?mode=league']]
 ])
 const destination=destinations.get(targeted?'career':params.get('from'))
+const practiceLink=document.querySelector('#practice501')
+if(practiceLink&&params.get('from')==='practice501')practiceLink.hidden=true
 if(destination){
   const back=document.createElement('a')
   back.href=destination[1]

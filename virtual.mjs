@@ -17,7 +17,8 @@ const destinations=document.querySelector('#destinations')
 const careerMode=mode==='career'
 const leagueMode=mode==='league'
 const cupMode=mode==='cup'
-const key=leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.quick.v1'
+const practice501=mode==='practice501'
+const key=practice501?'ochecrew.practice.501.v1':leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.quick.v1'
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
 let state=fresh,upload,legacy
 function warning(){
@@ -25,7 +26,7 @@ function warning(){
 }
 try{
   let saved=careerMode?null:JSON.parse(localStorage.getItem(key))
-  if(!cupMode&&!leagueMode&&!saved){
+  if(!practice501&&!cupMode&&!leagueMode&&!saved){
     const old=JSON.parse(localStorage.getItem('ochecrew.virtual.v1'))
     if(Array.isArray(old?.results)){
       const quick=old.match?.career===false&&!old.match.pub
@@ -38,7 +39,7 @@ try{
   if(saved&&Array.isArray(saved.results))state=saved
 }catch{warning()}
 
-if(!cupMode&&!leagueMode)state=withBudget(state)
+if(!practice501&&!cupMode&&!leagueMode)state=withBudget(state)
 
 function persist(next){
   state=next
@@ -293,7 +294,7 @@ function trophyRoom(){
     </details>`).join('')}
   </dialog>`
 }
-const practiceMode=careerMode?'career':cupMode?'cup':leagueMode?'league':'quick'
+const practiceMode=practice501?'practice501':careerMode?'career':cupMode?'cup':leagueMode?'league':'quick'
 const practiceLink='/darts-practice.html?from='+practiceMode+'#standalone'
 document.querySelector('header nav a[href="/darts-practice.html"]')?.setAttribute('href',practiceLink)
 const otherWays=`<nav class="other-ways" aria-label="Practice and live matches">
@@ -511,9 +512,30 @@ function quickCard({start,goal,average,legs,wins}){
 function recentQuick(){
   const cards=state.quickHistory||[]
   if(!cards.length)return ''
-  return `<section class="cup-entry quick-history"><small>Last 10 Quick Matches · This browser</small>
+  return `<section class="cup-entry quick-history"><small>Last 10 ${practice501?'practice legs':'Quick Matches'} · This browser</small>
     ${cards.map((card,i)=>`<details><summary>${i===0?'Latest · ':''}You ${escape(card.wins.join('–'))} CPU · ${Number(card.start)} game</summary>
       ${quickCard(card)}</details>`).join('')}
+  </section>`
+}
+
+const practiceReturn='<a href="/darts-practice.html?from=practice501#standalone">Guided drills</a> · <a href="/virtual.html?mode=career">Return to Career Mode</a>'
+function practiceView(){
+  const cards=state.quickHistory||[]
+  const result=state.result
+  const latest=cards[0]
+  const comparable=cards.filter(c=>c.average===latest?.average)
+  const wins=comparable.filter(c=>c.wins[0]===1)
+  const best=wins.length?Math.min(...wins.map(c=>c.legs[0].visits)):null
+  return `<section class="match panel">
+    <small>Train · Competitive 501</small>
+    <h1>${result?(result.won?'Leg won':'CPU wins'):'Race to zero'}</h1>
+    ${latest?`<p>Against CPU ${Number(latest.average)} · ${wins.length} win${wins.length===1?'':'s'} in ${comparable.length} recent leg${comparable.length===1?'':'s'}${best?' · Best win in '+best+' visits':''}</p>`:''}
+    ${result?quickCard(result.card):'<p>One leg of 501. You throw first. Finish on a double or bull before the CPU checks out.</p>'}
+    ${slider('pace','CPU average',state.quick)}
+    ${button('practice-leg',result?'Play another leg':'Start practice leg',true)}
+    <p>Practice only · Your last ten legs stay in this browser. Career and Quick Match saves stay separate.</p>
+    <div>${practiceReturn}</div>
+    ${recentQuick()}
   </section>`
 }
 
@@ -605,7 +627,7 @@ function matchView(m){
   const route=checkout(board.left[human])
   const players=['You',escape(m.name)]
   return `<section class="match panel">
-    <small>${m.pro?escape(m.title):m.local?local.title:m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    <small>${practice501?'Practice · Competitive 501':m.pro?escape(m.title):m.local?local.title:m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
@@ -618,17 +640,18 @@ function matchView(m){
       <form><label>Visit total · Finish on a double or bull
       <input type="text" name="points" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
-    ${careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
+    ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
     ${visitLog(m)}
     <p>Undo removes your visit and the CPU reply. Close the page to resume here later.</p>
-    ${cupMode||leagueMode?hubLink:cupLink+leagueLink}
+    ${practice501||cupMode||leagueMode?hubLink:cupLink+leagueLink}
     </section>`
 }
 function matchReview(form){
   if(!form||!Number.isInteger(form.drillId)||!drills[form.drillId])return ''
   return `<section class="training"><small>Mick · Match review</small><p>${escape(form.body)}</p>
-    <a href="/darts-practice.html?drill=${form.drillId}#standalone">Optional practice · ${drills[form.drillId].name}</a></section>`
+    <a href="/darts-practice.html?drill=${form.drillId}#standalone">Optional practice · ${drills[form.drillId].name}</a></section>
+    <a href="/virtual.html?mode=practice501">Train under pressure · Competitive 501</a>`
 }
 function summary(r){
   if(r.pro)return `<section class="match panel"><small>Virtual News · ${dateLabel(state.matchDay)}</small>
@@ -691,7 +714,7 @@ for(const link of destinations.querySelectorAll('a')){
 
 function render(){
   destinations.open=!mode&&!state.match&&!state.result
-  game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
+  game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):practice501?practiceView():leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
   const more=game.querySelector('#mail-more')
   if(more){
     updateInbox()
@@ -818,6 +841,13 @@ game.onclick=e=>{
       break
     }
     case 'pub':save(pubMatch(state));break
+    case 'practice-leg':{
+      if(!practice501||m)return
+      const quick=value('pace')
+      const match=nextLeg({name:'CPU',average:quick,career:false,start:501,goal:1,wins:[0,0]})
+      save({...state,result:null,quick,match})
+      break
+    }
     case 'quick':
     case 'career':{
       const career=action==='career'
@@ -848,7 +878,7 @@ game.onclick=e=>{
       break
     }
     case 'leave':
-      if(confirm(m?.local?'Abandon this challenge and forfeit your virtual entry fee? Pause instead to resume for free.':leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
+      if(confirm(practice501?'Discard this practice leg? Previous results stay saved.':m?.local?'Abandon this challenge and forfeit your virtual entry fee? Pause instead to resume for free.':leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
     case 'home':{
       const pro=state.result?.pro
