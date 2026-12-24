@@ -44,11 +44,20 @@ export function guardNextTap(root){
   setTimeout(()=>buttons.forEach(button=>button.disabled=false),350)
 }
 
-export function targetBenchmark(progress,count){
-  if(!progress||count>=10)return ''
-  const target=progress.targets[Math.floor(count/progress.size)]
-  const goal=target.latest===target.attempts?'Match it again':`Aim for ${target.latest+1}/${target.attempts}`
-  return `Last guided session · ${target.latest}/${target.attempts} on this target. ${goal}.`
+export function targetBenchmark(progress,attempts){
+  if(!progress||attempts.length>=10)return ''
+  // Only count attempts since the most recent change of target.
+  const index=Math.floor(attempts.length/progress.size)
+  const {latest,attempts:size}=progress.targets[index]
+  const current=attempts.slice(index*size)
+  const hits=current.filter(Boolean).length
+  const ceiling=hits+size-current.length
+  const prior=`Last guided session · ${latest}/${size} on this target.`
+  const goal=hits>latest?'You’ve beaten your last result.':
+    ceiling<latest?`You can still finish on ${ceiling}/${size}.`:
+    ceiling===latest?(current.length?`Aim for ${latest}/${size} to draw level.`:'Match it again.'):
+    `Aim for ${latest+1}/${size}.`
+  return prior+' '+goal+(current.length?` This target · ${hits} from ${current.length} so far.`:'')
 }
 
 export function guide(root,id,initial,onChange,onFinish,label,careerProgress){
@@ -57,7 +66,7 @@ export function guide(root,id,initial,onChange,onFinish,label,careerProgress){
   const button=(action,title)=>`<button type="button" data-drill="${action}">${title}</button>`
   function render(){
     const score=sessionScore(attempts)
-    const benchmark=targetBenchmark(careerProgress,attempts.length)
+    const benchmark=targetBenchmark(careerProgress,attempts)
     root.innerHTML=`<div role="status">
       <strong>${drillStep(id,attempts)}</strong>
       ${benchmark?`<p>${benchmark}</p>`:''}

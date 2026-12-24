@@ -185,10 +185,10 @@ test('Mick follows the previous focus even when the weakest target changes',()=>
       {id:0,choice:'log',score:10},{id:0,choice:'done'}],
     plan:[{id:0,day:17,attempts:[true,true,false,false,...Array(6).fill(true)]}]}
   const prior=careerTargets(state,0)
-  assert.match(targetBenchmark(prior,1),/1\/2 on this target. Aim for 2\/2/)
-  assert.match(targetBenchmark(prior,2),/2\/2 on this target. Match it again/)
-  assert.equal(targetBenchmark(prior,10),'')
-  assert.equal(targetBenchmark(null,0),'')
+  assert.match(targetBenchmark(prior,[true]),/1\/2 on this target. Aim for 2\/2/)
+  assert.match(targetBenchmark(prior,[true,true]),/2\/2 on this target. Match it again/)
+  assert.equal(targetBenchmark(prior,set),'')
+  assert.equal(targetBenchmark(null,[]),'')
   for(const [hits,trend] of [[2,'Improved to 2/2 from 1/2'],[1,'Held steady at 1/2'],[0,'Dropped to 0/2 from 1/2']]){
     const before=structuredClone(state)
     before.plan[0].attempts.fill(false,hits,2)
@@ -207,8 +207,8 @@ test('Mick follows the previous focus even when the weakest target changes',()=>
 test('scoring cues compare five visits on each number',()=>{
   const p=careerTargets({sessions:[{id:2,choice:'log',score:5,guided:true,
     attempts:[...Array(5).fill(false),...Array(5).fill(true)]}]},2)
-  assert.match(targetBenchmark(p,4),/0\/5 on this target. Aim for 1\/5/)
-  assert.match(targetBenchmark(p,5),/5\/5 on this target/)
+  assert.match(targetBenchmark(p,Array(4).fill(false)),/0\/5 on this target. Aim for 1\/5/)
+  assert.match(targetBenchmark(p,Array(5).fill(false)),/5\/5 on this target/)
 })
 
 test('resume shows the next target and keeps a manual zero distinct from guided attempts',()=>{
@@ -302,5 +302,22 @@ test('60+ reminder counts only player visits and uses the confirmed fixture scor
   assert.match(withDrill(guided),/Practice 10\/10/)
   for(const patch of [{choice:'done'},{choice:'skip'},{matchDay:14},{id:1},{score:null},{score:11},{...guided,score:8}]){
     assert.equal(withDrill(patch),'')
+  }
+})
+
+test('guided cues only suggest reachable scores on the current target',()=>{
+  for(const id of [0,1,2]){
+    const size=id===2?5:2
+    const prior=careerTargets({sessions:[{id,choice:'log',score:size+1,guided:true,
+      attempts:Array.from({length:10},(_,i)=>i<=size)}]},id)
+    const missed=[false]
+    assert.ok(targetBenchmark(prior,missed).includes('You can still finish on '+(size-1)+'/'+size))
+    assert.match(targetBenchmark(prior,missed.slice(0,-1)),/Match it again/)
+    const next=Array(size).fill(true)
+    assert.doesNotMatch(targetBenchmark(prior,next),/so far|beaten/)
+    const tied=[...next,...Array(size-1).fill(false)]
+    assert.match(targetBenchmark(prior,tied),/to draw level/)
+    const ahead=id===2?[...next,true,true]:[...next,...next,true]
+    assert.match(targetBenchmark(prior,ahead),/beaten your last result/)
   }
 })
