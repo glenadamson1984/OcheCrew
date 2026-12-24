@@ -94,11 +94,11 @@ export function settle(state){
   const side=winner===m.human?0:1
   const wins=m.wins.slice()
   wins[side]++
-  const scoring=m.career?tourScoring(m):null
+  const scoring=m.career||m.pro?tourScoring(m):null
   if(wins[side]<m.goal)return {...state,match:nextLeg({...m,wins,...(scoring?{scoring}:{})})}
   const result={name:m.name,wins,won:side===0}
-  if(!m.career)return {...state,match:null,result}
   if(scoring)result.scoring=scoring
+  if(!m.career)return {...state,match:null,result}
   const round=state.round
   const done=side===1||round===2
   const place=side===1?round:round+1

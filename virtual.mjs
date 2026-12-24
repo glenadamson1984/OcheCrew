@@ -299,7 +299,7 @@ function proRecord(games=[]){
   const wins=stage=>games.filter(g=>g.stage===stage&&g.won).length
   return `<details><summary>Pro record · Masters wins ${wins(3)} · World titles ${wins(5)}</summary>
     <p>Virtual prizes · ${euros(games.reduce((sum,g)=>sum+Number(g.award),0))}</p>
-    ${games.slice().reverse().map(g=>`<p>S${Number(g.season)} · ${dateLabel(g.day)} · ${escape(g.title)}<br>You ${escape(g.wins.join('–'))} ${escape(g.name)}</p>`).join('')}
+    ${games.slice().reverse().map(g=>`<p>S${Number(g.season)} · ${dateLabel(g.day)} · ${escape(g.title)}<br>You ${escape(g.wins.join('–'))} ${escape(g.name)}${g.scoring?.visits?`<br>${(g.scoring.points/g.scoring.visits).toFixed(1)} points per visit · Best ${Number(g.scoring.high)}`:''}</p>`).join('')}
   </details>`
 }
 function openingCard(){
@@ -399,11 +399,17 @@ function matchView(m){
     ${cupMode||leagueMode?hubLink:cupLink+leagueLink}
     </section>`
 }
+function matchReview(form){
+  if(!form||!Number.isInteger(form.drillId)||!drills[form.drillId])return ''
+  return `<section class="training"><small>Mick · Match review</small><p>${escape(form.body)}</p>
+    <a href="/darts-practice.html?drill=${form.drillId}#standalone">Optional practice · ${drills[form.drillId].name}</a></section>`
+}
 function summary(r){
   if(r.pro)return `<section class="match panel"><small>Virtual News · ${dateLabel(state.matchDay)}</small>
     <h2>${escape(r.title)}</h2><p>${escape(r.body)}</p>
     <b>Career balance · ${euros(balance(state))}</b>
-    ${button('home','Return to career',true)}</section>`
+    ${button('home','Return to career',true)}
+    ${matchReview(r.form)}</section>`
   const career=r.event!==undefined
   const form=career?formReport(state,r):null
   const calendar=scheduleTraining(state)
@@ -421,8 +427,7 @@ function summary(r){
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
     ${button('home',label,true)}
-    ${form?`<section class="training"><small>Mick · Match review</small><p>${escape(form.body)}</p>
-      <a href="/darts-practice.html?drill=${form.drillId}#standalone">Optional practice · ${drills[form.drillId].name}</a></section>`:''}
+    ${matchReview(form)}
     ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }

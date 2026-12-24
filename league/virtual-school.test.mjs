@@ -101,3 +101,41 @@ test('pro calendar targets measured weaknesses and keeps world final checkout pr
   assert.match(ready.inbox[0].body,/World Championship · Final against Zara King/)
   assert.equal(pathway(ready).day,p.day)
 })
+
+test('pro reviews use confirmed player visits, exclude tour games and survive reload',()=>{
+  let s={...initial,history:[{scoring:{points:120,visits:1}}]}
+  for(let i=0;i<5;i++){
+    const p=pathway(s)
+    let active=startPro(preparePro(s,p.id,true))
+    for(let leg=0;leg<p.goal;leg++){
+      const m=active.match
+      const visits=m.human?[60,180,60,180,60,141]:[180,60,180,60,141]
+      const left=m.human?[321,0]:[0,381]
+      active=JSON.parse(JSON.stringify(settlePro({...active,match:{...m,board:{left,visits}}})))
+      if(leg+1<p.goal)assert.equal(active.proHistory.length,i)
+    }
+    assert.equal(active.inbox[0].source,'Virtual News')
+    const review=active.inbox[1]
+    assert.equal(review.source,'Mick · Manager')
+    assert.equal(review.day,p.day)
+    assert.equal(review.body,active.result.form.body)
+    assert.match(review.body,/167.0 points per visit/)
+    if(i===0)assert.doesNotMatch(review.body,/earlier measured/)
+    else assert.match(review.body,/Level with your 167.0/)
+    assert.equal(active.proHistory.at(-1).scoring.visits,p.goal*3)
+    assert.equal(settlePro(active),active)
+    s=continueTour(active)
+  }
+  assert.equal(pathway(s).stage,6)
+  assert.equal(balance(s),2500)
+  assert.equal(s.inbox.filter(m=>m.title.endsWith('review')).length,5)
+})
+
+test('a loss records zero visits and offers a drill without inventing missed doubles',()=>{
+  const m=startPro(preparePro(initial,pathway(initial).id,true))
+  const next=settlePro({...m,match:{...m.match,board:{left:[501,0],visits:[0,180,0,180,0,141]}}})
+  assert.equal(next.result.form.drillId,2)
+  assert.match(next.result.form.body,/0.0 points per visit across 3 visits/)
+  assert.doesNotMatch(next.result.form.body,/missed/)
+  assert.equal(next.proHistory[0].scoring.high,0)
+})

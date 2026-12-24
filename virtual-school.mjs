@@ -1,4 +1,4 @@
-import {dateLabel,drills,scores} from './virtual-calendar.mjs'
+import {dateLabel,drills,scores,formReport} from './virtual-calendar.mjs'
 import {tour,nextLeg,settle} from './virtual-game.mjs'
 import {post} from './virtual-budget.mjs'
 
@@ -80,7 +80,16 @@ export function settlePro(state){
     'Next up · '+after.title+' against '+after.name+'.'
   const body=p.title+' · You '+r.wins.join('–')+' '+r.name+'. '+detail+
     (award?' You earned €'+award+' in virtual funds.':'')
-  next.result={...r,pro:true,title,body}
+  // Compare with previously confirmed qualifying and pro games only.
+  const form=formReport(state,r,state.proHistory||[])
+  if(form){
+    const verdict=r.won?'You beat '+r.name+' '+r.wins.join('–')+'.':
+      r.wins[0]?'You took '+r.wins[0]+(r.wins[0]===1?' leg':' legs')+' off '+r.name+'.':'A tough loss to '+r.name+'.'
+    form.body=verdict+' '+form.body
+  }
+  next.result={...r,pro:true,title,body,form}
   next.inbox=[{source:'Virtual News',title,body,day:p.day,proNext:after.id},...(state.inbox||[])]
+  if(form)next.inbox.splice(1,0,{...form,source:'Mick · Manager',title:p.title+' · '+r.name+' review',
+    day:p.day,proNext:after.id})
   return award?post(next,p.id,'S'+state.season+' · '+p.title,award):next
 }

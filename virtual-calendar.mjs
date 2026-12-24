@@ -35,3 +35,28 @@ export function resolveTraining(state,day,choice,score=null){
   const records=state.plan.slice(0,count).map(s=>({...s,choice:choice==='skipAll'?'skip':choice,score:choice==='log'?score:null}))
   return {...state,plan:state.plan.slice(count),sessions:[...(state.sessions||[]),...records]}
 }
+
+// Visit totals cannot tell us how many darts were thrown or missed at doubles.
+export function formReport(state,r,history=state.history){
+  const current=r.scoring
+  if(!current?.visits)return null
+  const recent=(history||[]).slice(-3).filter(g=>g.scoring?.visits)
+  const pace=(current.points/current.visits).toFixed(1)
+  let body=pace+' points per visit across '+current.visits+' visits. Best visit · '+current.high+'.'
+  let falling=false
+  if(recent.length){
+    const points=recent.reduce((sum,g)=>sum+g.scoring.points,0)
+    const visits=recent.reduce((sum,g)=>sum+g.scoring.visits,0)
+    const baseline=(points/visits).toFixed(1)
+    falling=Number(pace)<Number(baseline)
+    const trend=pace===baseline?'Level with':falling?'Below':'Above'
+    body+=' '+trend+' your '+baseline+' average across '+recent.length+' earlier measured '+(recent.length===1?'match':'matches')+'.'
+  }
+  const measured=drills.map((_,id)=>scores(state,id).at(-1)??11)
+  const low=Math.min(...measured)
+  const drillId=falling||low===11?2:measured.indexOf(low)
+  body+=falling?' Let’s rebuild your scoring rhythm over ten visits.':
+    low===11?' Try ten scoring visits to set a practice benchmark.':
+    ' Your latest '+drills[drillId].name.toLowerCase()+' score was '+low+'/10. '+(low===10?'See if you can repeat it.':'Aim for '+(low+1)+'/10 next time.')
+  return {body,drillId}
+}
