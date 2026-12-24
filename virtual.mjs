@@ -620,8 +620,27 @@ function practiceView(){
   </section>`
 }
 
-function home(){
+function tourMatchDay(next){
+  const {round,results,target}=state
   const fee=entryCost(state)
+  const funds=balance(state)
+  const short=fee>funds
+  const prize=round===2?'Champion':'Minimum after a win'
+  return `<section class="training match-day" aria-label="Irish Tour match day">
+    <small>Match day · 501 · First to 2 legs</small>
+    ${target||short?'':slider('base','Tour base average',50)+
+      '<p>Your base applies for this tour. Rivals range from 3 below to 9 above it.</p>'}
+    ${!target&&short?'':`<b aria-live="polite">${escape(next.name)} · Target average <span id="tour-average">${Number(next.average)}</span></b>`}
+    <p>Virtual balance · ${euros(funds)}<br>${fee?'Entry fee · '+euros(fee):'Entry paid · No further fee'}</p>
+    <p>Prize if you lose · ${euros(prizes[round])}<br>${prize} · ${euros(prizes[round+1])}</p>
+    ${round===0?'<p>One virtual prize per event. Runner-up €500 · Winner €1,000. No cash value.</p>':''}
+    ${short?`<p>${escape(shortlist(state).advice)}</p>${button('pub-help','Find a free match',true)}`:
+      button('career',fee?'Enter '+tour[results.length]+' · '+euros(fee):'Play '+rounds[round].toLowerCase(),true)}
+    ${warmUp()}
+  </section>`
+}
+
+function home(){
   const session=state.plan?.[0]
   const {results,round,target,season,titles}=state
   const event=results.length
@@ -668,6 +687,7 @@ function home(){
     ${trainingRecord()}`:`
     ${state.openingDay!=null?openingCard():`
     ${!complete?`<b id="career-next" tabindex="-1">Next fixture · ${tour[event]} · ${rounds[round]} vs ${next.name} · ${dateLabel(state.matchDay||0)}</b>
+    ${session?'':tourMatchDay(next)}
     ${routeView()}
     <details><summary>Scout report · ${next.name}</summary>
       <p>${escape(rivalStyle(next.name))}</p>
@@ -681,14 +701,7 @@ function home(){
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${!complete?proPanel():''}
     ${trainingRecord()}
-    ${complete?`<h2>Irish Tour complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${button('season','Start next season')}`:`
-    <small>Match day · ${dateLabel(state.matchDay||0)}</small>
-    ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b>`:slider('base','Tour base average',50)}
-    <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
-    <b>${fee?'Virtual entry fee · '+euros(fee):'Entry paid · No further fee'}</b>
-    <p>Virtual prizes · Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000.</p>
-    ${session?'':warmUp()}
-    ${session?'':fee>balance(state)?button('pub-help','Find a free match'):button('career',fee?'Enter '+tour[event]+' · '+euros(fee):'Play '+rounds[round].toLowerCase(),true)}`}
+    ${complete?`<h2>Irish Tour complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${button('season','Start next season')}`:''}
     `}
     <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
     ${finances()}`}
@@ -835,6 +848,10 @@ game.oninput=e=>{
     const next=draftTraining(state,day,Number(e.target.dataset.id),e.target.valueAsNumber)
     if(next!==state)persist(next)
     updateTrainingOptions()
+  }
+  if(e.target.id==='base'){
+    const rival=fixture(state.results.length,state.round,e.target.valueAsNumber)
+    game.querySelector('#tour-average').textContent=rival.average
   }
   if(e.target.id==='mail-search')updateInbox()
   if(practice501&&e.target.id==='pace'){
