@@ -229,11 +229,12 @@ function movement(change){
   return change===0?'Even':change>0?'Up '+change:'Down '+Math.abs(change)
 }
 function rankingView(){
-  const {rows,events,partial,player}=rankings(state)
+  const {rows,events,partial,player,update}=rankings(state)
   return `<dialog id="rankings" aria-labelledby="ranking-title">
     <div class="row"><h2 id="ranking-title">World Rankings</h2>${button('close-ranks','Close')}</div>
     <small>Virtual · Your Irish Tour</small>
     <h3>${player.rank?'Your rank · #'+player.rank+' · '+euros(player.total):'Finish a tour event to earn your first ranking'}</h3>
+    ${update?`<p class="ranking-update">${escape(update)}</p>`:''}
     <p>Only your last four recorded Irish Tour events count, across seasons. Highest gross virtual earnings lead. Equal totals share a place. Movement compares the table before and after the latest event.</p>
     <p>Opponents are fictional. Other finishes are simulated. This table is private to your save and separate from live standings.</p>
     ${partial?'<p>Older saves may have gaps. Only recorded events are included.</p>':''}

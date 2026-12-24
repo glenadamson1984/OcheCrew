@@ -1,4 +1,4 @@
-import {fixture,prizes,rivals} from './virtual-game.mjs'
+import {fixture,prizes,rivals,tour} from './virtual-game.mjs'
 import {cabinet} from './virtual-trophies.mjs'
 
 // Reconstruct each completed draw without changing saved careers. Matchups
@@ -52,7 +52,30 @@ export function rankings(state){
     const before=previous.find(p=>p.name===row.name).rank
     row.change=before===null?null:before-row.rank
   }
-  return {rows,events,partial,player:rows.find(r=>r.name==='You')}
+  const player=rows.find(r=>r.name==='You')
+  const update=rankingUpdate(rows,player,recent,partial)
+  return {rows,events,partial,player,update}
+}
+
+// Snapshot the standings at the end of a tournament so older news never
+// changes when another prize enters or leaves the four-event window.
+function rankingUpdate(rows,player,recent,partial){
+  if(!recent.length)return ''
+  const money=n=>'€'+n.toLocaleString('en-IE')
+  const prize=e=>money(e.awards.You)+' from '+tour[e.event]+' (season '+e.season+')'
+  const tied=rows.filter(r=>r!==player&&r.rank===player.rank)
+  const position=(tied.length?'joint ':'')+'#'+player.rank
+  const movement=player.change===null?'You enter at ':!player.change?'You stay at ':
+    'You move '+(player.change>0?'up':'down')+' from #'+(player.rank+player.change)+' to '
+  const lines=[(partial?'Recorded events only. ':'')+movement+position+' with '+money(player.total)+'.']
+  const ahead=rows.filter(r=>r.rank<player.rank).at(-1)
+  const behind=rows.find(r=>r.rank>player.rank)
+  if(tied.length)lines.push('Level with '+tied.map(r=>r.name).join(', ')+'.')
+  if(ahead)lines.push('You trail '+ahead.name+' by '+money(ahead.total-player.total)+'.')
+  else if(!tied.length&&behind)lines.push('You lead '+behind.name+' by '+money(player.total-behind.total)+'.')
+  if(recent[4])lines.push(prize(recent[0])+' replaced '+prize(recent[4])+'.')
+  if(recent[3])lines.push('Next to drop out of your ranking total · '+prize(recent[3])+'.')
+  return lines.join(' ')
 }
 
 // Build the draw backwards from the existing prize allocation. Pair each

@@ -83,3 +83,17 @@ test('archived draws keep player scoring separate across seasons and omit missin
   assert.equal(player({...state,history:[{...game,scoring:{points:0,visits:0}}]},1).average,null)
   assert.equal(player(JSON.parse(JSON.stringify(state)),1).score,'2–1')
 })
+
+test('ranking reports explain ties, rival gaps and expiring prizes without changing earnings',()=>{
+  const table=results=>rankings({season:1,results}).update
+  assert.equal(table([]),'')
+  assert.match(table([3]),/enter at #1 with €1,000.*lead .* by €500/)
+  assert.match(table([0]),/joint #5.*Level with .*trail .* by €150/)
+  assert.doesNotMatch(table([3,0,1]),/drop out/)
+  assert.match(table([3,0,1,2]),/Next to drop out .*€1,000 from Galway/)
+  const next=rankings({season:2,archives:{1:[3,0,1,2]},results:[0]})
+  assert.match(next.update,/down from #2 to joint #4 with €950/)
+  assert.match(next.update,/€100 from Galway Harbour Cup \(season 2\) replaced €1,000 from Galway Harbour Cup \(season 1\)/)
+  assert.match(next.update,/Next to drop out .*€100 from Cork City Open/)
+  assert.match(rankings({season:3,results:[1]}).update,/Recorded events only/)
+})

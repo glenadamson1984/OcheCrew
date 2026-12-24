@@ -1,6 +1,6 @@
 import {careerTargets,sessionScore,targetAdvice} from './guided-drills.mjs'
 import {pathway} from './virtual-school.mjs'
-import {eventDraw} from './virtual-rankings.mjs'
+import {eventDraw,rankings} from './virtual-rankings.mjs'
 import {tour,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
 import {formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
@@ -65,6 +65,7 @@ function report(state,r){
       story.body+=' Simulated final · '+final.winner+' beat '+final.loser+' '+final.score+'.'
       if(final.winner===r.name)story.body+=' You went out to the eventual champion.'
     }
+    story.body+=' World Rankings · '+rankings(state).update
   }
   return story
 }
