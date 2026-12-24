@@ -3,7 +3,7 @@ import {tour,prizes} from './virtual-game.mjs'
 export function startSeason(state){
   if(state.results.length!==tour.length||state.match||state.result)return state
   const archives={...state.archives,[state.season]:state.results.slice()}
-  return {...state,archives,season:state.season+1,matchDay:(state.matchDay||0)+7,target:null,results:[]}
+  return {...state,archives,plan:[],proReady:null,season:state.season+1,matchDay:(state.matchDay||0)+7,target:null,results:[]}
 }
 
 // One result per city per season. The inbox can cover only part of an old

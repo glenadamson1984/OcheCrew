@@ -1,3 +1,4 @@
+import {pathway} from './virtual-school.mjs'
 import {eventDraw} from './virtual-rankings.mjs'
 import {tour,rounds,fixture,rivalStyle} from './virtual-game.mjs'
 import {dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
@@ -175,12 +176,14 @@ export function reviewTraining(state,day,choice,score){
     review=score+'/10. '+comparison+' '+cue+' '+goal
   }
   const event=state.results.length
-  const opponent=fixture(event,state.round,state.target||50)
+  const pro=pathway(state)
+  const opponent=pro||fixture(event,state.round,state.target||50)
+  const title=pro?pro.title:tour[event]+' · '+rounds[state.round]
   const report={
     source:'Mick · Manager',day,drillId:id,
     title:drill.name+' · '+(choice==='log'?score+'/10':'Self-reported'),
-    fixtureKey:[state.season,event,state.round].join('-'),
-    body:review+' '+tour[event]+' · '+rounds[state.round]+' against '+opponent.name+' on '+dateLabel(state.matchDay)+'.'
+    ...(pro?{proNext:pro.id}:{fixtureKey:[state.season,event,state.round].join('-')}),
+    body:review+' '+title+' against '+opponent.name+' on '+dateLabel(state.matchDay)+'.'
   }
   return {...next,inbox:[report,...(state.inbox||[])]}
 }

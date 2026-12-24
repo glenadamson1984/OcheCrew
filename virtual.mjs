@@ -1,5 +1,5 @@
 import {guide} from './guided-drills.mjs'
-import {pathway,startPro,settlePro} from './virtual-school.mjs'
+import {pathway,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
@@ -269,6 +269,14 @@ function finances(){
     <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} or try again. Your tour date stays put.</p>
   </section>`
 }
+function proAction(p){
+  if(p.ready)return state.plan?.length?trainingCard(state.plan[0]):button('pro','Play · '+dateLabel(p.day),true)
+  const next=state.hideTraining?dateLabel(p.day)+' · Match day':dateLabel(p.day-4)+' · Optional training'
+  return `<div class="training" data-pro-week="${p.id}">
+    ${button('prepare-pro','Continue · '+next,true)}
+    ${state.hideTraining?'':button('skip-pro','Skip to match')}
+  </div>`
+}
 function proPanel(){
   const p=pathway(state)
   if(!p)return '<p>Finish all four Irish Tour events to unlock free Qualifying School. Two wins earn a tour card.</p>'
@@ -279,9 +287,9 @@ function proPanel(){
     <p>Win twice before two losses to earn a season tour card. After two losses, retry free.</p>`:
     '<b>Tour card earned · Season '+Number(state.season)+'</b>'}
     ${p.id?`<p>Win the Pro Masters to unlock the World Championship. Lose there and retry from the semi-final. All entries are free.</p>
-    <b>${escape(p.name)} · CPU target ${p.average}</b>
+    <b>${dateLabel(p.day)} · ${escape(p.name)} · CPU target ${p.average}</b>
     <p>501 · First to ${p.goal} · ${p.award?'Win €'+p.award+' in virtual funds':'No prize money'}. These matches stay outside Irish Tour rankings.</p>
-    ${button('pro','Play · '+dateLabel(p.day),true)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}
+    ${proAction(p)}`:'<p>You won the World Championship. Start a new season to defend your title.</p>'}
     ${proRecord(p.games)}
   </section>`
 }
@@ -349,12 +357,12 @@ function home(){
       <p>${escape(rivalStyle(next.name))}</p>
       <p>${escape(rivalry(state,next.name))}</p>
     </details>`:''}
-    ${session?trainingCard(session):''}
-    <p>${session?'Complete or skip training to advance to your next date.':'Play your tour fixture and choose Continue after the result to advance the calendar. The Lantern is an optional pub game and keeps the same date.'}</p>
+    ${complete?proPanel():session?trainingCard(session):''}
+    ${complete?'':`<p>${session?'Complete or skip training to advance to your next date.':'Play your tour fixture and choose Continue after the result to advance the calendar. The Lantern is an optional pub game and keeps the same date.'}</p>`}
     <div>${tour.map((name,i)=>`<div class="stop ${i===event?'current':i>event?'muted':''}"><i>0${i+1}</i><b>${name}</b>${i===event?rounds[round]:i>event?'Locked':['Last 8','Last 4','Runner-up','🏆 Winner'][results[i]]}</div>`).join('')}</div>
     ${!complete?proPanel():''}
     ${trainingRecord()}
-    ${complete?`<h2>Season complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${proPanel()}${button('season','Start next season')}`:`
+    ${complete?`<h2>Irish Tour complete</h2><p>You won ${results.filter(n=>n===3).length} of 4 cups. Keep your titles and choose a new pace next season.</p>${button('season','Start next season')}`:`
     <small>Match day · ${dateLabel(state.matchDay||0)}</small>
     ${target?`<b>Next up · ${next.name} · Avg ${Number(next.average)}</b>`:slider('base','Tour base average',50)}
     <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
@@ -446,6 +454,8 @@ game.onchange=e=>{
   if(e.target.id==='hideTraining'){
     persist({...state,hideTraining:e.target.checked})
     if(state.openingDay!=null)game.querySelector('[data-opening]').outerHTML=openingCard()
+    const week=game.querySelector('[data-pro-week]')
+    if(week)week.outerHTML=proAction(pathway(state))
   }
 }
 function advance(el,choice,score){
@@ -521,6 +531,18 @@ game.onclick=e=>{
     case 'done':
     case 'skip':
     case 'skipAll':return advance(e.target,action)
+    case 'prepare-pro':
+    case 'skip-pro':{
+      const id=e.target.closest('[data-pro-week]')?.dataset.proWeek
+      const next=preparePro(state,id,action==='skip-pro')
+      if(next===state)return
+      save(next)
+      const buttons=game.querySelectorAll('#pro-next button')
+      buttons.forEach(b=>b.disabled=true)
+      setTimeout(()=>buttons.forEach(b=>b.disabled=false),350)
+      game.querySelector('.today').scrollIntoView()
+      return
+    }
     case 'pro':save(startPro(state));break
     case 'pub-help':return game.querySelector('[data-action=pub]').focus()
     case 'pub':save(pubMatch(state));break

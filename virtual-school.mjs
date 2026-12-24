@@ -1,3 +1,4 @@
+import {dateLabel,drills,scores} from './virtual-calendar.mjs'
 import {tour,nextLeg,settle} from './virtual-game.mjs'
 import {post} from './virtual-budget.mjs'
 
@@ -31,13 +32,28 @@ export function pathway(state){
   const progress={stage,wins,losses,attempt,games}
   if(stage===6)return progress
   const [title,name,offset,goal,award]=stages[stage]
+  const id='pro-'+state.season+'-'+games.length
+  const ready=state.proReady===id
   return {...progress,title,name,goal,award,average:Math.min(110,(state.target||50)+offset),
-    day:(state.matchDay||0)+7,id:'pro-'+state.season+'-'+games.length}
+    day:(state.matchDay||0)+(ready?0:7),id,ready}
+}
+
+// Keep the scheduled Saturday fixed through training, reloads and retries.
+export function preparePro(state,fixtureId,skip=false){
+  const p=pathway(state)
+  if(!p?.id||p.id!==fixtureId||p.ready||state.match||state.result||state.plan?.length)return state
+  const recent=drills.map((_,id)=>scores(state,id).at(-1)??11)
+  const focus=p.stage===5?0:recent.indexOf(Math.min(...recent))
+  const plan=skip||state.hideTraining?[]:[{day:p.day-4,id:focus}]
+  const note={source:'Mick · Manager',title:p.title+' · '+p.name,day:plan[0]?.day??p.day,
+    proNext:p.id,body:(plan.length?'Optional session · '+drills[focus].name+'. ':'')+
+      'You face '+p.name+' on '+dateLabel(p.day)+'. First to '+p.goal+' in 501. Entry is free.'}
+  return {...state,plan,matchDay:p.day,proReady:p.id,inbox:[note,...(state.inbox||[])]}
 }
 
 export function startPro(state){
   const p=pathway(state)
-  if(!p?.id||state.match||state.result)return state
+  if(!p?.ready||state.plan?.length||state.match||state.result)return state
   const {name,average,goal,id,title}=p
   return {...state,match:nextLeg({name,average,goal,pro:id,title,start:501,wins:[0,0]})}
 }
@@ -51,6 +67,7 @@ export function settlePro(state){
   const award=r.won?p.award:0
   const record={...r,id:p.id,season:state.season,stage:p.stage,day:p.day,title:p.title,award}
   next.matchDay=p.day
+  next.proReady=null
   next.proHistory=[...(state.proHistory||[]),record]
   const after=pathway(next)
   const card=p.stage<3&&after.stage===3
