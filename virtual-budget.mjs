@@ -4,6 +4,32 @@ import {cabinet} from './virtual-trophies.mjs'
 export const fees=[100,150,200,250]
 export const pubPrize=50
 export const opening=150
+export const local={title:'Canal House Challenge',fee:25,prize:125,name:'Erin Daly',average:42}
+
+export function shortlist(s){
+  const funds=balance(s)
+  const fee=entryCost(s)
+  const event=tour[s.results.length]
+  const gap=Math.max(0,(fee||0)-funds)
+  const wins=Math.ceil(gap/pubPrize)
+  const advice=!event?'Qualifying School and pro fixtures have free entry.':
+    !fee?'Your '+event+' entry is paid. Keep your funds for the next event.':
+    gap?'You need €'+gap+' more for '+event+'. '+wins+' free Lantern '+(wins===1?'win covers':'wins cover')+' the gap.':
+    event+' costs €'+fee+'. Entering would leave €'+(funds-fee)+'.'
+  return {advice,available:!!s.parkedLocal||funds>=local.fee,
+    risk:!s.parkedLocal&&fee>0&&funds>=fee&&funds-local.fee<fee}
+}
+
+export function localMatch(s,confirmed=false){
+  if(s.match||s.result)return s
+  if(s.parkedLocal)return {...s,match:s.parkedLocal,parkedLocal:null}
+  if(!confirmed||balance(s)<local.fee)return s
+  const pub=(s.pubCount||0)+1
+  const paid=post(s,'local-entry-'+pub,local.title+' · Entry',-local.fee)
+  if(paid===s)return s
+  const match=nextLeg({name:local.name,average:local.average,pub,local:true,start:501,goal:1,wins:[0,0]})
+  return {...paid,match,pubCount:pub}
+}
 
 // Migrate only career saves. Honour old results without retroactive entry fees.
 export function withBudget(state){
@@ -46,7 +72,7 @@ export function enter(s,confirmed){
 export function pauseFixture(s){
   if(!s.match||s.result||s.paused)return s
   if(!s.match.pub)return {...s,paused:true}
-  return {...s,parkedPub:s.match,match:null}
+  return {...s,[s.match.local?'parkedLocal':'parkedPub']:s.match,match:null}
 }
 
 export function pubMatch(s){
@@ -64,13 +90,16 @@ export function settleBudget(s){
   const r=next.result
   if(!r)return next
   if(s.match.pub){
-    next.result={...r,pub:true}
+    const challenge=!!s.match.local
+    const prize=challenge?local.prize:pubPrize
+    const label=challenge?local.title:'The Lantern'
+    next.result={...r,pub:true,local:challenge}
     if(!r.won)return next
-    const recovered=balance(next)<entryCost(next)&&balance(next)+pubPrize>=entryCost(next)
-    const paid=post(next,'pub-'+s.match.pub,'Lantern pub · Win '+s.match.pub,pubPrize)
+    const recovered=balance(next)<entryCost(next)&&balance(next)+prize>=entryCost(next)
+    const paid=post(next,'pub-'+s.match.pub,label+' · Win '+s.match.pub,prize)
     if(recovered&&paid!==next){
       const message={source:'Mick · Manager',title:'Back in the draw',day:s.openingDay??s.plan?.[0]?.day??s.matchDay??0,
-        body:'That pub win brings you to €'+balance(paid)+'. You can now afford the '+tour[s.results.length]+' entry. The choice is yours.'}
+        body:'That win at '+label+' brings you to €'+balance(paid)+'. You can now afford the '+tour[s.results.length]+' entry. The choice is yours.'}
       return {...paid,inbox:[message,...(paid.inbox||[])]}
     }
     return paid

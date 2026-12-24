@@ -1,6 +1,6 @@
 import {guide} from './guided-drills.mjs'
 import {pathway,preparePro,startPro,settlePro} from './virtual-school.mjs'
-import {withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
+import {local,localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
@@ -174,7 +174,7 @@ function trophyRoom(){
     <p>Irish Tour · ${titles} titles · ${euros(earnings)}</p>
     <p>Pro Masters · ${pro.masters} wins · World titles · ${pro.worlds}</p>
     <p>Professional prizes · ${euros(pro.prizes)}</p>
-    <p>Gross tournament prizes exclude pub wins and entry fees. Only Irish Tour events count towards World Rankings. Virtual funds have no cash value.</p>
+    <p>Gross tournament prizes exclude local side matches and entry fees. Only Irish Tour events count towards World Rankings. Virtual funds have no cash value.</p>
     ${partial?'<p>Some older results are missing. Your lifetime title count is preserved. Earnings cover recorded events only.</p>':''}
     <h3>Badges · ${badges.filter(b=>b.earned).length} of ${badges.length}</h3>
     <div class="medals">${badges.map(b=>`<div class="${b.earned?'earned':''}">
@@ -262,17 +262,21 @@ function bracket(){
 }
 function finances(){
   const funds=balance(state)
-  const cost=entryCost(state)
-  const shortfall=cost-funds
+  const {advice,available,risk}=shortlist(state)
   return `<section class="wallet">
     <div class="row"><b>Career balance</b><span>${euros(funds)}</span></div>
     <details><summary>View transactions</summary>
       ${state.ledger.slice().reverse().map(row=>`<div class="stop"><b>${escape(row.label)}</b>${row.amount<0?'−':'+'}${euros(Math.abs(row.amount))}</div>`).join('')}
     </details>
-    <p>Virtual funds only. No purchases or cash value. Fees and pub wins never change your ranking.</p>
-    ${shortfall>0?`<b>Mick · You need ${euros(shortfall)} more for ${tour[state.results.length]}. Try the Lantern for free.</b>`:''}
+    <p>Virtual funds only. No purchases or cash value. Fees and local wins never change your ranking.</p>
+    <small>Mick · Local options</small>
+    <b>${escape(advice)}</b>
     ${button('pub',state.parkedPub?'Resume the Lantern · '+Number(state.parkedPub.board.left[state.parkedPub.human])+' left':'Play the Lantern · Free')}
-    <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} or try again. Your tour date stays put.</p>
+    <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} without risking your balance.</p>
+    ${available?`${button('local',state.parkedLocal?'Resume '+local.title+' · Entry paid':local.title+' · '+euros(local.fee))}
+    <p>One leg of 501 against ${local.name} (${local.average} average). Win ${euros(local.prize)} for a net gain of ${euros(local.prize-local.fee)}. Lose and the ${euros(local.fee)} fee is gone.</p>
+    ${risk?'<b>This fee would leave you short of your next tour entry.</b>':''}`:''}
+    <p>Local matches keep your tour date and training plan in place.</p>
   </section>`
 }
 function proAction(p){
@@ -386,7 +390,7 @@ function matchView(m){
   const route=checkout(board.left[human])
   const players=['You',escape(m.name)]
   return `<section class="match panel">
-    <small>${m.pro?escape(m.title):m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
+    <small>${m.pro?escape(m.title):m.local?local.title:m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
@@ -425,10 +429,10 @@ function summary(r){
   const label=r.pub?'Return to tour':!career?'Play again':state.results.length===tour.length?'View tour':
     'Continue · '+dateLabel(nextDay)+(calendar.plan.length?' · Training':' · Match day')
   const trophy=career&&r.won&&r.round===2
-  return `<section class="match panel"><small>${r.pub?'The Lantern':career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
+  return `<section class="match panel"><small>${r.local?local.title:r.pub?'The Lantern':career?tour[r.event]+' · '+rounds[r.round]:'Quick match'}</small>
     <h1>${trophy?'🏆 Champion!':r.won?'You won!':'Defeat'}</h1>
     <h2>You ${Number(r.wins[0])} – ${Number(r.wins[1])} ${escape(r.name)}</h2>
-    <p>${r.pub?(r.won?'Virtual prize · '+euros(pubPrize):'No entry fee lost. Try again anytime.'):career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
+    <p>${r.pub?(r.won?'Virtual prize · '+euros(r.local?local.prize:pubPrize):r.local?'Entry fee spent. The Lantern is free to play.':'No entry fee lost. Try again anytime.'):career?(r.award?'€'+Number(r.award)+' added to your virtual earnings.':'Through to the '+rounds[state.round].toLowerCase()+'!'):'Match complete'}</p>
     ${career?`<p>${escape(reaction(state,r))}</p>`:''}
     ${career||r.pub?`<b>Career balance · ${euros(balance(state))}</b>`:''}
     ${career&&r.award?drawView({season:state.season,event:r.event}):''}
@@ -571,6 +575,13 @@ game.onclick=e=>{
     }
     case 'pro':save(startPro(state));break
     case 'pub-help':return game.querySelector('[data-action=pub]').focus()
+    case 'local':{
+      const {available,risk}=shortlist(state)
+      if(!available)return
+      if(!state.parkedLocal&&!confirm('Enter '+local.title+' for '+euros(local.fee)+' in virtual funds? You’ll have '+euros(balance(state)-local.fee)+' left. Win '+euros(local.prize)+' or lose the fee.'+(risk?' You would be short of your next tour entry.':'')))return
+      save(localMatch(state,true))
+      break
+    }
     case 'pub':save(pubMatch(state));break
     case 'quick':
     case 'career':{
@@ -602,7 +613,7 @@ game.onclick=e=>{
       break
     }
     case 'leave':
-      if(confirm(leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
+      if(confirm(m?.local?'Abandon this challenge and forfeit your virtual entry fee? Pause instead to resume for free.':leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
       break
     case 'home':{
       const pro=state.result?.pro

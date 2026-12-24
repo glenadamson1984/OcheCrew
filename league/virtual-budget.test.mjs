@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {withBudget,balance,entryCost,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
+import {localMatch,shortlist,withBudget,balance,entryCost,enter,pauseFixture,pubMatch,settleBudget} from '../virtual-budget.mjs'
 import {continueTour} from '../virtual-inbox.mjs'
 import {rankings} from '../virtual-rankings.mjs'
 
@@ -66,4 +66,44 @@ test('parked pub leg survives tour entry and reload without a second pub draw',(
   assert.deepEqual(returned.match,started.match)
   assert.equal(returned.pubCount,1)
   assert.equal(returned.parkedPub,null)
+})
+
+test('local shortlist protects entry money and offers a free route from zero',()=>{
+  const s={...initial,ledger:[]}
+  assert.equal(shortlist(s).available,false)
+  assert.match(shortlist(s).advice,/2 free Lantern wins/)
+  assert.equal(localMatch(s,true),s)
+  assert.equal(pubMatch(s).match.start,301)
+  const exact={...s,ledger:[{id:'opening',amount:100}]}
+  assert.equal(shortlist(exact).risk,true)
+  assert.equal(localMatch(exact),exact)
+  const paid=localMatch(exact,true)
+  assert.equal(balance(paid),75)
+  assert.equal(localMatch(paid,true),paid)
+  const lost=finish(paid,false)
+  assert.equal(balance(lost),75)
+  assert.equal(enter(continueTour(lost),true),null)
+  assert.match(shortlist(lost).advice,/1 free Lantern win covers/)
+})
+
+test('paid challenge and free pub leg pause independently without moving the calendar',()=>{
+  const s={...initial,ledger:[{id:'opening',amount:25}],matchDay:7,plan:[{day:3,id:1}]}
+  const active=localMatch(s,true)
+  const parked=reload(pauseFixture(active))
+  assert.equal(balance(parked),0)
+  const free=pubMatch(parked)
+  const both=reload(pauseFixture(free))
+  const resumed=localMatch(both)
+  assert.deepEqual(resumed.match,active.match)
+  assert.equal(resumed.ledger.length,2)
+  const won=reload(finish(resumed,true))
+  assert.equal(balance(won),125)
+  assert.equal(balance(finish({...resumed,ledger:won.ledger},true)),125)
+  assert.equal(won.inbox.length,1)
+  assert.equal(won.inbox[0].day,3)
+  assert.match(won.inbox[0].body,/Canal House Challenge/)
+  assert.deepEqual(won.plan,s.plan)
+  assert.equal(won.matchDay,7)
+  assert.deepEqual(rankings(s),rankings(won))
+  assert.deepEqual(pubMatch(continueTour(won)).match,free.match)
 })
