@@ -448,8 +448,11 @@ function finances(){
     <p>Local matches keep your tour date and training plan in place.</p>
   </section>`
 }
+function warmUp(){
+  return `<p class="warm-up" ${state.hideTraining?'hidden':''}><a href="/darts-practice.html?drill=4#standalone">Optional grouping warm-up</a> · 30 darts. Your fixture stays ready.</p>`
+}
 function proAction(p){
-  if(p.ready)return scheduleView()+(state.plan?.length?trainingCard(state.plan[0]):button('pro','Play · '+dateLabel(p.day),true))
+  if(p.ready)return scheduleView()+(state.plan?.length?trainingCard(state.plan[0]):button('pro','Play · '+dateLabel(p.day),true)+warmUp())
   const next=state.hideTraining?dateLabel(p.day)+' · Match day':dateLabel(p.day-4)+' · Optional training'
   return `<div class="training" data-pro-week="${p.id}">
     ${button('prepare-pro','Continue · '+next,true)}
@@ -578,6 +581,7 @@ function home(){
     <p>501 · First to 2 legs. Rivals range from 3 below to 9 above your base. Win to advance or lose and move to the next city.</p>
     <b>${fee?'Virtual entry fee · '+euros(fee):'Entry paid · No further fee'}</b>
     <p>Virtual prizes · Quarter-final €100 · Semi-final €250 · Runner-up €500 · Winner €1,000.</p>
+    ${session?'':warmUp()}
     ${session?'':fee>balance(state)?button('pub-help','Find a free match'):button('career',fee?'Enter '+tour[event]+' · '+euros(fee):'Play '+rounds[round].toLowerCase(),true)}`}
     `}
     <label class="preference"><input type="checkbox" id="hideTraining" ${state.hideTraining?'checked':''}>Hide future training prompts</label>
@@ -720,6 +724,8 @@ game.onchange=e=>{
   if(e.target.id==='mail-filter')updateInbox()
   if(e.target.id==='hideTraining'){
     persist({...state,hideTraining:e.target.checked})
+    const warm=game.querySelector('.warm-up')
+    if(warm)warm.hidden=state.hideTraining
     if(state.openingDay!=null)game.querySelector('[data-opening]').outerHTML=openingCard()
     const week=game.querySelector('[data-pro-week]')
     if(week)week.outerHTML=proAction(pathway(state))

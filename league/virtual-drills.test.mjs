@@ -129,3 +129,26 @@ test('treble progress compares rates across unequal turn counts',()=>{
   assert.match(targetAdvice(progress),/4 of 8 attempts/)
   assert.deepEqual(second.scores,[6,6])
 })
+
+test('grouping keeps prior drill records and measures two three-dart turns per bed',()=>{
+  const data=practiceRecords().slice(0,4)
+  data[3].attempts=[true,false]
+  const records=practiceRecords({data})
+  assert.deepEqual(records.slice(0,4),data)
+  assert.deepEqual(records[4],{attempts:[],scores:[]})
+  const attempts=[]
+  for(const number of [20,19,18,16,12]){
+    for(let i=0;i<2;i++){
+      assert.equal(drillStep(4,attempts),'Outer single '+number)
+      attempts.push(number!==16)
+    }
+  }
+  assert.equal(drillStep(4,attempts),'Session complete')
+  const first=savePractice({...records[4],attempts})
+  const next=savePractice({...first,attempts:Array(10).fill(true)})
+  const progress=targetProgress(4,JSON.parse(JSON.stringify(next)))
+  assert.deepEqual(next.scores,[8,10])
+  assert.equal(progress.focus,'Outer single 16')
+  assert.equal(progress.targets[3].change,2)
+  assert.equal(progress.targets[3].total,2)
+})

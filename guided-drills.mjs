@@ -5,6 +5,11 @@ const sizes=[4,3,3]
 export const practiceDrills=[...drills,{
   name:'Treble switch · T20, T19, T18',
   instructions:'Take four turns at T20, three at T19 and three at T18. Throw up to three darts per turn. Mark Hit once if you land the target treble, otherwise mark Miss.'
+},{
+  name:'Grouping warm-up',
+  instructions:'Aim at one spot in the wide single bed between the treble and double rings. Throw three darts per turn, twice at each number. Count one success when at least two land in the named bed.',
+  targets:[20,19,18,16,12].map(n=>'Outer single '+n),
+  hit:'2 or 3 in',miss:'0 or 1 in'
 }]
 
 // Keep existing scores and unfinished sets when a new drill is appended.
@@ -20,7 +25,7 @@ export function drillStep(id,attempts){
   if(count===10)return 'Session complete'
   if(id===3)return trebles[count<4?0:count<7?1:2]
   if(id===2)return 'Score 60+ · Aim for '+(count<5?'20s':'19s')
-  return drills[id].targets[Math.floor(count/2)]
+  return practiceDrills[id].targets[Math.floor(count/2)]
 }
 
 export function updateAttempts(attempts,action){
@@ -43,6 +48,7 @@ export function guardNextTap(root){
 }
 
 export function guide(root,id,initial,onChange,onFinish,label){
+  const {hit=id===2?'60 or more':'Hit',miss=id===2?'Under 60':'Miss'}=practiceDrills[id]
   let attempts=initial||[]
   const button=(action,title)=>`<button type="button" data-drill="${action}">${title}</button>`
   function render(){
@@ -53,7 +59,7 @@ export function guide(root,id,initial,onChange,onFinish,label){
       </div>
       <div class="marks" aria-label="Attempt history">${Array.from({length:10},(_,i)=>
         `<span aria-label="Attempt ${i+1} ${i>=attempts.length?'pending':attempts[i]?'hit':'miss'}">${i>=attempts.length?'·':attempts[i]?'✓':'×'}</span>`).join('')}</div>
-      <div class="throw-buttons">${score===null?button('hit',id===2?'60 or more':'Hit')+button('miss',id===2?'Under 60':'Miss'):button('finish',label)}</div>
+      <div class="throw-buttons">${score===null?button('hit',hit)+button('miss',miss):button('finish',label)}</div>
       ${attempts.length?button('undo','Undo last attempt'):''}`
   }
   root.onclick=e=>{
@@ -101,7 +107,7 @@ export function targetProgress(id,record){
     const hits=set=>set.slice(start,start+attempts).filter(Boolean).length
     const latest=hits(sets.at(-1))
     const change=sets.length>1?latest-hits(sets.at(-2)):null
-    const name=id===3?trebles[index]:id===2?(index?'60+ aiming at 19s':'60+ aiming at 20s'):drills[id].targets[index]
+    const name=id===3?trebles[index]:id===2?(index?'60+ aiming at 19s':'60+ aiming at 20s'):practiceDrills[id].targets[index]
     return {name,attempts,latest,change,total:sets.reduce((sum,set)=>sum+hits(set),0)}
   })
   const low=Math.min(...targets.map(t=>t.total/t.attempts))
