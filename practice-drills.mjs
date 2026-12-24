@@ -1,21 +1,18 @@
-import {guide,savePractice,targetProgress} from './guided-drills.mjs'
-import {drills} from './virtual-calendar.mjs'
+import {guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
 
 const key='ochecrew.practice.drills.v1'
 const panel=document.querySelector('#standalone')
 const picker=panel.querySelector('select')
 const note=panel.querySelector('.storage')
-let data=drills.map(()=>({attempts:[],scores:[]}))
+let data=practiceRecords()
 let active=0
 function warn(){
   note.textContent='Storage unavailable. This practice session is temporary.'
 }
 try{
   const saved=JSON.parse(localStorage.getItem(key))
-  if(saved?.data?.length===drills.length&&drills[saved.active]){
-    active=saved.active
-    data=saved.data
-  }
+  data=practiceRecords(saved)
+  if(Number.isInteger(saved?.active)&&drills[saved.active])active=saved.active
 }catch{warn()}
 
 function persist(){
@@ -32,13 +29,13 @@ function showProgress(record){
     breakdown.textContent=record.scores.length?'Save a new session to see results by target. Earlier totals are still included above.':''
     return
   }
-  const {targets,size,count,focus}=progress
+  const {targets,count,focus}=progress
   breakdown.innerHTML=`<h3>Results by target</h3>
-    <p>Last ${count} detailed ${count===1?'session':'sessions'} · ${size} attempts per target each time.</p>
+    <p>Last ${count} detailed ${count===1?'session':'sessions'}.</p>
     ${targets.map(t=>`<div class="target-result">
       <b>${t.name}</b>
-      <span>${t.total}/${size*count} total</span>
-      <small>Latest · ${t.latest}/${size}${t.change===null?'':t.change===0?' · Same as last time':' · '+Math.abs(t.change)+(t.change>0?' more':' fewer')+' than last time'}</small>
+      <span>${t.total}/${t.attempts*count} total</span>
+      <small>Latest · ${t.latest}/${t.attempts}${t.change===null?'':t.change===0?' · Same as last time':' · '+Math.abs(t.change)+(t.change>0?' more':' fewer')+' than last time'}</small>
     </div>`).join('')}
     ${focus?`<p>Give <b>${focus}</b> a few extra turns. It had your lowest success rate over these sessions.</p>`:''}`
 }
@@ -86,6 +83,10 @@ if(destination){
 picker.value=String(active)
 picker.onchange=()=>{
   active=Number(picker.value)
+  if(targeted){
+    params.set('drill',String(active))
+    history.replaceState(null,'','?'+params+'#standalone')
+  }
   persist()
   show()
 }

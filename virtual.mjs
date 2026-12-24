@@ -89,6 +89,7 @@ function trainingCard(session){
     <p>${previous===undefined?'Let’s set a benchmark before Saturday.':previous===10?'You hit all ten last time. Can you repeat it?':'Last time you got '+previous+'/10. Aim for '+(previous+1)+' today.'}</p>
     ${focus?`<p><b>Mick’s tip</b> · ${escape(focus)}</p>`:''}
     <p>${drill.instructions}</p>
+    ${id===2?'<a href="/darts-practice.html?drill=3#standalone">Practise T20, T19 and T18 separately</a>':''}
     <details ${session.attempts?.length?'open':''}><summary>Start training</summary>
       <div class="guided"></div>
       <p>Already practised? Enter your total below instead.</p>

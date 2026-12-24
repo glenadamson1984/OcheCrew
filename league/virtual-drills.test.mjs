@@ -106,3 +106,26 @@ test('double tap guard releases only the controls present and enabled at transit
   assert.equal(unavailable.disabled,true)
   assert.equal(replacement.disabled,true)
 })
+
+import {practiceRecords} from '../guided-drills.mjs'
+
+test('treble switch preserves three-drill saves and resumes the correct target',()=>{
+  const data=[{scores:[8],attempts:[]},{scores:[0],attempts:[false]},{scores:[9],attempts:[true]}]
+  const records=practiceRecords({data})
+  assert.deepEqual(records.slice(0,3),data)
+  assert.deepEqual(records[3],{scores:[],attempts:[]})
+  const steps=Array.from({length:11},(_,i)=>drillStep(3,Array(i)))
+  assert.deepEqual(steps,['T20','T20','T20','T20','T19','T19','T19','T18','T18','T18','Session complete'])
+})
+
+test('treble progress compares rates across unequal turn counts',()=>{
+  const attempts=[true,true,false,false,true,true,false,true,true,false]
+  const first=savePractice({scores:[],attempts})
+  assert.equal(targetProgress(3,first).focus,null)
+  const second=savePractice({...first,attempts})
+  const progress=targetProgress(3,JSON.parse(JSON.stringify(second)))
+  assert.equal(progress.focus,'T20')
+  assert.deepEqual(progress.targets.map(t=>t.attempts),[4,3,3])
+  assert.match(targetAdvice(progress),/4 of 8 attempts/)
+  assert.deepEqual(second.scores,[6,6])
+})

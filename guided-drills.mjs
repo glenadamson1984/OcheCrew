@@ -1,8 +1,24 @@
 import {drills} from './virtual-calendar.mjs'
 
+const trebles=['T20','T19','T18']
+const sizes=[4,3,3]
+export const practiceDrills=[...drills,{
+  name:'Treble switch · T20, T19, T18',
+  instructions:'Take four turns at T20, three at T19 and three at T18. Throw up to three darts per turn. Mark Hit once if you land the target treble, otherwise mark Miss.'
+}]
+
+// Keep existing scores and unfinished sets when a new drill is appended.
+export function practiceRecords(saved){
+  return practiceDrills.map((_,id)=>{
+    const record=saved?.data?.[id]
+    return Array.isArray(record?.attempts)&&Array.isArray(record.scores)?record:{attempts:[],scores:[]}
+  })
+}
+
 export function drillStep(id,attempts){
   const count=attempts.length
   if(count===10)return 'Session complete'
+  if(id===3)return trebles[count<4?0:count<7?1:2]
   if(id===2)return 'Score 60+ · Aim for '+(count<5?'20s':'19s')
   return drills[id].targets[Math.floor(count/2)]
 }
@@ -79,16 +95,17 @@ export function targetProgress(id,record){
   const sets=(record.sets||[]).filter(set=>Array.isArray(set)&&sessionScore(set)!==null).slice(-5)
   if(!sets.length)return null
   const size=id===2?5:2
-  const targets=Array.from({length:10/size},(_,index)=>{
-    const start=index*size
-    const hits=set=>set.slice(start,start+size).filter(Boolean).length
+  const groups=id===3?sizes:Array(10/size).fill(size)
+  const targets=groups.map((attempts,index)=>{
+    const start=groups.slice(0,index).reduce((sum,n)=>sum+n,0)
+    const hits=set=>set.slice(start,start+attempts).filter(Boolean).length
     const latest=hits(sets.at(-1))
     const change=sets.length>1?latest-hits(sets.at(-2)):null
-    const name=id===2?(index?'60+ aiming at 19s':'60+ aiming at 20s'):drills[id].targets[index]
-    return {name,latest,change,total:sets.reduce((sum,set)=>sum+hits(set),0)}
+    const name=id===3?trebles[index]:id===2?(index?'60+ aiming at 19s':'60+ aiming at 20s'):drills[id].targets[index]
+    return {name,attempts,latest,change,total:sets.reduce((sum,set)=>sum+hits(set),0)}
   })
-  const low=Math.min(...targets.map(t=>t.total))
-  const weakest=targets.filter(t=>t.total===low)
+  const low=Math.min(...targets.map(t=>t.total/t.attempts))
+  const weakest=targets.filter(t=>t.total/t.attempts===low)
   const focus=sets.length>=2&&weakest.length===1?weakest[0].name:null
   return {targets,size,count:sets.length,focus}
 }
@@ -106,5 +123,5 @@ export function targetAdvice(progress){
   if(!progress?.focus)return ''
   const target=progress.targets.find(t=>t.name===progress.focus)
   return 'Give '+target.name+' extra attention. You hit '+target.total+' of '+
-    (progress.count*progress.size)+' attempts across your last '+progress.count+' guided sessions.'
+    (progress.count*target.attempts)+' attempts across your last '+progress.count+' guided sessions.'
 }
