@@ -164,3 +164,21 @@ export function reviewTraining(state,day,choice,score){
   }
   return {...next,inbox:[report,...(state.inbox||[])]}
 }
+
+// Keep original positions so two messages from the same day remain distinct.
+export function inboxMatches(messages,filter='all',query=''){
+  const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  const indices=[]
+  messages.forEach((m,i)=>{
+    if(filter==='unread'&&m.read)return
+    if(filter==='manager'&&m.source!=='Mick · Manager')return
+    if(filter==='news'&&m.source!=='Virtual News')return
+    if(filter==='draws'&&!m.draw&&m.source!=='Irish Tour · Draw')return
+    if(terms.length){
+      const text=[m.source,m.title,m.body,dateLabel(m.day)].join(' ').toLowerCase()
+      if(!terms.every(term=>text.includes(term)))return
+    }
+    indices.push(i)
+  })
+  return indices
+}

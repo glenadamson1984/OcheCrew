@@ -5,7 +5,7 @@ import {rankings,eventDraw} from './virtual-rankings.mjs'
 import {newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
@@ -110,13 +110,36 @@ function drawView({season,event}){
 }
 function inboxView(){
   const messages=state.inbox||[]
-  const key=[state.season,state.results.length,state.round].join('-')
-  const proNext=pathway(state)?.id
   const unread=messages.filter(m=>!m.read).length
   return `<details class="mail">
     <summary>Career inbox · <span id="unread">${unread} unread</span></summary>
-    ${messages.length?'':'<p>Your manager’s updates and Virtual News reports arrive after your first tour match.</p>'}
-    ${messages.map((m,i)=>`<details data-message="${i}">
+    ${messages.length?`<div class="mail-tools">
+      <label>Show<select id="mail-filter">
+        <option value="all">All messages</option><option value="unread">Unread</option>
+        <option value="manager">Manager</option><option value="news">Virtual News</option>
+        <option value="draws">Draws</option>
+      </select></label>
+      <label>Search inbox<input id="mail-search" type="search" placeholder="Rival, event or report" autocomplete="off"></label>
+    </div>
+    <p id="mail-count" role="status"></p>
+    <div id="mail-list"></div>
+    <button type="button" id="mail-more" hidden>Show older messages</button>`:'<p>Your career invitations and reports will appear here.</p>'}
+  </details>`
+}
+
+function updateInbox(append=false){
+  const list=game.querySelector('#mail-list')
+  if(!list)return
+  const messages=state.inbox
+  const indices=inboxMatches(messages,game.querySelector('#mail-filter').value,game.querySelector('#mail-search').value)
+  if(!append)list.replaceChildren()
+  const offset=list.childElementCount
+  const page=indices.slice(offset,offset+10)
+  const key=[state.season,state.results.length,state.round].join('-')
+  const proNext=pathway(state)?.id
+  const html=page.map(i=>{
+    const m=messages[i]
+    return `<details data-message="${i}">
       <summary><small>${m.read?'':'New · '}${escape(m.source)} · ${dateLabel(m.day)}</small>
         <b>${escape(m.title)}</b></summary>
       <p>${escape(m.body)}</p>
@@ -124,12 +147,26 @@ function inboxView(){
       ${Number.isInteger(m.drillId)&&drills[m.drillId]?`<p><a href="/darts-practice.html?drill=${m.drillId}#standalone">Practise ${drills[m.drillId].name.toLowerCase()} separately</a></p>`:''}
       ${!state.paused&&proNext&&m.proNext===proNext?'<a href="#pro-next">View next pro fixture</a>':''}
       ${!state.paused&&m.fixtureKey===key?`<a href="#career-next">${state.plan?.length?'View training':'View fixture'}</a>`:''}
-    </details>`).join('')}
-  </details>`
+    </details>`
+  }).join('')
+  list.insertAdjacentHTML('beforeend',html)
+  const count=list.childElementCount
+  game.querySelector('#mail-count').textContent=count?'Showing '+count+' of '+indices.length:'No matching messages. Try another filter or search.'
+  const more=game.querySelector('#mail-more')
+  more.hidden=count>=indices.length
+  if(append)list.children[offset]?.querySelector('summary').focus()
 }
 game.addEventListener('toggle',e=>{
   const el=e.target
-  if(!el.open||!el.matches('[data-message]')||!game.contains(el))return
+  if(!el.matches('[data-message]')||!game.contains(el))return
+  if(!el.open){
+    if(game.querySelector('#mail-filter').value==='unread'){
+      const focused=document.activeElement===el.querySelector('summary')
+      updateInbox()
+      if(focused)game.querySelector('#mail-filter').focus()
+    }
+    return
+  }
   const next=readMessage(state,Number(el.dataset.message))
   if(next===state)return
   persist(next)
@@ -465,6 +502,11 @@ for(const link of destinations.querySelectorAll('a')){
 function render(){
   destinations.open=!mode&&!state.match&&!state.result
   game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
+  const more=game.querySelector('#mail-more')
+  if(more){
+    updateInbox()
+    more.onclick=()=>updateInbox(true)
+  }
   const root=game.querySelector('.guided')
   if(root){
     const session=state.plan[0]
@@ -485,9 +527,11 @@ function score(raw,zero=false){
   game.querySelector('input')?.focus()
 }
 game.oninput=e=>{
+  if(e.target.id==='mail-search')updateInbox()
   if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
 }
 game.onchange=e=>{
+  if(e.target.id==='mail-filter')updateInbox()
   if(e.target.id==='hideTraining'){
     persist({...state,hideTraining:e.target.checked})
     if(state.openingDay!=null)game.querySelector('[data-opening]').outerHTML=openingCard()

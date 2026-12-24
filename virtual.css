@@ -132,3 +132,9 @@ header a:first-child{font-size:21px}
 #destinations a[aria-current]{color:var(--ink);background:var(--lime)}
 #destinations p{margin-top:10px;font-size:14px}
 @media(max-width:570px){#destinations nav{grid-template-columns:repeat(2,1fr);font-size:14px}}
+.mail-tools{display:grid;grid-template-columns:minmax(125px,1fr) 2fr;gap:10px;margin-top:12px}
+.mail-tools label{min-width:0;font-size:14px}
+.mail-tools input,.mail-tools select{font-size:16px}
+#mail-count{font-size:14px}
+#mail-more{width:100%;margin-top:12px}
+@media(max-width:520px){.mail-tools{grid-template-columns:1fr}}

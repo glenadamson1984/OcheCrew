@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {inboxMatches,formReport,reaction,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -166,4 +166,24 @@ test('feedback weights previous visits, excludes missing data and uses measured 
   assert.match(last.inbox[0].body,/0.0 points per visit/)
   assert.equal(last.inbox[0].drillId,2)
   assert.equal(last.inbox[1].source,'Virtual News')
+})
+
+test('inbox filtering keeps original indices across same-day messages and reloads',()=>{
+  const state={matchDay:7,inbox:[
+    {source:'Mick · Manager',day:3,title:'Your plan',body:'Face Rory Flint in Galway.'},
+    {source:'Virtual News',day:3,title:'Galway Harbour Cup',body:'Rory Flint wins.',draw:{event:0,season:1}},
+    {source:'Irish Tour · Draw',day:3,title:'Opening match',body:'Rory Flint',read:true}
+  ]}
+  const copy=structuredClone(state)
+  assert.deepEqual(inboxMatches(state.inbox,'manager'),[0])
+  assert.deepEqual(inboxMatches(state.inbox,'news','  flINT  Galway '),[1])
+  assert.deepEqual(inboxMatches(state.inbox,'draws'),[1,2])
+  assert.deepEqual(inboxMatches(state.inbox,'unread'),[0,1])
+  assert.deepEqual(inboxMatches(state.inbox,'all','2027'),[0,1,2])
+  assert.deepEqual(inboxMatches(state.inbox,'all','missing'),[])
+  assert.deepEqual(state,copy)
+  const read=JSON.parse(JSON.stringify(readMessage(state,1)))
+  assert.deepEqual(inboxMatches(read.inbox,'unread'),[0])
+  assert.equal(read.matchDay,7)
+  assert.equal(readMessage(read,1),read)
 })
