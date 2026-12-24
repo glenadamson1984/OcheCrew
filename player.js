@@ -634,7 +634,8 @@ async function start(){
     return
   }
   if(virtualReturn){
-    location.replace('/virtual.html?mode=career')
+    const view=new URLSearchParams(location.search).get('view')
+    location.replace('/virtual.html?mode=career'+(view==='ranks'||view==='room'?'&view='+view:''))
     return
   }
   getDoc(doc(db,'admins',user.uid)).then(role=>{

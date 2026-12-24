@@ -27,7 +27,10 @@ export function connect(game,open,reset,initial,legacy){
     account.textContent=''
     report('')
     if(!user?.emailVerified){
-      panel('Career Mode','<p>Use your OcheCrew account to keep your fixtures, training and trophies across devices. Verify your email to play. Ages 18+.</p><a href="/player.html?virtual=1#login">'+(user?'Finish verification':'Sign in')+'</a>'+(!user?'<a href="/player.html?virtual=1#register">Create free account</a>':'')+'<a href="/virtual.html">Play a guest Quick Match</a>')
+      const view=new URLSearchParams(location.search).get('view')
+      const title=view==='ranks'?'World Rankings':view==='room'?'Trophy Room':'Career Mode'
+      const login='/player.html?virtual=1'+(view==='ranks'||view==='room'?'&view='+view:'')
+      panel(title,'<p>Use your OcheCrew account to keep your fixtures, training and trophies across devices. Verify your email to play. Ages 18+.</p><a href="'+login+'#login">'+(user?'Finish verification':'Sign in')+'</a>'+(!user?'<a href="'+login+'#register">Create free account</a>':'')+'<a href="/virtual.html">Play a guest Quick Match</a>')
       return
     }
     account.textContent=user.email

@@ -123,3 +123,12 @@ header a:first-child{font-size:21px}
 #cloud{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #sync{color:var(--lime);font-weight:700;margin-top:6px}
 #sync button{margin-top:8px}
+
+#destinations{margin:12px 0}
+#destinations summary{cursor:pointer;padding:10px 0;color:var(--lime);font-weight:700}
+#destinations nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#destinations a{display:grid;place-items:center;text-align:center;font-weight:700;text-decoration:none;border:1px solid var(--line);border-radius:12px;background:#10372f;color:var(--cream);min-height:46px;padding:8px}
+#destinations a:hover,#destinations a:focus-visible{border-color:var(--lime)}
+#destinations a[aria-current]{color:var(--ink);background:var(--lime)}
+#destinations p{margin-top:10px;font-size:14px}
+@media(max-width:570px){#destinations nav{grid-template-columns:repeat(2,1fr);font-size:14px}}

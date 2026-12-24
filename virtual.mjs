@@ -11,7 +11,9 @@ import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalStyle,tour,rounds,prizes,fixture,nextLeg,play} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
-const mode=new URLSearchParams(location.search).get('mode')
+const params=new URLSearchParams(location.search)
+const mode=params.get('mode')
+const destinations=document.querySelector('#destinations')
 const careerMode=mode==='career'
 const leagueMode=mode==='league'
 const cupMode=mode==='cup'
@@ -437,7 +439,27 @@ function summary(r){
     ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
     <p>Fancy a game against another player? <a href="/#how">Explore Live</a>. Sign in to arrange a time that suits you both. Ages 18+.</p></section>`
 }
+function showRecord(view){
+  if(!careerMode||!upload||game.inert)return
+  game.querySelector('dialog')?.remove()
+  game.insertAdjacentHTML('beforeend',view==='ranks'?rankingView():trophyRoom())
+  const room=game.querySelector('dialog')
+  room.onclose=()=>room.remove()
+  room.showModal()
+}
+
+for(const link of destinations.querySelectorAll('a')){
+  const target=new URL(link.href).searchParams
+  if(!link.dataset.view&&target.get('mode')===mode)link.setAttribute('aria-current','page')
+  if(careerMode&&link.dataset.view)link.addEventListener('click',e=>{
+    if(!upload||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+    e.preventDefault()
+    showRecord(link.dataset.view)
+  })
+}
+
 function render(){
+  destinations.open=!mode&&!state.match&&!state.result
   game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
   const root=game.querySelector('.guided')
   if(root){
@@ -529,14 +551,7 @@ game.onclick=e=>{
       save({...fresh,quick:state.pace,start:state.start,goal:state.goal})
       break
     case 'ranks':
-    case 'room':{
-      game.querySelector('dialog')?.remove()
-      game.insertAdjacentHTML('beforeend',action==='ranks'?rankingView():trophyRoom())
-      const room=game.querySelector('dialog')
-      room.onclose=()=>room.remove()
-      room.showModal()
-      return
-    }
+    case 'room':return showRecord(action)
     case 'close-ranks':
     case 'close-room':return e.target.closest('dialog').close()
     case 'done':
@@ -613,6 +628,11 @@ if(careerMode){
     state=withBudget(saved)
     upload=write
     render()
+    const view=new URLSearchParams(location.search).get('view')
+    if(view==='ranks'||view==='room'){
+      showRecord(view)
+      history.replaceState(null,'','/virtual.html?mode=career')
+    }
   },()=>{state=fresh;upload=null},openSeason(withBudget(fresh)),legacy)).catch(()=>{
     document.querySelector('#sync').textContent='Sign-in unavailable. Reconnect and reload to open Career Mode.'
   })
