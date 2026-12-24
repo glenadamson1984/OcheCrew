@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
+import {briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from '../virtual-inbox.mjs'
 
 const first={season:1,round:1,results:[],target:45,
   result:{event:0,round:0,name:'Rory Flint',wins:[2,1],won:true,award:0}}
@@ -410,4 +410,34 @@ test('Inbox finds actual outcomes and compares only measured attempts on the sam
   assert.equal(find('all','swapped down 3').length,1)
   assert.deepEqual(find('measured','skipped'),[])
   assert.deepEqual(state,before)
+})
+
+test('Galway draw links the opening drill to measured history across seasons',()=>{
+  const invitation=openSeason(withBudget({season:2,round:0,matchDay:84,results:[],
+    sessions:[{id:0,choice:'log',score:2},{id:0,choice:'log',score:8},
+      {id:1,choice:'log',score:3},{id:2,choice:'done',score:null},{id:0,choice:'skip',score:null}]}))
+  const before=structuredClone(invitation)
+  assert.deepEqual(openingSession(invitation),{day:80,id:1})
+  assert.deepEqual(invitation,before)
+  const draw=JSON.parse(JSON.stringify(advanceOpening(invitation,2)))
+  assert.deepEqual(draw.plan,[openingSession(invitation)])
+  assert.match(draw.inbox[0].title,/Rory Flint/)
+  assert.match(draw.inbox[0].body,/Doubles ladder.*D20.*3\/10.*4\/10/)
+  const find=(s,filter)=>inboxMatches(s.inbox,filter,'',fixtureMail(s),s)
+  assert.deepEqual(find(draw,'draws'),[0])
+  assert.deepEqual(find(draw,'training'),[0])
+  assert.deepEqual(find(draw,'measured'),[])
+  for(const choice of ['log','skip','done']){
+    const ready=reviewTraining(draw,80,choice,0)
+    assert.deepEqual(find(ready,'measured'),choice==='log'?[1]:[])
+    if(choice==='log')assert.equal(briefingStatus(ready,ready.inbox[1]),'Recorded 0/10 · Down 3')
+    assert.deepEqual(ready.ledger,invitation.ledger)
+    assert.equal(ready.matchDay,84)
+    assert.equal(reviewTraining(ready,80,choice,0),ready)
+  }
+  for(const direct of [advanceOpening(invitation,2,true),advanceOpening({...invitation,hideTraining:true},2)]){
+    assert.deepEqual(find(direct,'training'),[])
+    assert.deepEqual(find(direct,'draws'),[0])
+    assert.doesNotMatch(direct.inbox[0].body,/Optional session/)
+  }
 })

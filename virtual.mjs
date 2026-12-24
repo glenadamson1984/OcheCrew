@@ -5,7 +5,7 @@ import {rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
-import {trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
+import {trainingIndex,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
@@ -572,13 +572,14 @@ function proRecord(games=[]){
   </details>`
 }
 function openingCard(){
-  const day=state.hideTraining?state.matchDay:state.matchDay-4
+  const session=openingSession(state)
+  const day=session?.day??state.matchDay
   return `<section class="training" id="opening" tabindex="-1" data-opening="${Number(state.season)}">
     <small>Mick · Manager</small>
     <h2>${tour[0]} · Invitation</h2>
     <p>${dateLabel(state.matchDay)} · ${rounds[0]} · ${euros(entryCost(state))} virtual entry</p>
     <p>Continue to see the draw. You decide on Saturday whether to pay the entry fee.</p>
-    ${button('opening','Continue · '+dateLabel(day)+(state.hideTraining?' · Match day':' · Optional training'),true)}
+    ${button('opening','Continue · '+dateLabel(day)+(session?' · Optional '+drills[session.id].name.toLowerCase():' · Match day'),true)}
     ${state.hideTraining?'':button('direct','Skip to match')}
   </section>`
 }

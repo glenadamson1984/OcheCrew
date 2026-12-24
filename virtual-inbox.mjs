@@ -3,7 +3,7 @@ import {balance,entryCost,pubPrize} from './virtual-budget.mjs'
 import {pathway} from './virtual-school.mjs'
 import {eventDraw,rankings,rivalForm} from './virtual-rankings.mjs'
 import {tour,prizes,rounds,fixture,rivalStyle,cpu,rivals} from './virtual-game.mjs'
-import {validTotal,swapTraining,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
+import {validTotal,swapTraining,trainingFocus,trainingBrief,formReport,dateLabel,scheduleTraining,drills,resolveTraining,scores} from './virtual-calendar.mjs'
 
 // Only completed, recorded tour matches count. A pending result is previewed
 // on the result page and enters history once, on Continue.
@@ -224,14 +224,25 @@ export function openSeason(state){
     inbox:[invitation,...(state.inbox||[])]}
 }
 
+// Preview and schedule the same optional session without changing the save.
+export function openingSession(state){
+  if(state.openingDay==null||state.hideTraining)return null
+  const sessions=(state.sessions||[]).filter(s=>s.choice==='log'&&validTotal(s.score))
+  const id=trainingFocus({sessions})
+  return {day:state.matchDay-4,id}
+}
+
 export function advanceOpening(state,season,skip=false){
   if(state.openingDay==null||state.season!==season||state.match||state.result)return state
   const rival=fixture(0,0,50)
-  const plan=skip||state.hideTraining?[]:[{day:state.matchDay-4,id:0}]
+  const session=skip?null:openingSession(state)
+  const plan=session?[session]:[]
   const draw={source:'Irish Tour · Draw',day:plan[0]?.day??state.matchDay,
     title:tour[0]+' · '+rounds[0]+' against '+rival.name,
     fixtureKey:[season,0,0].join('-'),
-    body:dateLabel(state.matchDay)+' · First to two legs of 501. Choose your base average before entry. '+rivalStyle(rival.name)+' '+rivalry(state,rival.name)}
+    ...(session?{drillId:session.id,trainingFor:state.matchDay}:{}),
+    body:dateLabel(state.matchDay)+' · First to two legs of 501. Choose your base average before entry. '+rivalStyle(rival.name)+' '+rivalry(state,rival.name)+
+      (session?' '+trainingBrief(state,session.id):'')}
   return {...state,openingDay:null,plan,inbox:[draw,...state.inbox]}
 }
 
