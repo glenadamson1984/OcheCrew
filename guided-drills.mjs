@@ -85,7 +85,7 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
       </div>
       <div class="marks" aria-label="Attempt history">${Array.from({length:10},(_,i)=>
         `<span aria-label="Attempt ${i+1} ${i>=attempts.length?'pending':attempts[i]?'hit':'miss'}">${i>=attempts.length?'·':attempts[i]?'✓':'×'}</span>`).join('')}</div>
-      <div class="throw-buttons">${score===null?button('hit',hit)+button('miss',miss):button('finish',label)}</div>
+      <div class="throw-buttons">${score===null?button('hit',hit)+button('miss',miss):button('finish',typeof label==='function'?label():label)}</div>
       ${attempts.length?button('undo','Undo last attempt')+`
         <details class="attempt-review" ${review?'open':''}>
           <summary>Review or correct attempts</summary>

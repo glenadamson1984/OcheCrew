@@ -6,7 +6,7 @@ import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} f
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
-import {focusReason,drillRecord,draftTraining,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
+import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
 import {rivalSample,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
@@ -110,10 +110,20 @@ function updateTrainingOptions(){
   options.hidden=state.hideTraining||!!state.plan[0].attempts?.length||field.value!==''||field.validity.badInput
 }
 
+function saveTrainingLabel(){
+  return 'Save score and continue · '+trainingStops(state).next
+}
+
 function trainingNext(){
-  const next=!state.hideTraining&&state.plan[1]
-  return `${next?button('skipAll','Skip to match'):''}
-    <p>Next · ${next?dateLabel(next.day)+' · '+drills[next.id].name:dateLabel(state.matchDay)+' · Match day'}</p>
+  const {next,skipAll}=trainingStops(state)
+  const fee=state.results.length<tour.length?entryCost(state):0
+  const gap=fee-balance(state)
+  return `${fee?`<p>Match day entry · ${euros(fee)} virtual. ${gap>0?
+    `You need ${euros(gap)} more. <a href="#career-wallet">See free match options</a>`:
+    'You decide whether to pay on match day.'}</p>`:''}
+    ${button('done','I did the training · '+next)}
+    ${button('skip','Skip training · '+next)}
+    ${skipAll?button('skipAll','Skip to match · '+skipAll):''}
     ${state.hideTraining&&state.plan.length>1?'<p>Finish or skip today’s session to go straight to match day. Turn prompts back on now to restore the remaining dates.</p>':''}`
 }
 
@@ -140,11 +150,9 @@ function trainingCard(session){
       <form id="drill"><label>Successes out of 10 (optional)
         <input type="number" min="0" max="10" required inputmode="numeric" name="hits" data-id="${id}" value="${validTotal(session.draft)?session.draft:''}" aria-describedby="draft-note"></label>
         <p id="draft-note">Totals from 0 to 10 autosave as drafts. Only saving the score counts it towards your results. Skipping or self-reporting clears the draft.</p>
-        <button class="primary">Save score and continue</button>
+        <button class="primary">${saveTrainingLabel()}</button>
       </form>
     </details>
-    ${button('done','I did the training')}
-    ${button('skip','Skip training')}
     <div id="training-next" aria-live="polite">${trainingNext()}</div>
   </section>`
 }
@@ -594,7 +602,7 @@ function localScout(venue){
 function finances(){
   const funds=balance(state)
   const {advice,available,risk}=shortlist(state)
-  return `<section class="wallet">
+  return `<section class="wallet" id="career-wallet" tabindex="-1">
     <div class="row"><b>Career balance</b><span>${euros(funds)}</span></div>
     <details><summary>View transactions</summary>
       ${state.ledger.slice().reverse().map(row=>`<div class="stop"><b>${escape(row.label)}</b>${row.amount<0?'−':'+'}${euros(Math.abs(row.amount))}</div>`).join('')}
@@ -979,7 +987,7 @@ function render(){
     guide(root,session.id,session.attempts,attempts=>{
       persist({...state,plan:[{...state.plan[0],attempts},...state.plan.slice(1)]})
       updateTrainingOptions()
-    },score=>advance(root,'log',score,true),'Save score and advance',careerTargets(state,session.id))
+    },score=>advance(root,'log',score,true),saveTrainingLabel,careerTargets(state,session.id))
   }
 }
 function score(raw,zero=false){
@@ -1028,6 +1036,9 @@ game.onchange=e=>{
     const upcoming=game.querySelector('#training-next')
     if(upcoming){
       upcoming.innerHTML=trainingNext()
+      for(const saveButton of game.querySelectorAll('#drill button,.guided [data-drill="finish"]')){
+        saveButton.textContent=saveTrainingLabel()
+      }
       game.querySelector('.fixture-plan').outerHTML=scheduleView()
       updateTrainingOptions()
     }

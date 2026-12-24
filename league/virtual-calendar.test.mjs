@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {draftTraining,swapTraining,fixturePlan,scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
+import {trainingStops,draftTraining,swapTraining,fixturePlan,scheduleTraining,resolveTraining,scores,dateLabel} from '../virtual-calendar.mjs'
 
 const round={results:[3],round:2,target:48,result:{event:1,round:1},matchDay:7}
 const start={...scheduleTraining(round),result:null}
@@ -198,4 +198,20 @@ test('tied drills ignore older outliers and avoid claiming a difference on spars
     assert.equal(trainingFocus(tied),0)
     assert.equal(focusReason(tied,0),'')
   }
+})
+
+test('training choices preview the actual next drill or match day without advancing',()=>{
+  const week={...scheduleTraining({...round,round:0}),result:null}
+  const before=structuredClone(week)
+  const match=dateLabel(21)+' · Match day'
+  assert.deepEqual(trainingStops(week),{next:dateLabel(14)+' · Doubles ladder',skipAll:match})
+  assert.deepEqual(trainingStops({...week,hideTraining:true}),{next:match,skipAll:null})
+  assert.deepEqual(week,before)
+  for(const choice of ['done','skip','log','skipAll']){
+    const ready=resolveTraining(week,10,choice,0)
+    const row=fixturePlan(ready).rows.find(r=>r.current)
+    assert.equal(dateLabel(row.day)+' · '+row.name,trainingStops(week)[choice==='skipAll'?'skipAll':'next'])
+  }
+  assert.deepEqual(trainingStops(start),{next:dateLabel(14)+' · Match day',skipAll:null})
+  assert.equal(trainingStops(resolveTraining(start,10,'skip')),null)
 })

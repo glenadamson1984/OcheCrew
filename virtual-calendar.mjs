@@ -114,6 +114,17 @@ export function draftTraining(state,day,id,value){
   return {...state,plan:[updated,...state.plan.slice(1)]}
 }
 
+// Show the destination of each choice without resolving the session.
+export function trainingStops({plan=[],matchDay,hideTraining}){
+  if(!plan.length)return null
+  const next=!hideTraining&&plan[1]
+  const match=dateLabel(matchDay)+' · Match day'
+  return {
+    next:next?dateLabel(next.day)+' · '+drills[next.id].name:match,
+    skipAll:next?match:null
+  }
+}
+
 export function resolveTraining(state,day,choice,score=null){
   const session=state.plan?.[0]
   if(!session||session.day!==day||state.match||state.result)return state
