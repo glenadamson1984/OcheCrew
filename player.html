@@ -55,7 +55,7 @@ nav{margin-top:22px;justify-content:flex-start}
 #countyRoster [aria-current]{color:#c3fc83;font-weight:700}
 summary{cursor:pointer}
 details{margin-top:25px}
-#account,#identity,#leagueName{overflow-wrap:anywhere}
+#account,#identity,#leagueName,#verify{overflow-wrap:anywhere}
 #identity{font-size:1.15rem;font-weight:700;color:#c3fc83}
 .weekly-prompt{padding:16px;background:#082922;border-left:4px solid #ffc18b;border-radius:10px;margin-top:16px}
 .weekly-prompt p{margin:8px 0}
@@ -108,10 +108,10 @@ details{margin-top:25px}
 <p><a href="/virtual.html?mode=career">OcheCrew Virtual · Career Mode</a></p>
 <section id="verify" hidden>
 <h2>Verify your email</h2>
-<p>After verification and your first profile save, we’ll send a separate OcheCrew welcome email with links to your fixtures and the player guide.</p>
-<p id="sent"></p>
-<p>Open the verification link, then come back here to join your county. Check spam if it hasn’t arrived.</p>
+<p>Open the newest OcheCrew verification link sent to <strong id="sent"></strong>. Return to this tab after you verify.</p>
 <nav><button class="go" id="refresh">I’ve verified my email</button><button id="resend">Send link again</button></nav>
+<p>Missing the email? Search your inbox and spam or junk folder for OcheCrew. If you need another link, wait one minute and choose <strong>Send link again</strong>.</p>
+<p id="afterVerification"></p>
 </section>
 <section id="league" hidden>
 <small>My player area · Pre-season</small>
@@ -199,5 +199,5 @@ details{margin-top:25px}
 </main>
 <p><a href="play.html">Privacy, terms and reporting</a></p>
 <link rel="stylesheet" href="chat.css">
-<script type="module" src="player.js?v=county-signup" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
+<script type="module" src="player.js?v=verify-next" onerror="document.getElementById('notice').textContent='Unable to load sign-in. Check your connection and reload.'"></script>
 </html>

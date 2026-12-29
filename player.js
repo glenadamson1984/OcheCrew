@@ -630,7 +630,10 @@ async function start(){
   $('account').textContent='Signed in as '+user.email
   $('verify').hidden=user.emailVerified
   if(!user.emailVerified){
-    $('sent').textContent='Verify '+user.email+' to continue. Look for OcheCrew from noreply@ochecrew.com in your inbox or junk folder. Open the newest verification link, then return to this tab.'
+    $('sent').textContent=user.email
+    $('afterVerification').textContent=virtualReturn
+      ? 'Once verified, you’ll return to Career Mode. You can join the league later.'
+      : 'Next, save your county and playing hours. Your separate welcome email will include links to your fixtures and the player guide.'
     return
   }
   if(virtualReturn){
