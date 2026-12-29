@@ -26,6 +26,7 @@ li::marker{font-weight:bold;color:#ffc18b}
 strong{color:#fbf7e9}
 .invite{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:24px}
 .invite strong{margin-right:auto}
+#copied{overflow-wrap:anywhere;min-width:0}
 #copied:empty,[hidden]{display:none}
 @media(max-width:760px){.hero{grid-template-columns:1fr;gap:24px}.hero h1{font-size:clamp(36px,9vw,56px)}.join{display:block;text-align:center}.trail{margin-top:16px}}
 @media(max-width:380px){header a:first-child{font-size:20px}header img{width:26px}.route{font-size:.82rem}}

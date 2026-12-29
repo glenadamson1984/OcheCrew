@@ -1,8 +1,27 @@
 const copy=document.getElementById('copy')
 const url=document.querySelector('link[rel=canonical]').href
+const status=document.getElementById('copied')
+if(typeof navigator.share==='function'){
+  const share=document.createElement('button')
+  share.type='button'
+  share.textContent='Share invite'
+  share.onclick=async()=>{
+    status.textContent=''
+    share.disabled=true
+    try{
+      await navigator.share({
+        title:document.title,
+        text:'Fancy a game of 501 from home? Join me on OcheCrew for free online darts across Ireland. Ages 18+.',
+        url
+      })
+    }catch(error){
+      if(error.name!=='AbortError')status.textContent='Sharing unavailable. Use Copy county link instead.'
+    }finally{share.disabled=false}
+  }
+  copy.before(share)
+}
 copy.hidden=false
 copy.onclick=async()=>{
-  const status=document.getElementById('copied')
   try{
     await navigator.clipboard.writeText(url)
     status.textContent='County link copied.'
