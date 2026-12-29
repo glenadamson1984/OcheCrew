@@ -154,12 +154,12 @@ buttons('hours',Array.from({length:24},(_,i)=>clock(i)),i=>{
 })
 function mode(){
   registering=location.hash==='#register'
-  $('heading').textContent=registering?(invited?'Join the '+invited+' league':'Join OcheCrew'):'Welcome back'
-  $('intro').textContent=registering?'Create your login, verify your email and choose your county.':'Sign in to manage your county entry and playing hours.'
+  $('heading').textContent=registering?'Join OcheCrew':'Welcome back'
+  $('intro').textContent=registering?'Verify your email after signup, then choose your county and playing hours.':'Sign in to manage your county entry and playing hours.'
+  if(registering&&invited)$('intro').textContent=invited+' is preselected. After email verification, check your county before saving. The Introduction League matches players across Ireland.'
   if(virtualReturn)$('intro').textContent='Use one OcheCrew account for Live and Virtual. Verify your email to return to Career Mode. No county entry required.'
   if(fixtureFromHash(location.hash))$('intro').textContent='Sign in with the account you used to book this match. You’ll return to the fixture after signing in.'
   if(pairFromHash(location.hash))$('intro').textContent='Sign in with your league account to open your weekly pairing and agree a time.'
-  if(registering&&invited)$('intro').textContent='Free registration for players aged 18+. Verify your email, then check or change your county before joining.'
   $('enter').textContent=registering?'Create free account':'Sign in'
   $('toggle').href=registering?'#login':'#register'
   $('toggle').textContent=registering?'Already registered? Sign in':'Create account'
