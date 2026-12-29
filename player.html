@@ -39,6 +39,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffc18b}
 input,select{display:block;width:100%;margin-top:6px}
 label{display:block;margin:14px 0;font-weight:600}
 nav{margin-top:22px;justify-content:flex-start}
+#login p{margin:10px 0}
+#login #hint{margin-top:-8px;font-size:15px}
+#login nav{margin-top:14px}
+@media(max-width:600px){main:has(#login:not([hidden])){padding-top:12px}#login{margin-top:8px}#login label{margin:10px 0}}
 #notice{position:sticky;top:5px;background:#ffdda0;color:#082922;border-radius:10px;padding:12px;z-index:2}
 #notice:empty{display:none}
 #hours,#days,.pair{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
@@ -86,21 +90,21 @@ details{margin-top:25px}
 <header><a href="./"><img alt="" width="34" height="34" style="vertical-align:middle;margin-right:6px" src="/favicon.svg">Oche<strong>Crew</strong></a><button id="logout" hidden>Sign out</button></header>
 <main>
 <small>Player area · All 32 counties</small>
-<p><a href="/virtual.html?mode=career">OcheCrew Virtual · Career Mode</a></p>
 <p id="account" hidden></p>
 <div id="notice" role="status">Connecting to OcheCrew…</div>
 <button type="button" id="retryProfile" hidden>Retry loading my profile</button>
 <form hidden id="login">
-<p>18+ only. Read the <a href="play.html" target="_blank" rel="noopener">privacy notice and terms of play</a> before joining.</p>
 <h1 id="heading">Welcome back</h1>
 <p id="intro"></p>
-<label>Email<input required type="email" id="email" autocomplete="email"></label>
+<label>Email<input required type="email" id="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="next"></label>
 <label>Password<input required type="password" id="password" autocomplete="current-password"></label>
-<p id="hint">Use at least 10 characters. Registration is free for players aged 18 and over.</p>
-<p>OcheCrew uses Firebase to store your login and profile. Verified county members and other players in the optional all-island pool can see your player name and county. Use a nickname if you prefer.</p>
+<p id="hint">Use at least 10 characters.</p>
+<p>18+ only. Read the <a href="play.html" target="_blank" rel="noopener">privacy notice and terms of play</a> before joining.</p>
 <nav><button class="go" id="enter">Sign in</button><a id="toggle" href="#register">Create account</a></nav>
 <button type="button" id="reset">Reset password</button>
+<p>OcheCrew uses Firebase to store your login and profile. Verified county members and other players in the optional all-island pool can see your player name and county. Use a nickname if you prefer.</p>
 </form>
+<p><a href="/virtual.html?mode=career">OcheCrew Virtual · Career Mode</a></p>
 <section id="verify" hidden>
 <h2>Verify your email</h2>
 <p>After verification and your first profile save, we’ll send a separate OcheCrew welcome email with links to your fixtures and the player guide.</p>
