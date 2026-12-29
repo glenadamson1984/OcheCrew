@@ -69,8 +69,8 @@ function render([id,province,places,near,also,first,last]){
   const name=names[id],url=origin+path(id)
   const score=Number(first.slice(1))*(first[0]==='T'?3:1)+last*2
   const lead=(first[0]==='T'?'Treble ':'Single ')+first.slice(1)
-  const title=name+' Online Darts League | Free 501 Matches | OcheCrew'
-  const desc=`Play online darts for ${name} from home. Join free, set your hours and arrange a 501 friendly across Ireland. Try the ${score}-point county checkout challenge.`
+  const title=name+' Darts League | Play 501 Online Free | OcheCrew'
+  const desc=`Play online darts for ${name} from home. Players aged 18+ from ${places} can join free and find 501 opponents across Ireland.`
   const crumbs=['Home','Counties',name].map((label,i)=>({'@type':'ListItem',position:i+1,name:label,item:[origin+'/',origin+'/counties.html',url][i]}))
   return `<!doctype html>
 <html lang="en-IE">
@@ -101,7 +101,7 @@ function render([id,province,places,near,also,first,last]){
 <section>
 <small>Pre-season · Registration open</small>
 <h1>${name.replace('/','/<wbr>')} <span>online darts league</span></h1>
-<p>Play 501 from home with a real opponent. We’re welcoming players from ${places} and across the county.</p>
+<p>Play 501 from home by webcam. We welcome beginners and experienced players from ${places} and across the county.</p>
 <a class="join" href="${signup(id)}">Join ${name.replace('/','/<wbr>')} free ↗</a>
 <p class="note">18+ · No team needed · Check your county before saving</p>
 </section>
@@ -124,7 +124,9 @@ ${board(first,last)}
 <li><strong>Find an opponent.</strong> Check the private county roster. If no one in ${name} is free, join the optional all-island pool to arrange a friendly. County divisions depend on player numbers.</li>
 <li><strong>Play a leg.</strong> Offer up to three start times in My fixtures. Once accepted, use the shared scorer and optional board cameras. Both players confirm the result.</li>
 </ol>
-<p>Friendlies are open before approval. For weekly pairings, join the pool and play a welcome leg with an admin. Pre-season games don’t award county points.</p>
+<h2>Who will I play each week?</h2>
+<p>The Introduction League pairs players across Ireland when their hours overlap. You can represent ${name} without waiting for a local division. Join the pool and play a welcome leg with an admin for approval. Friendlies are open before approval. Pre-season games don’t award county points.</p>
+<a class="join" href="${signup(id)}">Create free account ↗</a>
 <div class="invite"><strong>Know another ${name} player?</strong><button hidden id="copy">Copy county link</button><span role="status" id="copied"></span></div>
 </section>
 <nav aria-label="More about online darts"><a href="/guide.html">Player guide</a><a href="/camera.html">Test your camera</a><a href="/501.html">501 checkouts</a><a href="/darts-scorer.html">Free 301 &amp; 501 scorer</a><a href="/darts-checkout-chart.html">Printable checkout chart</a></nav>
