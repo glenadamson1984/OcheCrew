@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pauseFixture,pubMatch,withBudget} from '../virtual-budget.mjs'
-import {readVisitDraft,pauseWithDraft,resumeParked,clearVisitDraft} from '../visit-draft.mjs'
+import {balanceDraft,readVisitDraft,pauseWithDraft,resumeParked,clearVisitDraft} from '../visit-draft.mjs'
 
 test('parked pub draft is independent of a subsequent career score',()=>{
   const s=pubMatch(withBudget({season:1,results:[],round:0,match:null}))
@@ -14,4 +14,15 @@ test('parked pub draft is independent of a subsequent career score',()=>{
     assert.deepEqual(resumed.match.board,s.match.board)
     assert.deepEqual(readVisitDraft(clearVisitDraft(resumed)),{})
   }
+})
+
+test('points left converts only legal visits and never changes the board',()=>{
+  const board={left:[501,301],visits:[60]}
+  for(const invalid of ['', '302', '1', '0', '122', '-1', '2.5'])
+    assert.throws(()=>balanceDraft(board,invalid))
+  assert.equal(balanceDraft(board,'121').total,'180')
+  assert.equal(balanceDraft(board,'301').total,'0')
+  assert.deepEqual(board,{left:[501,301],visits:[60]})
+  assert.throws(()=>balanceDraft({left:[169,501],visits:[]},'0'))
+  assert.match(balanceDraft({left:[40,501],visits:[]},'0').label,/double or bull/)
 })

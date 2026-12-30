@@ -1,5 +1,5 @@
 import {visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
-import {readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
+import {balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
@@ -928,7 +928,7 @@ function visitLog(m){
 function draftNote(){
   const {total,left}=readVisitDraft(state)
   if(total)return 'Unsubmitted visit · '+total+' points'
-  if(left)return 'Unsubmitted points left · '+left+' (enter the visit total to score)'
+  if(left)return 'Unsubmitted points left · '+left
   return ''
 }
 
@@ -963,15 +963,45 @@ function readCall(text,note){
   }catch{note.textContent='Speech unavailable. Check your device voice settings.'}
 }
 
-function visitButtons(m){
+function visitButtons(m,locked){
   const remaining=m.board.left[m.human]
   const repeat=repeatTotal(m)
-  const locked=careerMode&&!!draftNote()
   const fill=(points,label)=>`<button type="button" data-action="fill-visit" data-total="${points}" ${locked?'disabled':''} aria-label="Fill ${label}">${label}</button>`
   return `<div class="visit-fills">
     ${visitShortcuts(remaining).map(n=>fill(n,n===remaining?'Out '+n:n)).join('')}
     ${repeat==null?'':fill(repeat,'Repeat last · '+repeat)}
-  </div><p role="status" id="visit-preview"></p>`
+  </div>`
+}
+
+function visitFields(m,{total='',left}={}){
+  const calculating=left!=null
+  const value=calculating?left:total
+  return `<label>${calculating?'Points left after your throw':'Visit total · Finish on a double or bull'}
+    <input type="text" name="${calculating?'left':'points'}" value="${escape(value)}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–${calculating?m.board.left[m.human]:180}"></label>
+    ${calculating?'':visitButtons(m,!!total)}
+    <p role="status" id="visit-preview"></p><p role="alert"></p>
+    <div class="actions"><button class="primary">${calculating?'Fill total':'Score'}</button>
+      ${calculating?button('cancel-left','Cancel'):button('zero','Bust / 0')}</div>
+    ${calculating?'':`<button type="button" data-action="enter-left" ${total?'disabled':''}>Enter points left</button>`}`
+}
+
+function previewField(field){
+  const form=field.form
+  form.querySelectorAll('[data-total],[data-action=enter-left]').forEach(b=>b.disabled=!!field.value)
+  form.querySelector('[role=alert]').textContent=''
+  const note=form.querySelector('#visit-preview')
+  const calculating=field.name==='left'
+  try{
+    note.textContent=field.value?(calculating?balanceDraft:previewVisit)(state.match.board,field.value).label:
+      calculating?'Fill total prepares the score for review. Cancel to record a bust.':''
+  }catch(error){note.textContent=error.message}
+}
+
+function changeEntry(form,draft){
+  form.innerHTML=visitFields(state.match,draft)
+  const field=form.querySelector('input')
+  previewField(field)
+  field.focus()
 }
 
 function matchView(m){
@@ -999,11 +1029,7 @@ function matchView(m){
     ${options.length>1?`<label>Checkout route · This visit only
       <select id="finish-choice">${options.map((option,i)=>`<option value="${escape(option)}" ${route===option?'selected':''}>${i?'':'Suggested · '}${escape(option)}</option>`).join('')}</select></label>`:''}
     ${winner>=0?button('accept',wins[winner===human?0:1]+1===m.goal?'Confirm match result':'Next leg',true):`
-      <form><label>Visit total · Finish on a double or bull
-      <input type="text" name="points" value="${careerMode?escape(readVisitDraft(state).total||''):''}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
-      ${careerMode&&draftNote()?'<p id="draft-visit">'+escape(draftNote())+'</p>':''}
-      ${visitButtons(m)}
-      <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
+      <form>${visitFields(m,careerMode?readVisitDraft(state):{})}</form>`}
     ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('hear-board','Hear board')+'<span id="board-voice" role="status"></span>':''}
     ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
@@ -1120,6 +1146,8 @@ function render(){
     updateInbox()
     more.onclick=()=>updateInbox(true)
   }
+  const visitField=game.querySelector('.match form input')
+  if(visitField)previewField(visitField)
   const root=game.querySelector('.guided')
   if(root){
     const session=state.plan[0]
@@ -1142,15 +1170,7 @@ function score(raw,zero=false){
   game.querySelector('input')?.focus()
 }
 game.oninput=e=>{
-  if(e.target.name==='points'){
-    const field=e.target
-    game.querySelector('#draft-visit')?.remove()
-    field.form.querySelectorAll('[data-total]').forEach(b=>b.disabled=!!field.value)
-    field.form.querySelector('[role=alert]').textContent=''
-    const note=field.form.querySelector('#visit-preview')
-    try{note.textContent=field.value?previewVisit(state.match.board,field.value).label:''}
-    catch(error){note.textContent=error.message}
-  }
+  if(['points','left'].includes(e.target.name))previewField(e.target)
   if(e.target.name==='hits'){
     const day=Number(e.target.closest('[data-day]').dataset.day)
     const next=draftTraining(state,day,Number(e.target.dataset.id),e.target.valueAsNumber)
@@ -1228,6 +1248,12 @@ function advance(el,choice,score,guided=false){
 game.onsubmit=e=>{
   e.preventDefault()
   if(e.target.id==='drill')return advance(e.target,'log',e.target.elements.hits.valueAsNumber)
+  const left=e.target.elements.left
+  if(left){
+    try{changeEntry(e.target,balanceDraft(state.match.board,left.value));guardNextTap(e.target)}
+    catch(error){e.target.querySelector('[role=alert]').textContent=error.message}
+    return
+  }
   score(e.target.elements.points.value.trim())
 }
 game.onclick=e=>{
@@ -1237,9 +1263,13 @@ game.onclick=e=>{
   if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
   if(action?.startsWith('finish-'))return practiseFinish(e.target,action.slice(7),e.detail)
   switch(action){
+    case 'enter-left':
+      if(!e.target.form.elements.points.value)changeEntry(e.target.form,{left:''})
+      return
+    case 'cancel-left':return changeEntry(e.target.form,{})
     case 'fill-visit':{
       const field=e.target.form.elements.points
-      if(field.value||game.querySelector('#draft-visit'))return
+      if(field.value)return
       field.value=e.target.dataset.total
       field.dispatchEvent(new Event('input',{bubbles:true}))
       field.form.querySelector('button.primary').focus({preventScroll:true})
@@ -1276,7 +1306,7 @@ game.onclick=e=>{
     case 'pause':
       if(!careerMode||!m)return
       const points=game.querySelector('input[name=points]')?.value.trim()
-      const left=game.querySelector('#draft-visit')?readVisitDraft(state).left:undefined
+      const left=game.querySelector('input[name=left]')?.value
       save(pauseWithDraft(state,points,left,pauseFixture))
       game.querySelector('.mail summary').focus()
       return

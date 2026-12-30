@@ -1,3 +1,5 @@
+import { previewVisit } from "./score.mjs";
+
 // The same opening board can recur in different legs and fixtures.
 function turn(s) {
   const m = s.match;
@@ -59,4 +61,16 @@ export function pauseWithDraft(s, total, left, pauseFixture) {
 
 export function resumeParked(s) {
   return writeVisitDraft(s, s.match?.draft, s.match?.leftDraft);
+}
+
+// Convert only a legal end-of-visit balance. The normal scorer still owns
+// submission, checkout confirmation, pause drafts and undo.
+export function balanceDraft(board, input) {
+  const before = board.left[board.visits.length % 2];
+  if (!/^[0-9]{1,3}$/.test(input) || Number(input) > before)
+    throw Error("Enter a balance from 0 to " + before + ".");
+  if (Number(input) === 1) throw Error("One left is a bust. Use Bust / 0 to record zero.");
+  const total = String(before - Number(input));
+  const preview = previewVisit(board, total);
+  return { total, label: total + " scored · " + preview.label };
 }
