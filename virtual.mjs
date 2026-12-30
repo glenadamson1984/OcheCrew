@@ -943,7 +943,7 @@ function visitLog(m,active=false){
 
 function editPreview(field){
   const panel=field.parentElement
-  const result=visitEdit(state.match,Number(panel.dataset.index),field.value)
+  const result=visitEdit(state.match,Number(panel.dataset.index),field.value,panel.dataset.mode==='left')
   panel.querySelector('[role=status]').textContent=result.label
   panel.querySelector('[data-action=apply-visit]').disabled=!result.match
   return result.match
@@ -1427,12 +1427,17 @@ game.onclick=e=>{
     case 'next-visit':return seekVisit(e.target.closest('[data-replay]'),1)
     case 'hear-board':return hearBoard(m)
     case 'zero':return score('0',true)
+    case 'toggle-correction':
     case 'edit-visit':{
       const panel=game.querySelector('#visit-edit')
-      panel.dataset.index=e.target.dataset.index
+      if(action==='edit-visit')panel.dataset.index=e.target.dataset.index
+      const byLeft=action==='toggle-correction'&&panel.dataset.mode!=='left'
+      panel.dataset.mode=byLeft?'left':'score'
       panel.innerHTML=`<b>Edit visit ${Number(panel.dataset.index)+1} · ${Number(m.board.visits[panel.dataset.index])} scored</b>
-        <p>Later scores stay the same. Applying clears redo. Enter 0 for a bust.</p>
-        <input type="text" aria-label="New visit total" name="replacement" inputmode="numeric" maxlength="3" autocomplete="off">
+        <p>Later scores stay the same. Applying clears redo.</p>
+        ${button('toggle-correction',byLeft?'Enter score instead':'Enter points left instead')}
+        <p>${byLeft?'Points left immediately after this visit':'New visit total · Enter 0 for a bust'}</p>
+        <input type="text" aria-label="${byLeft?'Points left after visit':'New visit total'}" name="replacement" inputmode="numeric" maxlength="3" autocomplete="off">
         <p role="status"></p><div class="actions">${button('apply-visit','Apply correction',true)}${button('cancel-edit','Cancel edit')}</div>`
       const field=panel.querySelector('input')
       editPreview(field)

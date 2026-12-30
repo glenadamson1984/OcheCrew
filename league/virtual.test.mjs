@@ -265,6 +265,11 @@ test('editing a net visit preserves later scores and rebuilds undo for either op
     assert.ok(!visitEdit({...game,paused:true},human,'40').match)
     assert.ok(!visitEdit(play(game,'121'),human,'40').match)
     const updated=visitEdit(game,human,'60').match
+    assert.deepEqual(visitEdit(game,human,'241',true).match,updated)
+    assert.deepEqual(visitEdit(game,human+2,'141',true).match,visitEdit(game,human+2,'60').match)
+    assert.deepEqual(visitEdit(game,human,'301',true).match,visitEdit(game,human,'0').match)
+    for(const input of ['','0','1','302','122','201','-3'])assert.ok(!visitEdit(game,human,input,true).match)
+    assert.ok(!visitEdit(game,human+2,'202',true).match)
     assert.equal(updated.board.left[human],161)
     assert.equal(updated.board.left[1-human],game.board.left[1-human])
     assert.deepEqual(updated.board.visits.slice(human+1),game.board.visits.slice(human+1))

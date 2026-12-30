@@ -113,13 +113,22 @@ function priorTurn({visits,left},human){
 
 // All later visits are non-negative net scores. Leaving at least two now
 // guarantees no earlier visit would have finished or busted after the edit.
-export function visitEdit(match,index,raw){
+export function visitEdit(match,index,raw,byLeft=false){
   const {board,human}=match
   if(match.paused||board.left.includes(0)||board.visits.length%2!==human||
      !Number.isInteger(index)||index<0||index>=board.visits.length||index%2!==human)
     return {label:'Only your scores in an active leg can be edited.'}
-  if(!/^[0-9]{1,3}$/.test(raw))return {label:'Enter a visit total from 0 to 180.'}
-  const old=board.visits[index],points=Number(raw)
+  if(!/^[0-9]{1,3}$/.test(raw))return {label:byLeft?'Enter points left after this visit.':'Enter a visit total from 0 to 180.'}
+  const old=board.visits[index]
+  let points=Number(raw)
+  if(byLeft){
+    // Rewind only this player's visits, including the one being replaced.
+    let before=board.left[human]
+    for(let i=index;i<board.visits.length;i+=2)before+=board.visits[i]
+    if(points<2)return {label:'Use Undo for a finish. For a bust, enter '+before+' left.'}
+    if(points>before)return {label:'You started this visit on '+before+'.'}
+    points=before-points
+  }
   if(old===points)return {label:'Enter a different score.'}
   const left=board.left.slice()
   left[human]+=old-points
@@ -129,7 +138,7 @@ export function visitEdit(match,index,raw){
   const visits=board.visits.slice()
   visits[index]=points
   const updated={...board,left,visits}
-  return {label:old+' → '+points+' · '+left[human]+' left',
+  return {label:old+' → '+points+(byLeft?' scored · Now ':' · ')+left[human]+' left',
     match:{...match,board:updated,previous:priorTurn(updated,human)}}
 }
 
