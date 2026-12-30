@@ -91,6 +91,26 @@ export function practiceRival(name,average){
   return {name,average,rehearsal:true}
 }
 
+// A missing slot is different from an unreadable one. Only the former
+// permits a new game to start saving without a recovery decision.
+export function readStandalone(raw,mode){
+  if(raw===null)return null
+  const s=JSON.parse(raw)
+  const m=s?.match
+  const pair=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isInteger(n)&&n>=0)
+  const players=Array.isArray(s?.players)&&s.players.every(p=>typeof p?.name==='string')
+  if(!s||typeof s!=='object'||Array.isArray(s)||
+    ['archive','results','quickHistory'].some(k=>s[k]!=null&&!Array.isArray(s[k]))||
+    (m&&(!pair(m.wins)||!pair(m.board?.left)||![0,1].includes(m.human)||
+      !Array.isArray(m.board.visits)||!m.board.visits.every(Number.isInteger)))||
+    (s.result&&!pair(s.result.wins))||
+    (mode==='cup'&&(s.size||m)&&(!players||!s.results||(!s.champion&&s.players.length<2)))||
+    (mode==='league'&&(s.fixtures||m)&&(!players||!s.results||!Array.isArray(s.fixtures)))||
+    (!m&&!s.result&&!s.size&&!s.fixtures&&!s.quickHistory&&![301,501].includes(s.start)))
+    throw Error('Unreadable game save')
+  return s
+}
+
 export function nextLeg(match,random=Math.random){
   const human = (match.wins[0]+match.wins[1])%2
   let board = {left:[match.start,match.start],visits:[]}

@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -23,12 +23,13 @@ const practice501=mode==='practice501'
 const rehearsal=practice501&&practiceRival(params.get('rival'),Number(params.get('average')))
 const key=practice501?'ochecrew.practice.501.v1':leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.quick.v1'
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
-let state=fresh,upload,legacy
+let state=fresh,upload,legacy,loadFailed=false,temporary=false
 function warning(){
   document.querySelector('#save').textContent='Storage unavailable. Progress may be lost on reload.'
 }
 try{
-  let saved=careerMode?null:JSON.parse(localStorage.getItem(key))
+  let saved=careerMode?null:readStandalone(localStorage.getItem(key),mode)
+  if(saved&&!Array.isArray(saved.results))throw Error('Missing results')
   if(!practice501&&!cupMode&&!leagueMode&&!saved){
     const old=JSON.parse(localStorage.getItem('ochecrew.virtual.v1'))
     if(Array.isArray(old?.results)){
@@ -40,13 +41,17 @@ try{
     }
   }
   if(saved&&Array.isArray(saved.results))state=saved
-}catch{warning()}
+}catch{
+  loadFailed=!careerMode
+  warning()
+}
 
 if(!practice501&&!cupMode&&!leagueMode)state=withBudget(state)
 
 function persist(next){
   state=next
   if(careerMode)return upload?.(next)
+  if(loadFailed||temporary)return
   try{localStorage.setItem(key,JSON.stringify(state))}catch{warning()}
 }
 function save(next){
@@ -1190,6 +1195,7 @@ function render(){
   game.querySelector('.guided')?.stopTrainingVoice?.()
   destinations.open=!mode&&!state.match&&!state.result
   game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):practice501?practiceView():leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
+  if(temporary)game.insertAdjacentHTML('afterbegin','<p role="status">Temporary game · Progress ends when you leave or reload.</p>')
   const more=game.querySelector('#mail-more')
   if(more){
     updateInbox()
@@ -1541,6 +1547,16 @@ if(careerMode){
   },()=>{state=fresh;upload=null},openSeason(withBudget(fresh)),legacy)).catch(()=>{
     document.querySelector('#sync').textContent='Sign-in unavailable. Reconnect and reload to open Career Mode.'
   })
+}else if(loadFailed){
+  document.querySelector('#save').textContent='Your original browser save is untouched.'
+  game.innerHTML=`<section class="panel"><h2>Could not load this game</h2>
+    <p>Retry or play a temporary game. Temporary progress ends when you leave or reload.</p>
+    ${button('retry-load','Retry loading',true)}${button('temporary','Play without saving')}</section>`
+  game.querySelector('[data-action=retry-load]').onclick=()=>location.reload()
+  game.querySelector('[data-action=temporary]').onclick=()=>{
+    temporary=true
+    render()
+  }
 }else render()
 
 window.addEventListener('pageshow',event=>{

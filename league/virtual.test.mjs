@@ -323,3 +323,18 @@ test('career practice comes from the confirmed final leg and skips incomplete or
     scoring:{legs:1,points:301,visits:3,high:120},board:{left:[121,0],visits:[60,180,60,81,60,40]}}
   assert.equal(careerFinish(settleForPractice({match:alternate,round:0,results:[]}).result),121)
 })
+
+import { readStandalone } from "../virtual-game.mjs";
+
+test("standalone recovery distinguishes missing games from unreadable progress", () => {
+  assert.equal(readStandalone(null, "quick"), null);
+  for (const raw of ["", "{", "null", "[]", "{}", '{"start":501,"match":{}}'])
+    assert.throws(() => readStandalone(raw, "quick"));
+  assert.throws(() => readStandalone('{"size":8,"players":[],"results":[]}', "cup"));
+  assert.throws(() => readStandalone('{"fixtures":true,"results":[]}', "league"));
+  const saved = { start: 501, goal: 1, results: [], match: {
+    human: 0, name: "CPU", wins: [0, 0], paused: true, draft: "04",
+    board: { left: [401, 441], visits: [100, 60] }
+  } };
+  assert.deepEqual(readStandalone(JSON.stringify(saved), "quick"), saved);
+});
