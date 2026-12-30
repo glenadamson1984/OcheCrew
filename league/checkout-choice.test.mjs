@@ -80,3 +80,23 @@ test("checkout voice follows route, undo and the completed set", () => {
   assert.equal(checkoutPracticeCall(set), "141 checkout. You made 2 out of 3.");
   assert.match(checkoutPracticeCall(practiseTurn(set, "repeat")), /^Try 1 of 3/);
 });
+
+import { repeatTotal, visitShortcuts as fills } from "../checkout-choice.mjs";
+
+test("repeat uses only the previous human score and never offers a bust, duplicate or false checkout", () => {
+  const match = (score, remaining, human = 0) => ({
+    human, board: { left: human ? [100, remaining] : [remaining, 100],
+      visits: human ? [60, score, 45] : [score, 45] }
+  });
+  for (const side of [0, 1]) {
+    const m = match(81, 220, side);
+    const before = JSON.stringify(m);
+    assert.equal(repeatTotal(m), 81);
+    assert.equal(JSON.stringify(m), before);
+    for (const [score, left] of [[0, 90], [81, 82], [81, 80], [169, 169], [179, 200], [81, 81], [180, 301]])
+      assert.equal(repeatTotal(match(score, left, side)), null);
+  }
+  assert.equal(repeatTotal({human:1, board:{left:[241,301],visits:[60]}}), null);
+  assert.deepEqual(fills(501), [60,100,140,180]);
+  assert.deepEqual(fills(40), [8,20,26,40]);
+});

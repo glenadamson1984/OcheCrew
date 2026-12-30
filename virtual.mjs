@@ -1,4 +1,4 @@
-import {finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
+import {visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
@@ -9,7 +9,7 @@ import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtu
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
-import {checkout,visitStats,visitQuestion} from './score.mjs'
+import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
 import {unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
@@ -963,6 +963,17 @@ function readCall(text,note){
   }catch{note.textContent='Speech unavailable. Check your device voice settings.'}
 }
 
+function visitButtons(m){
+  const remaining=m.board.left[m.human]
+  const repeat=repeatTotal(m)
+  const locked=careerMode&&!!draftNote()
+  const fill=(points,label)=>`<button type="button" data-action="fill-visit" data-total="${points}" ${locked?'disabled':''} aria-label="Fill ${label}">${label}</button>`
+  return `<div class="visit-fills">
+    ${visitShortcuts(remaining).map(n=>fill(n,n===remaining?'Out '+n:n)).join('')}
+    ${repeat==null?'':fill(repeat,'Repeat last · '+repeat)}
+  </div><p role="status" id="visit-preview"></p>`
+}
+
 function matchView(m){
   const {board,human,wins}=m
   const winner=board.left.indexOf(0)
@@ -991,6 +1002,7 @@ function matchView(m){
       <form><label>Visit total · Finish on a double or bull
       <input type="text" name="points" value="${careerMode?escape(readVisitDraft(state).total||''):''}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
       ${careerMode&&draftNote()?'<p id="draft-visit">'+escape(draftNote())+'</p>':''}
+      ${visitButtons(m)}
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
     ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('hear-board','Hear board')+'<span id="board-voice" role="status"></span>':''}
     ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
@@ -1130,7 +1142,15 @@ function score(raw,zero=false){
   game.querySelector('input')?.focus()
 }
 game.oninput=e=>{
-  if(e.target.name==='points')game.querySelector('#draft-visit')?.remove()
+  if(e.target.name==='points'){
+    const field=e.target
+    game.querySelector('#draft-visit')?.remove()
+    field.form.querySelectorAll('[data-total]').forEach(b=>b.disabled=!!field.value)
+    field.form.querySelector('[role=alert]').textContent=''
+    const note=field.form.querySelector('#visit-preview')
+    try{note.textContent=field.value?previewVisit(state.match.board,field.value).label:''}
+    catch(error){note.textContent=error.message}
+  }
   if(e.target.name==='hits'){
     const day=Number(e.target.closest('[data-day]').dataset.day)
     const next=draftTraining(state,day,Number(e.target.dataset.id),e.target.valueAsNumber)
@@ -1217,6 +1237,14 @@ game.onclick=e=>{
   if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
   if(action?.startsWith('finish-'))return practiseFinish(e.target,action.slice(7),e.detail)
   switch(action){
+    case 'fill-visit':{
+      const field=e.target.form.elements.points
+      if(field.value||game.querySelector('#draft-visit'))return
+      field.value=e.target.dataset.total
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+      field.form.querySelector('button.primary').focus({preventScroll:true})
+      return
+    }
     case 'resume-guide':
     case 'resume-total':{
       const target=game.querySelector(action==='resume-guide'?'.guided':'#drill input')

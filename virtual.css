@@ -149,3 +149,8 @@ header nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 5p
 .other-ways a{display:block;padding:14px;border:1px solid var(--line);border-radius:14px;color:var(--cream);font-size:14px;line-height:1.5;text-decoration:none}
 .other-ways b{display:block;color:var(--lime);font-size:17px;margin-bottom:4px}
 .other-ways a:hover,.other-ways a:focus-visible{border-color:var(--lime);background:#10372f}
+
+.visit-fills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.visit-fills button{padding:4px 1px;color:var(--lime)}
+.visit-fills button:nth-child(5){grid-column:1/-1}
+#visit-preview:not(:empty){margin:8px 0}

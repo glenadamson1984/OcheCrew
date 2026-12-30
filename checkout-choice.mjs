@@ -1,4 +1,4 @@
-import { checkout } from "./score.mjs";
+import { checkout, previewVisit } from "./score.mjs";
 
 // One route per reachable finishing double. Keep the career drill route
 // first and prefer an easy single when it leaves the requested double.
@@ -74,4 +74,30 @@ export function practiceLine({ points, attempts }) {
   const hits = attempts.filter(a => a.hit).length;
   return attempts.length === 3 ? points + " checkout · " + hits + " of 3 made" :
     "Try " + (attempts.length + 1) + " of 3 · " + points + " left · " + hits + " made";
+}
+
+// A shortcut only fills the visit field. Keep room for a legal checkout,
+// then offer common scores and visits that leave familiar doubles.
+export function visitShortcuts(remaining) {
+  if (!Number.isInteger(remaining) || remaining < 2) return [];
+  const finish = checkout(remaining);
+  const choices = [60, 100, 140, 180, 45, 41, 26, 20,
+    ...[32, 40, 16, 8, 4, 2].map(left => remaining - left)];
+  const values = [...new Set(choices)].filter(n => n > 0 && n < remaining - 1);
+  const result = values.slice(0, finish ? 3 : 4).sort((a, b) => a - b);
+  if (finish) result.push(remaining);
+  return result;
+}
+
+// Only repeat a completed human visit on the player's next turn.
+export function repeatTotal({ board, human }) {
+  const { visits, left } = board;
+  if (visits.length % 2 !== human || left.includes(0)) return null;
+  const last = visits.at(-2);
+  if (!Number.isInteger(last) || last <= 0 || visitShortcuts(left[human]).includes(last)) return null;
+  try {
+    return previewVisit(board, String(last)).bust ? null : last;
+  } catch {
+    return null;
+  }
 }
