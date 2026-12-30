@@ -74,3 +74,20 @@ export function balanceDraft(board, input) {
   const preview = previewVisit(board, total);
   return { total, label: total + " scored · " + preview.label };
 }
+
+// Leave room for four thumb targets. A shortcut never records a finish.
+export function balanceShortcuts(board) {
+  const before = board.left[board.visits.length % 2];
+  const choices = [];
+  for (const left of [40, 32, 16, 50, 20, 8, 4, 2]) {
+    if (left >= before || before - left > 180) continue;
+    try {
+      balanceDraft(board, String(left));
+      choices.push(left);
+      if (choices.length === 4) break;
+    } catch {
+      // A total below 180 can still be impossible with three darts.
+    }
+  }
+  return choices.sort((a, b) => a - b);
+}

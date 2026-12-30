@@ -1,5 +1,5 @@
 import {singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
-import {balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
+import {balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
@@ -1002,10 +1002,14 @@ function readCall(text,note){
   }catch{note.textContent='Speech unavailable. Check your device voice settings.'}
 }
 
-function visitButtons(m,locked){
+function visitButtons(m,locked,calculating){
   const remaining=m.board.left[m.human]
   const repeat=repeatTotal(m)
   const fill=(points,label)=>`<button type="button" data-action="fill-visit" data-total="${points}" ${locked?'disabled':''} aria-label="Fill ${label}">${label}</button>`
+  if(calculating){
+    const leaves=balanceShortcuts(m.board)
+    return leaves.length?`<div class="visit-fills">${leaves.map(n=>fill(n,n+' left')).join('')}</div>`:''
+  }
   return `<div class="visit-fills">
     ${visitShortcuts(remaining).map(n=>fill(n,n===remaining?'Out '+n:n)).join('')}
     ${repeat==null?'':fill(repeat,'Repeat last · '+repeat)}
@@ -1017,7 +1021,7 @@ function visitFields(m,{total='',left}={}){
   const value=calculating?left:total
   return `<label>${calculating?'Points left after your throw':'Visit total · Finish on a double or bull'}
     <input type="text" name="${calculating?'left':'points'}" value="${escape(value)}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–${calculating?m.board.left[m.human]:180}"></label>
-    ${calculating?'':visitButtons(m,!!total)}
+    ${visitButtons(m,!!value,calculating)}
     <p role="status" id="visit-preview"></p><p role="alert"></p>
     <div class="actions"><button class="primary">${calculating?'Fill total':'Score'}</button>
       ${calculating?button('cancel-left','Cancel'):button('zero','Bust / 0')}</div>
@@ -1345,7 +1349,7 @@ game.onclick=e=>{
       return
     case 'cancel-left':return changeEntry(e.target.form,{})
     case 'fill-visit':{
-      const field=e.target.form.elements.points
+      const field=e.target.form.elements.left||e.target.form.elements.points
       if(field.value)return
       field.value=e.target.dataset.total
       field.dispatchEvent(new Event('input',{bubbles:true}))

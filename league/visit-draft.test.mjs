@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pauseFixture,pubMatch,withBudget} from '../virtual-budget.mjs'
-import {balanceDraft,readVisitDraft,pauseWithDraft,resumeParked,clearVisitDraft} from '../visit-draft.mjs'
+import {balanceShortcuts,balanceDraft,readVisitDraft,pauseWithDraft,resumeParked,clearVisitDraft} from '../visit-draft.mjs'
 
 test('parked pub draft is independent of a subsequent career score',()=>{
   const s=pubMatch(withBudget({season:1,results:[],round:0,match:null}))
@@ -25,4 +25,16 @@ test('points left converts only legal visits and never changes the board',()=>{
   assert.deepEqual(board,{left:[501,301],visits:[60]})
   assert.throws(()=>balanceDraft({left:[169,501],visits:[]},'0'))
   assert.match(balanceDraft({left:[40,501],visits:[]},'0').label,/double or bull/)
+})
+
+test('balance shortcuts are legal leaves for the active player and keep the board untouched',()=>{
+  const board={left:[501,121],visits:[0]}
+  assert.deepEqual(balanceShortcuts(board),[16,32,40,50])
+  assert.equal(balanceDraft(board,'32').total,'89')
+  assert.deepEqual(board,{left:[501,121],visits:[0]})
+  const leaves=n=>balanceShortcuts({left:[n,501],visits:[]})
+  assert.deepEqual(leaves(230),[50])
+  assert.deepEqual(leaves(229),[]) // 179 is impossible
+  assert.deepEqual(leaves(16),[2,4,8])
+  assert.deepEqual(leaves(2),[])
 })
