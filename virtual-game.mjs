@@ -98,6 +98,25 @@ export function nextLeg(match,random=Math.random){
   return {...match,human,board,previous:null}
 }
 
+// Bind redo to the exact restored board. No replay data travels in a save.
+const undoneVisits=new WeakMap()
+
+export function undoVisit(match){
+  if(!match.previous||match.paused)return match
+  const board={...match.previous}
+  undoneVisits.set(board,match.board)
+  return {...match,board,previous:null}
+}
+
+export function canRedoVisit(match){
+  return !match.paused&&!match.previous&&undoneVisits.has(match.board)
+}
+
+export function redoVisit(match){
+  if(!canRedoVisit(match))return match
+  return {...match,board:undoneVisits.get(match.board),previous:match.board}
+}
+
 export function play(match,raw,approve=()=>true,random=Math.random){
   const {board,human,average}=match
   const draft=previewVisit(board,raw)

@@ -203,3 +203,25 @@ test('revisit only unfinished human checkouts, including a zero visit and altern
   const loss={number:1,trace:[180,180,81,121],won:false,finish:121,visits:2,points:261,high:180}
   assert.deepEqual(unfinishedChances(replayFrames(301,loss)),[{index:2,points:121}])
 })
+
+import { undoVisit, canRedoVisit, redoVisit } from '../virtual-game.mjs'
+
+test('redo restores the exact turn, including a CPU finish, only on its own board',()=>{
+  const previous={left:[40,80],visits:[100]}
+  for(const board of [
+    {left:[40,0],visits:[100,80]},
+    {left:[0,20],visits:[100,60,40]},
+    {left:[20,80],visits:[100,0,20]}
+  ]){
+    const original={human:1,board,previous,average:50}
+    const back=undoVisit(original)
+    assert.deepEqual(back.board,previous)
+    assert.equal(redoVisit(back).board,board)
+    assert.equal(redoVisit(back).previous,back.board)
+    assert.equal(canRedoVisit({...back,paused:true}),false)
+    assert.equal(canRedoVisit(JSON.parse(JSON.stringify(back))),false)
+    assert.equal(canRedoVisit(play(back,'20',()=>true,()=>0.5)),false)
+    assert.equal(canRedoVisit({board:previous}),false)
+    assert.equal(canRedoVisit(redoVisit(back)),false)
+  }
+})
