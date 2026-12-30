@@ -28,6 +28,26 @@ export function drillStep(id,attempts){
   return practiceDrills[id].targets[Math.floor(count/2)]
 }
 
+function spokenTarget(text){
+  return text.replace(/\b([SDT])(\d+)/g,(_,ring,n)=>({S:'Single',D:'Double',T:'Treble'})[ring]+' '+n)
+    .replaceAll(' → ','. Then ').replaceAll(' · ','. ').replaceAll('60+','60 or more')
+    .replaceAll('20s','twenties').replaceAll('19s','nineteens')
+}
+
+// An explicit request for the rules or the current set's breakdown. Never
+// mix an earlier set, a manual total or an unplayed turn into this review.
+export function drillBrief(id,attempts){
+  const drill=practiceDrills[id]
+  const score=sessionScore(attempts)
+  if(score===null){
+    const progress=attempts.length?attempts.filter(Boolean).length+' out of '+attempts.length+' so far. ':''
+    return spokenTarget(drill.instructions)+' '+progress+trainingCall(id,attempts)
+  }
+  const {targets}=targetProgress(id,{sets:[attempts]})
+  const rows=targets.map(t=>spokenTarget(t.name)+'. '+t.latest+' out of '+t.attempts+'.')
+  return 'This set. '+score+' out of ten. '+rows.join(' ')+' Review before saving.'
+}
+
 // Use the displayed drill target, expanding board notation for speech engines.
 export function trainingCall(id, attempts, action='repeat'){
   const count=attempts.length
@@ -35,10 +55,7 @@ export function trainingCall(id, attempts, action='repeat'){
   const feedback={hit:'Hit. ',miss:'Miss. ',undo:'Turn undone. ',correct:'Corrected. '+score+' out of '+count+'. '}
   const intro=action==='repeat'?practiceDrills[id].name.split(' · ')[0]+'. ':feedback[action]||''
   if(count===10)return (action==='correct'?'Corrected. ':intro)+'Session complete. '+score+' out of ten. Review before saving.'
-  const target=drillStep(id,attempts)
-    .replace(/\b([SDT])(\d+)/g,(_,ring,n)=>({S:'Single',D:'Double',T:'Treble'})[ring]+' '+n)
-    .replace(' → ','. Then ').replace(' · ','. ').replace('60+','60 or more')
-    .replace('20s','twenties').replace('19s','nineteens')
+  const target=spokenTarget(drillStep(id,attempts))
   return intro+'Turn '+(count+1)+'. '+target+'.'
 }
 
@@ -104,7 +121,7 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
     const note=root.querySelector('[data-voice-status]')
     note.textContent=''
     try{
-      const line=new SpeechSynthesisUtterance(trainingCall(id,attempts,action))
+      const line=new SpeechSynthesisUtterance(action==='brief'?drillBrief(id,attempts):trainingCall(id,attempts,action))
       utterance=line
       line.lang='en-GB'
       line.onerror=()=>{if(utterance===line)note.textContent='Speech unavailable. Check device voice settings.'}
@@ -138,7 +155,7 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
         `<span aria-label="Attempt ${i+1} ${i>=attempts.length?'pending':attempts[i]?'hit':'miss'}">${i>=attempts.length?'·':attempts[i]?'✓':'×'}</span>`).join('')}</div>
       <div class="throw-buttons">${score===null?button('hit',hit)+button('miss',miss):button('finish',typeof label==='function'?label():label)}</div>
       ${supported?`<button type="button" data-drill="voice" aria-pressed="${enabled}">Training voice · ${enabled?'On':'Off'}</button>
-        ${enabled?button('repeat','Repeat target'):''}<span role="status" data-voice-status></span>`:''}
+        ${enabled?button('repeat',score===null?'Repeat target':'Repeat score')+button('brief',score===null?'Hear instructions':'Hear breakdown'):''}<span role="status" data-voice-status></span>`:''}
       ${attempts.length?button('undo','Undo last attempt')+`
         <details class="attempt-review" ${review?'open':''}>
           <summary>Review or correct attempts</summary>
@@ -159,7 +176,7 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
       else stop()
       return
     }
-    if(action==='repeat')return say('repeat')
+    if(action==='repeat'||action==='brief')return say(action)
     if(action==='finish'){
       stop()
       const score=sessionScore(attempts)

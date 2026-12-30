@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {trainingCall,practiceDrills} from '../guided-drills.mjs'
+import {drillBrief,updateAttempts,trainingCall,practiceDrills} from '../guided-drills.mjs'
 
 test('training calls use board language and advance only from logged marks',()=>{
   assert.match(trainingCall(0,[]),/41. Single 9. Then Double 16/)
@@ -12,4 +12,27 @@ test('training calls use board language and advance only from logged marks',()=>
     const attempts=Object.freeze(Array(10).fill(false))
     assert.match(trainingCall(id,attempts,'miss'),/complete. 0 out of ten. Review before saving/)
   }
+})
+
+test('spoken instructions return to the current target without recording a turn',()=>{
+  const attempts=Object.freeze([false,true])
+  for(const id of practiceDrills.keys()){
+    const line=drillBrief(id,attempts)
+    assert.match(line,/1 out of 2 so far/)
+    assert.ok(line.endsWith(trainingCall(id,attempts)))
+    assert.doesNotMatch(line,/\b[STD]\d|→|undefined/)
+    assert.doesNotMatch(drillBrief(id,[]),/so far/)
+  }
+  assert.match(drillBrief(3,attempts),/four turns at Treble 20, three at Treble 19 and three at Treble 18/)
+})
+
+test('spoken review recomputes each target after correction and switches back on undo',()=>{
+  const set=Object.freeze([true,true,true,true,false,false,false,false,true,false])
+  assert.match(drillBrief(3,set),/Treble 20. 4 out of 4. Treble 19. 0 out of 3. Treble 18. 1 out of 3/)
+  assert.match(drillBrief(2,set),/twenties. 4 out of 5.*nineteens. 1 out of 5/)
+  assert.match(drillBrief(0,set),/41. Single 9. Then Double 16. 2 out of 2/)
+  const corrected=updateAttempts(set,'correct',0)
+  assert.match(drillBrief(1,corrected),/4 out of ten. Double 20. 1 out of 2/)
+  assert.match(drillBrief(4,corrected),/Outer single 20. 1 out of 2/)
+  assert.match(drillBrief(4,updateAttempts(corrected,'undo')),/Turn 10. Outer single 12/)
 })
