@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -1083,6 +1083,15 @@ function proResultNext(){
     ${proAction(p)}
   </section>`
 }
+function finalLegPractice(result){
+  if(state.hideTraining)return ''
+  const points=careerFinish(result)
+  if(!points)return ''
+  return `<section class="training"><small>Mick · Final leg practice</small>
+    <p>Try this finish from the last leg three times. Optional and unsaved. Your date and training plan stay the same.</p>
+    ${finishPanel(points)}</section>`
+}
+
 function summary(r){
   if(r.pro)return `<section class="match panel"><small>Virtual News · ${dateLabel(state.matchDay)}</small>
     <h2>${escape(r.title)}</h2><p>${escape(r.body)}</p>
@@ -1091,6 +1100,7 @@ function summary(r){
     ${button('room','Trophy Room')}
     ${proResultNext()}
     ${button('home','Return to career',!pathway(state)?.id)}
+    ${finalLegPractice(r)}
     ${matchReview(r.form)}
     ${otherWays}</section>`
   const career=r.event!==undefined
@@ -1133,6 +1143,7 @@ function summary(r){
     ${draft?`<p class="waiting-drill">Training in progress<br>${[draft.guide,draft.manual].filter(Boolean).map(escape).join('<br>')}</p>`:''}
     ${button('home',label,true)}
     ${session?button('skip-gap','Skip to match · '+dateLabel(calendar.matchDay)):''}
+    ${finalLegPractice(r)}
     ${matchReview(form)}
     ${!careerMode?'<a href="/virtual.html?mode=career">Sign in to start a career →</a>':''}
     ${otherWays}</section>`

@@ -297,3 +297,24 @@ test('checkout visits honour alternate openers, exclude bogey numbers and preser
   assert.equal(clean.retry,null)
   assert.equal(checkoutSummary(clean),'You · 1 of 1   /   CPU · no chances')
 })
+
+import { careerFinish, settle as settleForPractice } from '../virtual-game.mjs'
+
+test('career practice comes from the confirmed final leg and skips incomplete or stale scores',()=>{
+  const match={pub:true,name:'Jo',human:0,start:301,goal:1,wins:[0,0],
+    board:{left:[0,181],visits:[180,60,81,60,40]}}
+  const result=m=>settleForPractice({match:m}).result
+  const card=result(match)
+  assert.equal(careerFinish(JSON.parse(JSON.stringify(card))),121)
+  assert.equal(card.trace,undefined)
+  assert.equal(careerFinish(result({...match,board:{left:[0,241],visits:[180,60,121]}})),121)
+  assert.equal(careerFinish(result({...match,board:{left:[181,0],visits:[60,180,60,121]}})),121)
+  assert.equal(careerFinish(result({...match,board:{...match.board,left:[0,140]}})),null)
+  assert.equal(careerFinish(result({...match,board:{left:[0,140]}})),null)
+  assert.equal(careerFinish({...card,practiceFinish:169}),null)
+  assert.equal(careerFinish({}),null)
+  assert.equal(result({...match,goal:2}),undefined)
+  const alternate={...match,career:true,pub:false,goal:2,human:1,wins:[1,0],
+    scoring:{legs:1,points:301,visits:3,high:120},board:{left:[121,0],visits:[60,180,60,81,60,40]}}
+  assert.equal(careerFinish(settleForPractice({match:alternate,round:0,results:[]}).result),121)
+})

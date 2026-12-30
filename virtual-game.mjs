@@ -214,7 +214,11 @@ export function settle(state){
   const scoring=m.career||m.pro||m.pub?tourScoring(m):null
   if(wins[side]<m.goal)return {...state,match:nextLeg({...m,wins,...(scoring?{scoring}:{})})}
   const result={name:m.name,wins,won:side===0}
-  if(scoring)result.scoring=scoring
+  if(scoring){
+    result.scoring=scoring
+    const target=finalLegTarget(m)
+    if(target)result.practiceFinish=target
+  }
   if(!m.career)return {...state,match:null,result}
   const round=state.round
   const done=side===1||round===2
@@ -320,14 +324,10 @@ export function replayLine(frame,rival){
   return who+action+frame.value+' · You '+frame.you+' · '+rival+' '+frame.opponent
 }
 
-// Compact scorecards for standalone Quick Match only. Older saves may start mid-match.
-export function confirmQuick(state){
-  const m=state.match
-  if(!m||m.career!==false||m.pub||m.pro||!m.board.left.includes(0))return state
-  const next=settle(state)
-  const {start,goal,average,human,board}=m
+function legCard(m){
+  const {human,board}=m
   const visits=board.visits.filter((_,i)=>i%2===human)
-  const leg={
+  return {
     number:m.wins[0]+m.wins[1]+1,
     won:board.left[human]===0,
     finish:board.visits.at(-1),
@@ -336,6 +336,31 @@ export function confirmQuick(state){
     visits:visits.length,
     high:visits.reduce((best,n)=>Math.max(best,n),0)
   }
+}
+
+// Store only a practice target on the result, never the career visit trace.
+function finalLegTarget(m){
+  if(!Array.isArray(m.board.visits)||m.board.visits.length>256)return null
+  const leg=legCard(m)
+  if((leg.number-1)%2!==m.human)return null
+  const frames=replayFrames(m.start,leg)
+  const last=frames.at(-1)
+  if(!last||last.you!==m.board.left[m.human]||last.opponent!==m.board.left[1-m.human])return null
+  return unfinishedChances(frames).at(-1)?.points??leg.finish
+}
+
+export function careerFinish(result){
+  const points=result?.practiceFinish
+  return Number.isInteger(points)&&checkout(points)?points:null
+}
+
+// Compact scorecards for standalone Quick Match only. Older saves may start mid-match.
+export function confirmQuick(state){
+  const m=state.match
+  if(!m||m.career!==false||m.pub||m.pro||!m.board.left.includes(0))return state
+  const next=settle(state)
+  const {start,goal,average}=m
+  const leg=legCard(m)
   const legs=[...(m.quickLegs||[]),leg]
   if(next.match)return {...next,match:{...next.match,quickLegs:legs}}
   const card={start,goal,average,wins:next.result.wins,legs,...(m.rehearsal?{rival:m.name}:{})}
