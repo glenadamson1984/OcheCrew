@@ -927,16 +927,17 @@ function home(){
     ${finances()}`}
     </article></div>`:''}`
 }
-function visitLog(m){
+function visitLog(m,active=false){
   if(!m?.board.visits?.length)return ''
+  const editable=active&&!m.board.left.includes(0)
   const rows=legHistory(m)
   return `<details class="visit-log">
     <summary>Leg ${Number(m.wins[0])+Number(m.wins[1])+1} · Visit history (${rows.length})</summary>
     <small>Latest first · ${Number(m.start)} start</small>
     ${rows.map((r,i)=>`<div class="stop"><b>${r.player?'You':escape(m.name)}</b>
       <span>${Number(r.points)} scored</span><i>${r.left===0?'Checked out':Number(r.left)+' left'}</i></div>
-      ${r.player&&!m.board.left.includes(0)?`<button type="button" data-action="edit-visit" data-index="${rows.length-i-1}">Edit visit ${rows.length-i}</button>`:''}`).join('')}
-    <div id="visit-edit"></div>
+      ${r.player&&editable?`<button type="button" data-action="edit-visit" data-index="${rows.length-i-1}">Edit visit ${rows.length-i}</button>`:''}`).join('')}
+    ${editable?'<div id="visit-edit"></div>':''}
   </details>`
 }
 
@@ -1062,7 +1063,7 @@ function matchView(m){
     ${m.previous||canRedoVisit(m)?`<p>${escape(correctionLine(m)).replace('\n','<br>')}</p>
       <div class="actions">${m.previous?button('undo','Undo visit'):''}${canRedoVisit(m)?button('redo','Redo visit'):''}</div>`:''}
     ${button('leave','Abandon match')}
-    ${visitLog(m)}
+    ${visitLog(m,true)}
     <p>Undo steps back one turn at a time in this leg. Redo restores both until you score again or reload. Close the page to resume here later.</p>
     ${practice501||cupMode||leagueMode?hubLink:cupLink+leagueLink}
     </section>`
