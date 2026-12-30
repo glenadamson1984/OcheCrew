@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -705,8 +705,8 @@ function openingCard(){
   </section>`
 }
 const practiceSets=new WeakMap()
-function practiceButton(points){
-  return button('finish-start','Practise '+points+' checkout')
+function practiceButton(points,retry=false){
+  return button('finish-start',(retry?'Retry ':'Practise ')+points+' checkout')
 }
 function finishPanel(points){
   return checkout(points)?`<div data-finish="${Number(points)}">${practiceButton(points)}</div>`:''
@@ -723,7 +723,7 @@ function practiseFinish(target,action,touch){
   const points=Number(root.dataset.finish)
   if(action==='end'){
     practiceSets.delete(root)
-    root.innerHTML=practiceButton(points)
+    root.innerHTML=practiceButton(points,root.hasAttribute('data-retry'))
   }else{
     const previous=practiceSets.get(root)
     const set=previous?practiseTurn(previous,action):finishPractice(points)
@@ -776,6 +776,18 @@ function seekVisit(root,delta){
   root.querySelector('[data-action=next-visit]').textContent=i===frames.length-1?'Restart':'Next visit'
 }
 
+function checkoutPanel(card){
+  const report=checkoutReport(card)
+  if(!report)return ''
+  const {retry}=report
+  return `<section class="training">
+    <small>Checkouts · Visits starting on a finish</small>
+    <p>${checkoutSummary(report)}</p>
+    ${retry?`<p>${retry.points} left at the start of ${retry.count} unfinished ${retry.count===1?'visit':'visits'}.</p>
+      <div data-finish="${retry.points}" data-retry>${practiceButton(retry.points,true)}</div>`:''}
+  </section>`
+}
+
 function quickCard({start,goal,average,legs,wins,rival}){
   const visits=legs.reduce((sum,l)=>sum+l.visits,0)
   const points=legs.reduce((sum,l)=>sum+l.points,0)
@@ -784,6 +796,7 @@ function quickCard({start,goal,average,legs,wins,rival}){
   return `<div class="quick-card">
     <small>${Number(start)} · First to ${Number(goal)} · ${escape(rival||'CPU')} target ${Number(average)}</small>
     ${complete&&visits?`<p>Your scoring · ${(points/visits).toFixed(1)} per visit · Best ${best}</p>`:!complete?'<p>Earlier legs unavailable in this save.</p>':''}
+    ${checkoutPanel({start,legs,wins})}
     ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':escape(rival||'CPU')}</b>Checkout ${Number(l.finish)}</div>${finishPanel(l.finish)}${legReplay(start,l,rival)}`).join('')}
   </div>`
 }

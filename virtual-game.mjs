@@ -275,6 +275,41 @@ export function unfinishedChances(frames){
   return chances
 }
 
+// Derive both sides from complete, validated legs only. A finishable
+// starting balance tells us nothing about darts aimed at a double.
+export function checkoutReport({start,legs,wins}){
+  if(!Array.isArray(legs)||!legs.length||!Array.isArray(wins)||wins.length!==2||
+    legs.length!==wins[0]+wins[1])return null
+  const player={chances:0,made:0},opponent={chances:0,made:0}
+  const unfinished=new Map()
+  for(const [index,leg] of legs.entries()){
+    if(leg?.number!==index+1)return null
+    const frames=replayFrames(start,leg)
+    if(!frames.length)return null
+    for(const frame of frames){
+      const side=frame.player?player:opponent
+      const left=frame.player?frame.you:frame.opponent
+      const before=left+frame.value
+      if(!checkout(before))continue
+      side.chances++
+      if(left===0)side.made++
+      else if(frame.player)unfinished.set(before,(unfinished.get(before)||0)+1)
+    }
+  }
+  if(player.made!==wins[0]||opponent.made!==wins[1])return null
+  // Prefer the first opportunity when totals are tied.
+  let retry=null
+  for(const [points,count] of unfinished){
+    if(!retry||count>retry.count)retry={points,count}
+  }
+  return {player,opponent,retry}
+}
+
+export function checkoutSummary({player,opponent}){
+  const line=side=>side.chances?side.made+' of '+side.chances:'no chances'
+  return 'You · '+line(player)+'   /   CPU · '+line(opponent)
+}
+
 export function nextChance(chances,index){
   return (chances.find(c=>c.index>index)??chances[0])?.index
 }

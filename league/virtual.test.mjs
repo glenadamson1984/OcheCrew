@@ -276,3 +276,24 @@ test('editing a net visit preserves later scores and rebuilds undo for either op
     assert.equal(JSON.stringify(game),snapshot)
   }
 })
+
+import { checkoutReport, checkoutSummary } from '../virtual-game.mjs'
+
+test('checkout visits honour alternate openers, exclude bogey numbers and preserve legacy cards',()=>{
+  const first={number:1,trace:[132,180,48,0,0,121],won:false,finish:121,visits:3,points:180,high:132}
+  const second={number:2,trace:[180,180,0,0,0,81,0,40],won:true,finish:40,visits:4,points:301,high:180}
+  const card={start:301,legs:[first,second],wins:[1,1]}
+  const before=JSON.stringify(card)
+  assert.deepEqual(checkoutReport(card),{
+    player:{chances:4,made:1},opponent:{chances:5,made:1},retry:{points:121,count:3}
+  })
+  assert.equal(JSON.stringify(card),before)
+  for(const legs of [[first],[second,first],[first,{...second,trace:null}],[first,{...second,points:200}]])
+    assert.equal(checkoutReport({...card,legs}),null)
+  assert.equal(checkoutReport({...card,wins:[2,0]}),null)
+  const clean=checkoutReport({start:301,wins:[1,0],legs:[
+    {number:1,trace:[180,40,121],won:true,finish:121,visits:2,points:301,high:180}
+  ]})
+  assert.equal(clean.retry,null)
+  assert.equal(checkoutSummary(clean),'You · 1 of 1   /   CPU · no chances')
+})
