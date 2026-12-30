@@ -101,15 +101,37 @@ export function nextLeg(match,random=Math.random){
 // Bind redo to the exact restored board. No replay data travels in a save.
 const undoneVisits=new WeakMap()
 
+// The restored board is at the start of a human turn. Earlier completed
+// turns always have two net totals, even when either side busted.
+function priorTurn({visits,left},human){
+  if(visits.length<human+2||visits.length%2!==human)return null
+  const balances=left.slice()
+  balances[human]+=visits.at(-2)
+  balances[1-human]+=visits.at(-1)
+  return {left:balances,visits:visits.slice(0,-2)}
+}
+
+export function correctionLine(match){
+  const parts=[]
+  function describe(label,before,after){
+    const i=before.visits.length
+    const reply=after.visits[i+1]
+    parts.push(label+' · You '+after.visits[i]+(reply==null?'':' · CPU '+reply))
+  }
+  if(match.previous)describe('Undo',match.previous,match.board)
+  if(canRedoVisit(match))describe('Redo',match.board,undoneVisits.get(match.board))
+  return parts.join('\n')
+}
+
 export function undoVisit(match){
   if(!match.previous||match.paused)return match
   const board={...match.previous}
   undoneVisits.set(board,match.board)
-  return {...match,board,previous:null}
+  return {...match,board,previous:priorTurn(board,match.human)}
 }
 
 export function canRedoVisit(match){
-  return !match.paused&&!match.previous&&undoneVisits.has(match.board)
+  return !match.paused&&undoneVisits.has(match.board)
 }
 
 export function redoVisit(match){

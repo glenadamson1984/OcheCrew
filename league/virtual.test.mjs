@@ -225,3 +225,29 @@ test('redo restores the exact turn, including a CPU finish, only on its own boar
     assert.equal(canRedoVisit(redoVisit(back)),false)
   }
 })
+
+import { correctionLine } from '../virtual-game.mjs'
+
+test('repeated undo stops at the CPU opener and redo follows only the chosen branch',()=>{
+  const start={human:1,average:40,board:{left:[241,301],visits:[60]},previous:null}
+  const first=play(start,'0',()=>true,()=>0.5)
+  const second=play(first,'180',()=>true,()=>0.5)
+  const won=play(second,'121')
+  const back=undoVisit(won)
+  assert.deepEqual(back,second)
+  assert.equal(correctionLine(back),'Undo · You 180 · CPU '+second.board.visits.at(-1)+'\nRedo · You 121')
+  const earlier=undoVisit(back)
+  assert.deepEqual(earlier,first)
+  const all=undoVisit(earlier)
+  assert.deepEqual(all,start)
+  assert.equal(undoVisit(all),all)
+  assert.deepEqual(redoVisit(redoVisit(redoVisit(all))),won)
+  const changed=play(earlier,'100',()=>true,()=>0.5)
+  assert.equal(canRedoVisit(changed),false)
+  const replay=redoVisit(undoVisit(changed))
+  assert.deepEqual(replay,changed)
+  assert.equal(canRedoVisit(replay),false)
+  const loaded=JSON.parse(JSON.stringify(back))
+  assert.equal(canRedoVisit(loaded),false)
+  assert.deepEqual(undoVisit(loaded),first)
+})
