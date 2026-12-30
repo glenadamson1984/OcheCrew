@@ -1,4 +1,4 @@
-import {finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
+import {finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
@@ -704,6 +704,40 @@ function openingCard(){
     ${state.hideTraining?'':button('direct','Skip to match')}
   </section>`
 }
+const practiceSets=new WeakMap()
+function practiceButton(points){
+  return button('finish-start','Practise '+points+' checkout')
+}
+function finishPanel(points){
+  return checkout(points)?`<div data-finish="${Number(points)}">${practiceButton(points)}</div>`:''
+}
+function practiseFinish(target,action,touch){
+  const root=target.closest('[data-finish]')
+  if(!root)return
+  const points=Number(root.dataset.finish)
+  if(action==='end'){
+    practiceSets.delete(root)
+    root.innerHTML=practiceButton(points)
+  }else{
+    const previous=practiceSets.get(root)
+    const set=previous?practiseTurn(previous,action):finishPractice(points)
+    if(!set)return
+    practiceSets.set(root,set)
+    const done=set.attempts.length===3
+    root.innerHTML=`<small>Checkout practice · Unsaved</small>
+      <p role="status">${practiceLine(set)}</p>
+      ${done?button('finish-repeat','Try again',true):`
+        <p>Start each try on ${points}. Use up to three darts and finish on a double or bull.</p>
+        <p><b>${escape(set.routes[set.index])}</b></p>
+        ${set.routes.length>1?button('finish-route','Another route'):''}
+        <div class="actions">${button('finish-hit','Checked out',true)}${button('finish-miss','Missed')}</div>`}
+      ${set.attempts.length?button('finish-undo','Undo try'):''}
+      ${button('finish-end','End practice')}`
+  }
+  if(touch)guardNextTap(root)
+  else (root.querySelector('[data-action="finish-'+action+'"]')||root.querySelector('button')).focus()
+}
+
 function legReplay(start,leg,rival='CPU'){
   const frames=replayFrames(start,leg)
   if(!frames.length)return ''
@@ -731,7 +765,7 @@ function quickCard({start,goal,average,legs,wins,rival}){
   return `<div class="quick-card">
     <small>${Number(start)} · First to ${Number(goal)} · ${escape(rival||'CPU')} target ${Number(average)}</small>
     ${complete&&visits?`<p>Your scoring · ${(points/visits).toFixed(1)} per visit · Best ${best}</p>`:!complete?'<p>Earlier legs unavailable in this save.</p>':''}
-    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':escape(rival||'CPU')}</b>Checkout ${Number(l.finish)}</div>${legReplay(start,l,rival)}`).join('')}
+    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':escape(rival||'CPU')}</b>Checkout ${Number(l.finish)}</div>${finishPanel(l.finish)}${legReplay(start,l,rival)}`).join('')}
   </div>`
 }
 
@@ -1157,6 +1191,7 @@ game.onclick=e=>{
   const m=state.match
   const value=id=>Number(document.getElementById(id).value)
   if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
+  if(action?.startsWith('finish-'))return practiseFinish(e.target,action.slice(7),e.detail)
   switch(action){
     case 'resume-guide':
     case 'resume-total':{

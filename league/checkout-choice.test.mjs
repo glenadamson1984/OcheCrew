@@ -50,3 +50,21 @@ test("a choice is legal only for the same turn and never changes the board", () 
   assert.equal(selectedFinish({ ...saved, finishChoice: { ...saved.finishChoice, route: "D1" } }, suggested), suggested);
   assert.equal(chooseFinish(saved, suggested, suggested).finishChoice, undefined);
 });
+
+import { finishPractice, practiseTurn, practiceLine } from "../checkout-choice.mjs";
+
+test("checkout practice is three independent tries and undo restores the attempted route", () => {
+  for (const value of [undefined, 0, 1, 169, 171, "100"]) assert.equal(finishPractice(value), null);
+  const start = finishPractice(141);
+  const alt = practiseTurn(start, "route");
+  assert.notEqual(alt.index, start.index);
+  const first = practiseTurn(alt, "miss");
+  assert.equal(practiseTurn(practiseTurn(first, "route"), "undo").index, alt.index);
+  const done = practiseTurn(practiseTurn(first, "hit"), "hit");
+  assert.equal(practiceLine(done), "141 checkout · 2 of 3 made");
+  assert.equal(practiseTurn(done, "hit"), done);
+  assert.equal(practiceLine(practiseTurn(done, "undo")), "Try 3 of 3 · 141 left · 1 made");
+  assert.equal(practiseTurn(done, "repeat").attempts.length, 0);
+  assert.equal(start.attempts.length, 0);
+  assert.equal(finishPractice(170).routes.length, 1);
+});

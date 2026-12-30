@@ -52,3 +52,26 @@ export function chooseFinish(m, suggested, route) {
       !finishOptions(m.board.left[m.human], suggested).includes(route)) return m;
   return route === suggested ? clearFinish(m) : { ...m, finishChoice: { route, turn: stamp(m) } };
 }
+
+// A short, unsaved drill. Only the checkout total comes from the scorecard.
+export function finishPractice(points) {
+  const routes = finishOptions(points);
+  return routes.length ? { points, routes, index: 0, attempts: [] } : null;
+}
+
+export function practiseTurn(set, action) {
+  const { routes, index, attempts } = set;
+  if (action === "undo" && attempts.length)
+    return { ...set, index: attempts.at(-1).index, attempts: attempts.slice(0, -1) };
+  if (attempts.length === 3)
+    return action === "repeat" ? { ...set, attempts: [] } : set;
+  if (action === "route") return { ...set, index: (index + 1) % routes.length };
+  if (action !== "hit" && action !== "miss") return set;
+  return { ...set, attempts: [...attempts, { index, hit: action === "hit" }] };
+}
+
+export function practiceLine({ points, attempts }) {
+  const hits = attempts.filter(a => a.hit).length;
+  return attempts.length === 3 ? points + " checkout · " + hits + " of 3 made" :
+    "Try " + (attempts.length + 1) + " of 3 · " + points + " left · " + hits + " made";
+}
