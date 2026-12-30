@@ -4,7 +4,7 @@ import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTra
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
-import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
+import {leaguePreview,leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
 import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
@@ -512,7 +512,7 @@ game.addEventListener('toggle',e=>{
     ${leagueTable(season,rows,true)}`)
 },true)
 
-function leaguePreview(archive,name){
+function leagueRecord(archive,name){
   const games=leagueMeetings(archive,name)
   if(!games.length)return ''
   const wins=games.filter(g=>g.won).length
@@ -541,13 +541,20 @@ function leagueView(){
   const player=table.find(r=>r.id===0)
   const next=fixtures[week]
   const rival=next&&players[next[0][1]]
+  const preview=leaguePreview(state,table)
   const champions=table.filter(r=>r.rank===1).map(r=>escape(r.name))
   return `<section class="match panel">
     ${title}
     <progress aria-label="Weeks played" max="7" value="${week}"></progress>
     ${next?`<h2>Week ${week+1} · ${escape(rival.name)}</h2>
       <p>CPU target ${Number(rival.average)} · ${Number(start)} · First to ${Number(goal)}</p>
-      ${leaguePreview(archive,rival.name)}
+      ${leagueRecord(archive,rival.name)}
+      ${preview?`<p>${escape(preview.comparison)}</p>
+        <details><summary>Match preview</summary>
+          <p>${escape(preview.stakes)}</p>
+          <b>${escape(rival.name)} · Recent results</b>
+          ${preview.recent.map(line=>'<p>'+escape(line)+'</p>').join('')}
+        </details>`:''}
       ${button('league-play','Play week '+(week+1),true)}`:
       `<div class="unlock"><small>Final position · #${player.rank}</small>
       <h2>${champions.length>1?'Joint champions':'Champion'} · ${champions.join(', ')}</h2></div>

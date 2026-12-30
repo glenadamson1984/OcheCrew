@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from '../virtual-league.mjs'
+import {leaguePreview,leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from '../virtual-league.mjs'
 
 const draw=(goal=1)=>newLeague([],50,301,goal,()=>0.25)
 function finish(s,win){
@@ -74,3 +74,26 @@ test('archive preserves all scores and counts rematches only from detailed seaso
   assert.deepEqual(again.archive[1],archived)
   assert.deepEqual(leagueMeetings(again.archive,'Unknown'),[])
 })
+
+test("next opponent form uses their side of each fixture and only settled league weeks", () => {
+  const s = newLeague([], 45, 301, 1, () => 0.4);
+  assert.equal(leaguePreview(s), null);
+  for (let i = 0; i < 7; i++) {
+    s.results.push([[1,0],[0,1],[1,0],[0,1]]);
+    const before = JSON.stringify(s);
+    const preview = leaguePreview(s);
+    assert.equal(JSON.stringify(s), before);
+    if (i === 6) assert.equal(preview, null);
+    else assert.equal(preview.recent.length, Math.min(i + 1, 3));
+    if (i === 0) assert.match(preview.stakes, /Win → 2 points ahead · Lose → 2 points behind/);
+    if (i === 1) assert.match(preview.stakes, /Lose → level on points/);
+    if (i === 1) assert.equal(preview.recent[1], "Week 1 · Lost 0–1 vs " + s.players[2].name);
+    if (i === 3) {
+      assert.deepEqual(preview.recent, [
+        "Week 4 · Won 1–0 vs " + s.players[5].name,
+        "Week 3 · Lost 0–1 vs " + s.players[7].name,
+        "Week 2 · Won 1–0 vs " + s.players[2].name,
+      ]);
+    }
+  }
+});

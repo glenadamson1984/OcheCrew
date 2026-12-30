@@ -56,6 +56,34 @@ export function standings({players,fixtures,results}){
   return rows
 }
 
+// Only the next opponent's confirmed weeks count. The two teams play
+// each other, so their points gap is known even when the table order isn't.
+export function leaguePreview(state,table=standings(state)){
+  const {players,fixtures,results}=state
+  const week=results.length
+  const id=fixtures[week]?.[0]?.[1]
+  if(!week||id==null)return null
+  const rival=table.find(row=>row.id===id)
+  const me=table.find(row=>row.id===0)
+  const recent=[]
+  for(let i=week-1;i>=Math.max(0,week-3);i--){
+    const index=fixtures[i].findIndex(pair=>pair.includes(id))
+    if(index<0||!results[i]?.[index])return null
+    const pair=fixtures[i][index]
+    const side=pair[0]===id?0:1
+    const scored=results[i][index][side],against=results[i][index][1-side]
+    const opponent=players[pair[1-side]].name
+    recent.push('Week '+(i+1)+' · '+(scored>against?'Won ':'Lost ')+scored+'–'+against+' vs '+opponent)
+  }
+  const gap=me.points-rival.points
+  const describe=n=>n===0?'level on points':Math.abs(n)+' points '+(n>0?'ahead':'behind')
+  return {
+    comparison:'You #'+me.rank+' · '+me.points+' pts / '+rival.name+' #'+rival.rank+' · '+rival.points+' pts',
+    stakes:'Gap to '+rival.name+' after this match · Win → '+describe(gap+2)+' · Lose → '+describe(gap-2),
+    recent
+  }
+}
+
 export function archiveLeague(state){
   if(!state.fixtures||state.results.length!==state.fixtures.length)return state
   const table=standings(state)
