@@ -5,7 +5,7 @@ import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
 import {leaguePreview,leagueMeetings,newLeague,playWeek,confirmWeek,standings,archiveLeague} from './virtual-league.mjs'
-import {cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
+import {openingField,replayCup,cups,stage,drawCup,startTie,confirmTie,closeCup,cupRecord} from './virtual-cup.mjs'
 import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
@@ -577,6 +577,8 @@ function bracket(){
       <summary>#${archive.length-i} · ${escape(cups[c.size])} · ${escape(c.place)}</summary>
       <p>Champion · ${escape(c.champion)}</p>
       <small>${Number(c.start)} · First to ${Number(c.goal)} · CPU base ${Number(c.pace)}</small>
+      ${!state.size&&openingField(c)?`<p>Face ${escape(c.results[0][0].b)} again. Same opening pairs and base difficulty, fresh rival targets. Previous results stay saved.</p>
+        <button type="button" class="primary" data-action="replay-cup" data-index="${archive.length-i-1}">Replay opening draw</button>`:''}
       ${roundScores(c.results)}
     </details>`).join('')}
   </div>`:''
@@ -1388,6 +1390,13 @@ game.onclick=e=>{
       save({...fresh,archive:state.archive,quick:state.pace,start:state.start,goal:state.goal})
       break
     case 'draw':save({...drawCup(value('size'),value('pace'),value('start'),value('goal')),archive:state.archive||[]});break
+    case 'replay-cup':{
+      if(!cupMode)return
+      const next=replayCup(state,Number(e.target.dataset.index))
+      if(next===state)return
+      save(next)
+      break
+    }
     case 'tie':save(startTie(state));break
     case 'reset-cup':
       if(!state.champion&&!confirm('Discard this unfinished draw? Completed tournaments stay saved.'))return

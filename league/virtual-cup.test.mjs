@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {drawCup,startTie,confirmTie,closeCup,cupRecord} from '../virtual-cup.mjs'
+import {replayCup,drawCup,startTie,confirmTie,closeCup,cupRecord} from '../virtual-cup.mjs'
 
 function finish(s,win){
   const {human}=s.match
@@ -57,3 +57,29 @@ test('legacy completed draw survives setup, reload and discarding another draw',
     assert.deepEqual(cupRecord(archive,rival),{wins:1,losses:1,last:[1,0]})
   }
 })
+
+test("replay restores all opening pairs without starting a tie or changing history", () => {
+  for (const size of [4, 8, 16]) {
+    const draw = drawCup(size, 40, 301, 1, () => 0.3);
+    const first = startTie(draw);
+    first.match.board.left[1] = 0;
+    const setup = closeCup(confirmTie(first, () => 0.6));
+    const old = JSON.stringify(setup);
+    const replay = replayCup(setup, 0, () => 0.9);
+    assert.deepEqual(replay.players.map(p => p.name), draw.players.map(p => p.name));
+    assert.ok(replay.players.slice(1).every(p => p.average === 44));
+    assert.deepEqual([replay.start, replay.goal, replay.pace], [301, 1, 40]);
+    assert.equal(replay.match, null);
+    assert.equal(replay.champion, null);
+    assert.deepEqual(replay.results, []);
+    assert.equal(replayCup(replay, 0), replay);
+    const active = startTie(JSON.parse(JSON.stringify(replay)));
+    assert.equal(replayCup(active, 0), active);
+    assert.equal(active.match.name, draw.players[1].name);
+    assert.equal(JSON.stringify(setup), old);
+    for (const index of [-1, "0", 1, null]) assert.equal(replayCup(setup, index), setup);
+    const damaged = JSON.parse(old);
+    damaged.archive[0].results[0][0].b = "You";
+    assert.equal(replayCup(damaged, 0), damaged);
+  }
+});

@@ -5,6 +5,27 @@ const field=['Maeve Hall','Leon Dale','Orla Snow','Gus Reid','Pip Holt','Drew Co
 export const cups={4:'The Harbour Sprint',8:'Atlantic Open',16:'Emerald Masters'}
 export const stage=size=>({16:'Last 16',8:'Quarter-final',4:'Semi-final',2:'Final'})[size]
 
+// Earlier archives contain opening pairs and base pace, not individual targets.
+export function openingField(cup){
+  if(!cup||![4,8,16].includes(cup.size)||![301,501].includes(cup.start)||
+    ![1,2,3].includes(cup.goal)||!Number.isInteger(cup.pace)||cup.pace<25||cup.pace>100)return null
+  const round=cup.results?.[0]
+  if(!Array.isArray(round)||round.length*2!==cup.size)return null
+  const names=round.flatMap(tie=>[tie?.a,tie?.b])
+  if(names[0]!=='You'||new Set(names).size!==cup.size||!names.slice(1).every(n=>field.includes(n)))return null
+  return names
+}
+
+export function replayCup(state,index,random=Math.random){
+  if(state.size||state.match||state.champion||!Number.isInteger(index)||index<0)return state
+  const cup=state.archive?.[index]
+  const names=openingField(cup)
+  if(!names)return state
+  const {size,pace,start,goal}=cup
+  const players=names.map((name,i)=>i?{name,average:pace+Math.floor(random()*11)-5}:{name,human:true})
+  return {size,pace,start,goal,players,results:[],match:null,champion:null,archive:state.archive}
+}
+
 export function drawCup(size,pace,start,goal,random=Math.random){
   if(![4,8,16].includes(size)||![301,501].includes(start)||![1,2,3].includes(goal)||
     !Number.isInteger(pace)||pace<25||pace>100)throw Error('Invalid tournament settings')
