@@ -1,3 +1,4 @@
+import {finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
@@ -872,7 +873,7 @@ function hearBoard(m){
   if(!m||document.hidden)return
   const note=game.querySelector('#board-voice')
   if(!note)return
-  const route=(careerMode?careerCheckout(state)?.route:null)??checkout(m.board.left[m.human])
+  const route=selectedFinish(m,(careerMode?careerCheckout(state)?.route:null)??checkout(m.board.left[m.human]))
   note.textContent=''
   try{
     stopBoard()
@@ -890,7 +891,9 @@ function matchView(m){
   const winner=board.left.indexOf(0)
   const hint=careerMode?careerCheckout(state):null
   const scoring=careerMode?scoringReminder(state):''
-  const route=hint?.route??checkout(board.left[human])
+  const suggested=hint?.route??checkout(board.left[human])
+  const route=selectedFinish(m,suggested)
+  const options=winner<0?finishOptions(board.left[human],suggested):[]
   const players=['You',escape(m.name)]
   return `<section class="match panel">
     <small>${practice501?'Practice · Competitive 501':m.pro?escape(m.title):m.local?local.title:m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
@@ -902,9 +905,11 @@ function matchView(m){
       const last=board.visits.filter((_,j)=>j%2===side).at(-1)
       return `<div><b>${name}</b><strong>${Number(board.left[side])}</strong><p>Last ${escape(last??'—')}<br>${stats.average} / visit</p></div>`
     }).join('')}</div>
-    <b role="status">${winner>=0?(winner===human?'You win the leg!':players[1]+' wins the leg'):'Your throw'+(route?' · '+route:'')}</b>
+    <b id="turn-status" role="status">${winner>=0?(winner===human?'You win the leg!':players[1]+' wins the leg'):'Your throw'+(route?' · '+route:'')}</b>
     ${scoring?'<p class="scoring-practice">'+escape(scoring)+'</p>':''}
-    ${hint?.note?'<p class="checkout-practice">'+escape(hint.note)+'</p>':''}
+    ${hint?.note?`<p class="checkout-practice" ${route!==suggested?'hidden':''}>${escape(hint.note)}</p>`:''}
+    ${options.length>1?`<label>Checkout route · This visit only
+      <select id="finish-choice">${options.map((option,i)=>`<option value="${escape(option)}" ${route===option?'selected':''}>${i?'':'Suggested · '}${escape(option)}</option>`).join('')}</select></label>`:''}
     ${winner>=0?button('accept',wins[winner===human?0:1]+1===m.goal?'Confirm match result':'Next leg',true):`
       <form><label>Visit total · Finish on a double or bull
       <input type="text" name="points" value="${careerMode?escape(readVisitDraft(state).total||''):''}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
@@ -1043,7 +1048,7 @@ function score(raw,zero=false){
       const question=visitQuestion(state.match.board,draft,field.value,zero)
       return !question||confirm(question)
     })
-    if(match!==state.match)save(clearVisitDraft({...state,match}))
+    if(match!==state.match)save(clearVisitDraft({...state,match:clearFinish(match)}))
   }catch(error){game.querySelector('[role=alert]').textContent=error.message}
   game.querySelector('input')?.focus()
 }
@@ -1068,6 +1073,18 @@ game.oninput=e=>{
   if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
 }
 game.onchange=e=>{
+  if(e.target.id==='finish-choice'){
+    const m=state.match
+    const suggested=(careerMode?careerCheckout(state)?.route:null)??checkout(m.board.left[m.human])
+    const match=chooseFinish(m,suggested,e.target.value)
+    if(match===m)return
+    stopBoard()
+    persist({...state,match})
+    game.querySelector('#turn-status').textContent='Your throw · '+e.target.value
+    const note=game.querySelector('.checkout-practice')
+    if(note)note.hidden=e.target.value!==suggested
+    return
+  }
   if(e.target.id==='base'){
     const next=draftPace(state,e.target.valueAsNumber)
     if(next!==state)persist(next)
@@ -1229,7 +1246,7 @@ game.onclick=e=>{
     }
     case 'hear-board':return hearBoard(m)
     case 'zero':return score('0',true)
-    case 'undo':return save(clearVisitDraft({...state,match:{...m,board:m.previous,previous:null}}))
+    case 'undo':return save(clearVisitDraft({...state,match:{...clearFinish(m),board:m.previous,previous:null}}))
     case 'accept':{
       if(m?.pro){save(settlePro(state));break}
       if(leagueMode){save(confirmWeek(state));break}

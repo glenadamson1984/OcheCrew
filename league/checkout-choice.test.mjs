@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { finishOptions } from "../checkout-choice.mjs";
+import { checkout } from "../score.mjs";
+
+test("each available double has one legal route of at most three darts", () => {
+  const endings = [...Array.from({ length: 20 }, (_, i) => "D" + (i + 1)), "Bull"];
+  for (let points = 0; points <= 180; points++) {
+    const routes = finishOptions(points);
+    const found = new Set();
+    assert.equal(routes[0] ?? null, checkout(points));
+    for (const route of routes) {
+      const darts = route.split(" → ");
+      assert.ok(darts.length <= 3);
+      const end = darts.at(-1);
+      assert.ok(endings.includes(end) && !found.has(end));
+      found.add(end);
+      let left = points;
+      for (const dart of darts) {
+        assert.match(dart, /^(Bull|25|[SDT]([1-9]|1[0-9]|20))$/);
+        left -= dart === "Bull" ? 50 : dart === "25" ? 25 :
+          Number(dart.slice(1)) * { S: 1, D: 2, T: 3 }[dart[0]];
+      }
+      assert.equal(left, 0);
+    }
+    assert.deepEqual(found, new Set(endings.filter(end => checkout(points, 3, end))));
+  }
+});
+
+test("career routes stay first and reachable singles take priority on alternative doubles", () => {
+  const options = finishOptions(41, "S9 → D16");
+  assert.equal(options[0], "S9 → D16");
+  assert.ok(options.includes("S1 → D20"));
+  assert.deepEqual(finishOptions(170), ["T20 → T20 → Bull"]);
+  assert.deepEqual(finishOptions(169), []);
+  assert.ok(finishOptions(121).includes("T20 → T7 → D20"));
+});
+
+import { chooseFinish, selectedFinish } from "../checkout-choice.mjs";
+
+test("a choice is legal only for the same turn and never changes the board", () => {
+  const m = { name: "Jo", human: 1, wins: [1, 0], board: { left: [200, 141], visits: [101,160,0] } };
+  const [suggested, alternative] = finishOptions(141);
+  const saved = chooseFinish(m, suggested, alternative);
+  assert.equal(saved.board, m.board);
+  assert.equal(selectedFinish(JSON.parse(JSON.stringify(saved)), suggested), alternative);
+  assert.equal(chooseFinish(m, suggested, "D16"), m);
+  assert.equal(selectedFinish({ ...saved, wins: [1, 2] }, suggested), suggested);
+  assert.equal(selectedFinish({ ...saved, board: { left: m.board.left, visits: [...m.board.visits,0,0] } }, suggested), suggested);
+  assert.equal(selectedFinish({ ...saved, finishChoice: { ...saved.finishChoice, route: "D1" } }, suggested), suggested);
+  assert.equal(chooseFinish(saved, suggested, suggested).finishChoice, undefined);
+});
