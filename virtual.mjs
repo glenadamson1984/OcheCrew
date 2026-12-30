@@ -947,8 +947,9 @@ function visitLog(m,active=false){
   const rows=legHistory(m)
   return `<details class="visit-log">
     <summary>Leg ${Number(m.wins[0])+Number(m.wins[1])+1} · Visit history (${rows.length})</summary>
-    <small>Latest first · ${Number(m.start)} start</small>
-    ${rows.map((r,i)=>`<div class="stop"><b>${r.player?'You':escape(m.name)}</b>
+    ${rows.length>1?'<label class="preference"><input type="checkbox" data-my-visits>My visits only</label>':''}
+    <small>Latest first · ${Number(m.start)} start · <span data-visit-count aria-live="polite">Showing ${rows.length} of ${rows.length}</span></small>
+    ${rows.map((r,i)=>`<div class="stop" ${r.player?'':'data-opponent-visit'}><b>${rows.length-i} · ${r.player?'You':escape(m.name)}</b>
       <span>${Number(r.points)} scored</span><i>${r.left===0?'Checked out':Number(r.left)+' left'}</i></div>
       ${r.player&&editable?`<button type="button" data-action="edit-visit" data-index="${rows.length-i-1}">Edit visit ${rows.length-i}</button>`:''}`).join('')}
     ${editable?'<div id="visit-edit"></div>':''}
@@ -1255,6 +1256,14 @@ game.oninput=e=>{
   if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
 }
 game.onchange=e=>{
+  if(e.target.matches('[data-my-visits]')){
+    const log=e.target.closest('.visit-log')
+    const opponents=log.querySelectorAll('[data-opponent-visit]')
+    const total=log.querySelectorAll('.stop').length
+    for(const row of opponents)row.hidden=e.target.checked
+    log.querySelector('[data-visit-count]').textContent='Showing '+(e.target.checked?total-opponents.length:total)+' of '+total
+    return
+  }
   if(e.target.id==='finish-choice'){
     const m=state.match
     const suggested=(careerMode?careerCheckout(state)?.route:null)??checkout(m.board.left[m.human])
