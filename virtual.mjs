@@ -1,3 +1,4 @@
+import {readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
@@ -812,6 +813,7 @@ function home(){
     ${state.match?`<p>Paused · Legs ${escape(state.match.wins.join('–'))} · First to ${Number(state.match.goal)}<br>
     You have ${Number(state.match.board.left[state.match.human])} left. ${escape(state.match.name)} has ${Number(state.match.board.left[1-state.match.human])} left.
     ${state.match.board.left.includes(0)?'Resume to review the finish.':'Your throw when you resume.'}</p>
+    ${draftNote()?'<p>'+escape(draftNote())+'</p>':''}
     ${button('resume','Resume match',true)}
     ${visitLog(state.match)}
     ${routeView()}
@@ -850,6 +852,13 @@ function visitLog(m){
   </details>`
 }
 
+function draftNote(){
+  const {total,left}=readVisitDraft(state)
+  if(total)return 'Unsubmitted visit · '+total+' points'
+  if(left)return 'Unsubmitted points left · '+left+' (enter the visit total to score)'
+  return ''
+}
+
 function matchView(m){
   const {board,human,wins}=m
   const winner=board.left.indexOf(0)
@@ -872,7 +881,8 @@ function matchView(m){
     ${hint?.note?'<p class="checkout-practice">'+escape(hint.note)+'</p>':''}
     ${winner>=0?button('accept',wins[winner===human?0:1]+1===m.goal?'Confirm match result':'Next leg',true):`
       <form><label>Visit total · Finish on a double or bull
-      <input type="text" name="points" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
+      <input type="text" name="points" value="${careerMode?escape(readVisitDraft(state).total||''):''}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
+      ${careerMode&&draftNote()?'<p id="draft-visit">'+escape(draftNote())+'</p>':''}
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
     ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
@@ -980,6 +990,7 @@ for(const link of destinations.querySelectorAll('a')){
 }
 
 function render(){
+  game.querySelector('.guided')?.stopTrainingVoice?.()
   destinations.open=!mode&&!state.match&&!state.result
   game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):practice501?practiceView():leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
   const more=game.querySelector('#mail-more')
@@ -1004,11 +1015,12 @@ function score(raw,zero=false){
       const question=visitQuestion(state.match.board,draft,field.value,zero)
       return !question||confirm(question)
     })
-    if(match!==state.match)save({...state,match})
+    if(match!==state.match)save(clearVisitDraft({...state,match}))
   }catch(error){game.querySelector('[role=alert]').textContent=error.message}
   game.querySelector('input')?.focus()
 }
 game.oninput=e=>{
+  if(e.target.name==='points')game.querySelector('#draft-visit')?.remove()
   if(e.target.name==='hits'){
     const day=Number(e.target.closest('[data-day]').dataset.day)
     const next=draftTraining(state,day,Number(e.target.dataset.id),e.target.valueAsNumber)
@@ -1112,7 +1124,9 @@ game.onclick=e=>{
     }
     case 'pause':
       if(!careerMode||!m)return
-      save(pauseFixture(state))
+      const points=game.querySelector('input[name=points]')?.value.trim()
+      const left=game.querySelector('#draft-visit')?readVisitDraft(state).left:undefined
+      save(pauseWithDraft(state,points,left,pauseFixture))
       game.querySelector('.mail summary').focus()
       return
     case 'resume':
@@ -1155,10 +1169,10 @@ game.onclick=e=>{
       const {available,risk}=shortlist(state)
       if(!available)return
       if(!state.parkedLocal&&!confirm('Enter '+local.title+' for '+euros(local.fee)+' in virtual funds? You’ll have '+euros(balance(state)-local.fee)+' left. Win '+euros(local.prize)+' or lose the fee.'+(risk?' You would be short of your next tour entry.':'')))return
-      save(localMatch(state,true))
+      save(resumeParked(localMatch(state,true)))
       break
     }
-    case 'pub':save(pubMatch(state));break
+    case 'pub':save(resumeParked(pubMatch(state)));break
     case 'practice-leg':{
       if(!practice501||m)return
       const quick=rehearsal?state.quick:value('pace')
@@ -1186,7 +1200,7 @@ game.onclick=e=>{
       break
     }
     case 'zero':return score('0',true)
-    case 'undo':return save({...state,match:{...m,board:m.previous,previous:null}})
+    case 'undo':return save(clearVisitDraft({...state,match:{...m,board:m.previous,previous:null}}))
     case 'accept':{
       if(m?.pro){save(settlePro(state));break}
       if(leagueMode){save(confirmWeek(state));break}
@@ -1199,7 +1213,7 @@ game.onclick=e=>{
       break
     }
     case 'leave':
-      if(confirm(practice501?'Discard this practice leg? Previous results stay saved.':m?.local?'Abandon this challenge and forfeit your virtual entry fee? Pause instead to resume for free.':leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save({...state,match:null})
+      if(confirm(practice501?'Discard this practice leg? Previous results stay saved.':m?.local?'Abandon this challenge and forfeit your virtual entry fee? Pause instead to resume for free.':leagueMode?'Discard this match and return to the same league week?':cupMode?'Discard this match and return to the same draw?':'Discard this match? Completed tour rounds stay saved.'))save(clearVisitDraft({...state,match:null}))
       break
     case 'skip-gap':
     case 'home':{

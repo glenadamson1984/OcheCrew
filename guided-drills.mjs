@@ -28,6 +28,20 @@ export function drillStep(id,attempts){
   return practiceDrills[id].targets[Math.floor(count/2)]
 }
 
+// Use the displayed drill target, expanding board notation for speech engines.
+export function trainingCall(id, attempts, action='repeat'){
+  const count=attempts.length
+  const score=attempts.filter(Boolean).length
+  const feedback={hit:'Hit. ',miss:'Miss. ',undo:'Turn undone. ',correct:'Corrected. '+score+' out of '+count+'. '}
+  const intro=action==='repeat'?practiceDrills[id].name.split(' · ')[0]+'. ':feedback[action]||''
+  if(count===10)return (action==='correct'?'Corrected. ':intro)+'Session complete. '+score+' out of ten. Review before saving.'
+  const target=drillStep(id,attempts)
+    .replace(/\b([SDT])(\d+)/g,(_,ring,n)=>({S:'Single',D:'Double',T:'Treble'})[ring]+' '+n)
+    .replace(' → ','. Then ').replace(' · ','. ').replace('60+','60 or more')
+    .replace('20s','twenties').replace('19s','nineteens')
+  return intro+'Turn '+(count+1)+'. '+target+'.'
+}
+
 export function updateAttempts(attempts,action,index){
   if(action==='correct'){
     if(!Number.isInteger(index)||index<0||index>=attempts.length||typeof attempts[index]!=='boolean')return attempts
@@ -74,6 +88,43 @@ export function targetBenchmark(progress,attempts){
 export function guide(root,id,initial,onChange,onFinish,label,progress){
   const {hit=id===2?'60 or more':'Hit',miss=id===2?'Under 60':'Miss'}=practiceDrills[id]
   let attempts=initial||[]
+  const key='ochecrew.trainingVoice.v1'
+  const speech=globalThis.speechSynthesis
+  const supported=!!speech&&typeof globalThis.SpeechSynthesisUtterance==='function'
+  let enabled=false, utterance
+  try{enabled=supported&&localStorage.getItem(key)==='on'}catch{}
+  function stop(){
+    if(!utterance)return
+    utterance=null
+    speech.cancel()
+  }
+  function say(action){
+    if(!enabled||document.hidden)return
+    stop()
+    const note=root.querySelector('[data-voice-status]')
+    note.textContent=''
+    try{
+      const line=new SpeechSynthesisUtterance(trainingCall(id,attempts,action))
+      utterance=line
+      line.lang='en-GB'
+      line.onerror=()=>{if(utterance===line)note.textContent='Speech unavailable. Check device voice settings.'}
+      line.onend=()=>{if(utterance===line)utterance=null}
+      speech.speak(line)
+    }catch{note.textContent='Speech unavailable. Check device voice settings.'}
+  }
+  const details=root.closest('details')
+  function visibility(){
+    if(document.hidden||!details?.open)stop()
+  }
+  root.stopTrainingVoice?.()
+  root.stopTrainingVoice=()=>{
+    stop()
+    document.removeEventListener('visibilitychange',visibility)
+    details?.removeEventListener('toggle',visibility)
+  }
+  document.addEventListener('visibilitychange',visibility)
+  details?.addEventListener('toggle',visibility)
+
   const button=(action,title)=>`<button type="button" data-drill="${action}">${title}</button>`
   function render(review=false){
     const score=sessionScore(attempts)
@@ -86,6 +137,8 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
       <div class="marks" aria-label="Attempt history">${Array.from({length:10},(_,i)=>
         `<span aria-label="Attempt ${i+1} ${i>=attempts.length?'pending':attempts[i]?'hit':'miss'}">${i>=attempts.length?'·':attempts[i]?'✓':'×'}</span>`).join('')}</div>
       <div class="throw-buttons">${score===null?button('hit',hit)+button('miss',miss):button('finish',typeof label==='function'?label():label)}</div>
+      ${supported?`<button type="button" data-drill="voice" aria-pressed="${enabled}">Training voice · ${enabled?'On':'Off'}</button>
+        ${enabled?button('repeat','Repeat target'):''}<span role="status" data-voice-status></span>`:''}
       ${attempts.length?button('undo','Undo last attempt')+`
         <details class="attempt-review" ${review?'open':''}>
           <summary>Review or correct attempts</summary>
@@ -97,7 +150,18 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
     const action=e.target.dataset.drill
     if(!action||e.target.disabled)return
     e.stopPropagation()
+    if(action==='voice'){
+      enabled=!enabled
+      try{localStorage.setItem(key,enabled?'on':'off')}catch{}
+      render(!!root.querySelector('.attempt-review[open]'))
+      root.querySelector('[data-drill="voice"]').focus({preventScroll:true})
+      if(enabled)say('repeat')
+      else stop()
+      return
+    }
+    if(action==='repeat')return say('repeat')
     if(action==='finish'){
+      stop()
       const score=sessionScore(attempts)
       if(score!==null){
         onFinish(score)
@@ -110,6 +174,7 @@ export function guide(root,id,initial,onChange,onFinish,label,progress){
     attempts=updateAttempts(attempts,action,index)
     onChange(attempts)
     render(action==='correct')
+    say(action)
     if(e.detail){
       guardNextTap(root)
       return

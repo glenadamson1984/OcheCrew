@@ -1,0 +1,62 @@
+// The same opening board can recur in different legs and fixtures.
+function turn(s) {
+  const m = s.match;
+  return JSON.stringify([s.season, s.results.length, s.round, m.name, m.wins,
+    m.human, m.board.left, m.board.visits]);
+}
+
+const digits = value => typeof value === "string" && /^[0-9]{1,3}$/.test(value);
+
+export function readVisitDraft(s) {
+  const m = s.match;
+  if (!m || m.board.left.includes(0)) return {};
+  if (digits(m.draft) && s.mobileDraftBoard === JSON.stringify(m.board) &&
+      (s.mobileDraftTurn === undefined || s.mobileDraftTurn === turn(s)))
+    return { total: m.draft };
+  const balance = s.mobileLeftDraft;
+  if (!m.draft && balance && (balance.digits === "" || digits(balance.digits)) &&
+      balance.turn === turn(s)) return { left: balance.digits };
+  return {};
+}
+
+export function clearVisitDraft(s) {
+  const { mobileDraftBoard, mobileDraftTurn, mobileLeftDraft, ...state } = s;
+  if (state.match) {
+    const { leftDraft, ...match } = state.match;
+    if ("draft" in match) match.draft = "";
+    state.match = match;
+  }
+  return state;
+}
+
+export function writeVisitDraft(s, total, left) {
+  const state = clearVisitDraft(s);
+  const m = state.match;
+  if (!m || m.board.left.includes(0)) return state;
+  if (digits(total)) {
+    m.draft = total;
+    state.mobileDraftBoard = JSON.stringify(m.board);
+    state.mobileDraftTurn = turn(state);
+  } else if (left === "" || digits(left)) {
+    state.mobileLeftDraft = { digits: left, turn: turn(state) };
+  }
+  return state;
+}
+
+// Pub and local fixtures can be parked while the player plays another match.
+// Keep their drafts inside the parked match, independent of the active turn.
+export function pauseWithDraft(s, total, left, pauseFixture) {
+  const active = writeVisitDraft(s, total, left);
+  if (active.match?.pub) {
+    const draft = readVisitDraft(active);
+    const parked = clearVisitDraft(active);
+    if (draft.left != null) parked.match.leftDraft = draft.left;
+    if (draft.total) parked.match.draft = draft.total;
+    return pauseFixture(parked);
+  }
+  return pauseFixture(active);
+}
+
+export function resumeParked(s) {
+  return writeVisitDraft(s, s.match?.draft, s.match?.leftDraft);
+}
