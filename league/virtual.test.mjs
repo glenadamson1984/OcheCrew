@@ -188,3 +188,18 @@ test("confirmed leg replay respects the throw, zero scores and final checkout af
   assert.deepEqual(replayFrames(301,{...leg,won:true}),[]);
   assert.deepEqual(replayFrames(301,{...leg,points:181}),[]);
 });
+
+import { unfinishedChances, nextChance } from '../virtual-game.mjs'
+
+test('revisit only unfinished human checkouts, including a zero visit and alternate opener',()=>{
+  const leg={number:2,trace:[180,132,0,48,0,0,0,81,0,40],won:true,finish:40,visits:5,points:301,high:132}
+  const frames=replayFrames(301,leg)
+  const chances=unfinishedChances(frames)
+  assert.deepEqual(chances,[{index:5,points:121},{index:7,points:121}])
+  assert.equal(nextChance(chances,0),5)
+  assert.equal(nextChance(chances,5),7)
+  assert.equal(nextChance(chances,9),5)
+  assert.equal(nextChance(unfinishedChances(replayFrames(301,{...leg,trace:null})),0),undefined)
+  const loss={number:1,trace:[180,180,81,121],won:false,finish:121,visits:2,points:261,high:180}
+  assert.deepEqual(unfinishedChances(replayFrames(301,loss)),[{index:2,points:121}])
+})

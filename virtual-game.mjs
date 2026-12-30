@@ -202,6 +202,20 @@ export function replayFrames(start,leg){
   return frames
 }
 
+// A visit total cannot tell us whether a dart was aimed at double.
+export function unfinishedChances(frames){
+  const chances=[]
+  frames.forEach(({player,you,value},index)=>{
+    const points=you+value
+    if(player&&you>0&&checkout(points))chances.push({index,points})
+  })
+  return chances
+}
+
+export function nextChance(chances,index){
+  return (chances.find(c=>c.index>index)??chances[0])?.index
+}
+
 export function replayLine(frame,rival){
   const who=frame.player?'You':rival
   const action=frame.you===0||frame.opponent===0?' checked out ':' scored '

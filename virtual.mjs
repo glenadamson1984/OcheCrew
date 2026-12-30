@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -752,12 +752,24 @@ function legReplay(start,leg,rival='CPU'){
     <summary>Replay leg ${leg.number}</summary>
     <p role="status">Visit 1 of ${frames.length} · ${escape(replayLine(frames[0],rival))}</p>
     <div class="actions">${button('prior-visit','Last visit')}${button('next-visit','Next visit',true)}</div>
+    ${unfinishedChances(frames).length?button('next-chance','Next unfinished checkout'):''}
+    <div data-chance></div>
   </details>`
 }
 
 function seekVisit(root,delta){
   const frames=JSON.parse(root.dataset.replay)
-  const i=(Number(root.dataset.index)+delta+frames.length)%frames.length
+  const chances=unfinishedChances(frames)
+  const current=Number(root.dataset.index)
+  const i=delta===0?nextChance(chances,current):(current+delta+frames.length)%frames.length
+  if(i==null)return
+  stopBoard()
+  const chance=chances.find(c=>c.index===i)
+  const jump=root.querySelector('[data-action=next-chance]')
+  if(jump)jump.hidden=!!chance&&chances.length===1
+  root.querySelector('[data-chance]').innerHTML=chance?
+    `<p>You started this visit on ${chance.points} and left ${frames[i].you}.</p>${finishPanel(chance.points)}`:''
+  if(jump?.hidden&&delta===0)root.querySelector('[data-action=finish-start]')?.focus()
   root.dataset.index=i
   root.querySelector('[role=status]').textContent='Visit '+(i+1)+' of '+frames.length+' · '+replayLine(frames[i],root.dataset.rival)
   root.querySelector('[data-action=prior-visit]').textContent=i?'Previous':'Last visit'
@@ -1310,6 +1322,7 @@ game.onclick=e=>{
       save(started)
       break
     }
+    case 'next-chance':return seekVisit(e.target.closest('[data-replay]'),0)
     case 'prior-visit':return seekVisit(e.target.closest('[data-replay]'),-1)
     case 'next-visit':return seekVisit(e.target.closest('[data-replay]'),1)
     case 'hear-board':return hearBoard(m)
