@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -920,9 +920,19 @@ function visitLog(m){
   return `<details class="visit-log">
     <summary>Leg ${Number(m.wins[0])+Number(m.wins[1])+1} · Visit history (${rows.length})</summary>
     <small>Latest first · ${Number(m.start)} start</small>
-    ${rows.map(r=>`<div class="stop"><b>${r.player?'You':escape(m.name)}</b>
-      <span>${Number(r.points)} scored</span><i>${r.left===0?'Checked out':Number(r.left)+' left'}</i></div>`).join('')}
+    ${rows.map((r,i)=>`<div class="stop"><b>${r.player?'You':escape(m.name)}</b>
+      <span>${Number(r.points)} scored</span><i>${r.left===0?'Checked out':Number(r.left)+' left'}</i></div>
+      ${r.player&&!m.board.left.includes(0)?`<button type="button" data-action="edit-visit" data-index="${rows.length-i-1}">Edit visit ${rows.length-i}</button>`:''}`).join('')}
+    <div id="visit-edit"></div>
   </details>`
+}
+
+function editPreview(field){
+  const panel=field.parentElement
+  const result=visitEdit(state.match,Number(panel.dataset.index),field.value)
+  panel.querySelector('[role=status]').textContent=result.label
+  panel.querySelector('[data-action=apply-visit]').disabled=!result.match
+  return result.match
 }
 
 function draftNote(){
@@ -987,7 +997,8 @@ function visitFields(m,{total='',left}={}){
 
 function previewField(field){
   const form=field.form
-  game.querySelectorAll('[data-action=undo],[data-action=redo]').forEach(control=>{
+  game.querySelector('#visit-edit')?.replaceChildren()
+  game.querySelectorAll('[data-action=undo],[data-action=redo],[data-action=edit-visit]').forEach(control=>{
     control.disabled=field.name==='left'||!!field.value
   })
   form.querySelectorAll('[data-total],[data-action=enter-left]').forEach(b=>b.disabled=!!field.value)
@@ -1175,6 +1186,7 @@ function score(raw,zero=false){
   game.querySelector('input')?.focus()
 }
 game.oninput=e=>{
+  if(e.target.name==='replacement')return editPreview(e.target)
   if(['points','left'].includes(e.target.name))previewField(e.target)
   if(e.target.name==='hits'){
     const day=Number(e.target.closest('[data-day]').dataset.day)
@@ -1390,6 +1402,33 @@ game.onclick=e=>{
     case 'next-visit':return seekVisit(e.target.closest('[data-replay]'),1)
     case 'hear-board':return hearBoard(m)
     case 'zero':return score('0',true)
+    case 'edit-visit':{
+      const panel=game.querySelector('#visit-edit')
+      panel.dataset.index=e.target.dataset.index
+      panel.innerHTML=`<b>Edit visit ${Number(panel.dataset.index)+1} · ${Number(m.board.visits[panel.dataset.index])} scored</b>
+        <p>Later scores stay the same. Applying clears redo. Enter 0 for a bust.</p>
+        <input type="text" aria-label="New visit total" name="replacement" inputmode="numeric" maxlength="3" autocomplete="off">
+        <p role="status"></p><div class="actions">${button('apply-visit','Apply correction',true)}${button('cancel-edit','Cancel edit')}</div>`
+      const field=panel.querySelector('input')
+      editPreview(field)
+      field.focus()
+      return
+    }
+    case 'cancel-edit':{
+      const panel=game.querySelector('#visit-edit')
+      panel.replaceChildren()
+      game.querySelector('[data-index="'+panel.dataset.index+'"][data-action=edit-visit]')?.focus()
+      return
+    }
+    case 'apply-visit':{
+      if(game.querySelector('input[name=left]')||game.querySelector('input[name=points]')?.value)return
+      const match=editPreview(game.querySelector('[name=replacement]'))
+      if(match){
+        save(clearVisitDraft({...state,match:clearFinish(match)}))
+        game.querySelector('[name=points]')?.focus()
+      }
+      return
+    }
     case 'undo':
     case 'redo':{
       if(!m||game.querySelector('input[name=left]')||game.querySelector('input[name=points]')?.value)return

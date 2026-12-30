@@ -111,6 +111,28 @@ function priorTurn({visits,left},human){
   return {left:balances,visits:visits.slice(0,-2)}
 }
 
+// All later visits are non-negative net scores. Leaving at least two now
+// guarantees no earlier visit would have finished or busted after the edit.
+export function visitEdit(match,index,raw){
+  const {board,human}=match
+  if(match.paused||board.left.includes(0)||board.visits.length%2!==human||
+     !Number.isInteger(index)||index<0||index>=board.visits.length||index%2!==human)
+    return {label:'Only your scores in an active leg can be edited.'}
+  if(!/^[0-9]{1,3}$/.test(raw))return {label:'Enter a visit total from 0 to 180.'}
+  const old=board.visits[index],points=Number(raw)
+  if(old===points)return {label:'Enter a different score.'}
+  const left=board.left.slice()
+  left[human]+=old-points
+  if(left[human]<2)return {label:'Use Undo to replay a checkout or bust.'}
+  try{visit({left:[match.start],visits:[]},points,true)}
+  catch{return {label:'Enter a possible three-dart total.'}}
+  const visits=board.visits.slice()
+  visits[index]=points
+  const updated={...board,left,visits}
+  return {label:old+' → '+points+' · '+left[human]+' left',
+    match:{...match,board:updated,previous:priorTurn(updated,human)}}
+}
+
 export function correctionLine(match){
   const parts=[]
   function describe(label,before,after){

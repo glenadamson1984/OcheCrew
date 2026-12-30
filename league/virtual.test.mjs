@@ -251,3 +251,28 @@ test('repeated undo stops at the CPU opener and redo follows only the chosen bra
   assert.equal(canRedoVisit(loaded),false)
   assert.deepEqual(undoVisit(loaded),first)
 })
+
+import { visitEdit } from '../virtual-game.mjs'
+
+test('editing a net visit preserves later scores and rebuilds undo for either opener',()=>{
+  for(const human of [0,1]){
+    const start={human,start:301,average:40,board:human?{left:[241,301],visits:[60]}:{left:[301,301],visits:[]}}
+    const first=play(start,'100',()=>true,()=>0.5)
+    const game=play(first,'80',()=>true,()=>0.5)
+    const snapshot=JSON.stringify(game)
+    for(const input of ['','100','-4','179','1.2'])assert.ok(!visitEdit(game,human,input).match)
+    assert.ok(!visitEdit(game,1-human,'40').match)
+    assert.ok(!visitEdit({...game,paused:true},human,'40').match)
+    assert.ok(!visitEdit(play(game,'121'),human,'40').match)
+    const updated=visitEdit(game,human,'60').match
+    assert.equal(updated.board.left[human],161)
+    assert.equal(updated.board.left[1-human],game.board.left[1-human])
+    assert.deepEqual(updated.board.visits.slice(human+1),game.board.visits.slice(human+1))
+    assert.equal(undoVisit(updated).board.left[human],241)
+    assert.deepEqual(undoVisit(undoVisit(updated)).board,start.board)
+    const near=visitEdit(game,human+2,'140').match
+    for(const n of ['160','161','180'])assert.ok(!visitEdit(near,human,n).match)
+    assert.equal(visitEdit(near,human,'0').match.board.left[human],161)
+    assert.equal(JSON.stringify(game),snapshot)
+  }
+})
