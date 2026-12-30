@@ -36,7 +36,36 @@ test("career routes stay first and reachable singles take priority on alternativ
   assert.ok(finishOptions(121).includes("T20 → T7 → D20"));
 });
 
-import { chooseFinish, selectedFinish } from "../checkout-choice.mjs";
+import { chooseFinish, selectedFinish, singleFallback } from "../checkout-choice.mjs";
+
+test("first dart alternatives respect the selected target and two remaining darts", () => {
+  assert.equal(singleFallback(2, "D1"), "If you hit S1 first · Bust · Stay on 2");
+  assert.equal(singleFallback(50, "Bull"), "If you hit 25 first · 25 left · S1 → D12");
+  assert.equal(singleFallback(40, "D20"), "If you hit S20 first · 20 left · D10");
+  assert.equal(singleFallback(40, "S8 → D16"), "");
+  assert.equal(singleFallback(169, null), "");
+  for (let points = 2; points <= 170; points++) {
+    for (const route of finishOptions(points)) {
+      const first = route.split(" → ")[0];
+      const hint = singleFallback(points, route);
+      if (first.startsWith("S") || first === "25") {
+        assert.equal(hint, "");
+        continue;
+      }
+      const left = points - (first === "Bull" ? 25 : Number(first.slice(1)));
+      if (left === 1) continue;
+      const plan = hint.split(" · ").at(-1);
+      if (!checkout(left, 2)) assert.equal(plan, "No two-dart finish");
+      else {
+        const darts = plan.split(" → ");
+        assert.ok(darts.length <= 2);
+        assert.match(darts.at(-1), /^(D[0-9]+|Bull)$/);
+        assert.equal(darts.reduce((sum, dart) => sum + (dart === "Bull" ? 50 : dart === "25" ? 25 :
+          Number(dart.slice(1)) * { S: 1, D: 2, T: 3 }[dart[0]]), 0), left);
+      }
+    }
+  }
+});
 
 test("a choice is legal only for the same turn and never changes the board", () => {
   const m = { name: "Jo", human: 1, wins: [1, 0], board: { left: [200, 141], visits: [101,160,0] } };

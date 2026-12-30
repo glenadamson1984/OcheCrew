@@ -1,4 +1,4 @@
-import {visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
+import {singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
@@ -1009,7 +1009,13 @@ function visitFields(m,{total='',left}={}){
     ${calculating?'':`<button type="button" data-action="enter-left" ${total?'disabled':''}>Enter points left</button>`}`
 }
 
+function showFallback(){
+  const hint=game.querySelector('#single-fallback')
+  if(hint)hint.hidden=!hint.textContent||!!game.querySelector('input[name=left]')||!!game.querySelector('input[name=points]')?.value
+}
+
 function previewField(field){
+  showFallback()
   const form=field.form
   game.querySelector('#visit-edit')?.replaceChildren()
   game.querySelectorAll('[data-action=undo],[data-action=redo],[data-action=edit-visit]').forEach(control=>{
@@ -1039,6 +1045,7 @@ function matchView(m){
   const scoring=careerMode?scoringReminder(state):''
   const suggested=hint?.route??checkout(board.left[human])
   const route=selectedFinish(m,suggested)
+  const fallback=winner<0?singleFallback(board.left[human],route):''
   const options=winner<0?finishOptions(board.left[human],suggested):[]
   const players=['You',escape(m.name)]
   return `<section class="match panel">
@@ -1052,6 +1059,7 @@ function matchView(m){
       return `<div><b>${name}</b><strong>${Number(board.left[side])}</strong><p>Last ${escape(last??'—')}<br>${stats.average} / visit</p></div>`
     }).join('')}</div>
     <b id="turn-status" role="status">${winner>=0?(winner===human?'You win the leg!':players[1]+' wins the leg'):'Your throw'+(route?' · '+route:'')}</b>
+    ${route&&winner<0?`<p id="single-fallback" ${fallback?'':'hidden'}>${escape(fallback)}</p>`:''}
     ${scoring?'<p class="scoring-practice">'+escape(scoring)+'</p>':''}
     ${hint?.note?`<p class="checkout-practice" ${route!==suggested?'hidden':''}>${escape(hint.note)}</p>`:''}
     ${options.length>1?`<label>Checkout route · This visit only
@@ -1240,6 +1248,9 @@ game.onchange=e=>{
     stopBoard()
     persist({...state,match})
     game.querySelector('#turn-status').textContent='Your throw · '+e.target.value
+    const fallback=game.querySelector('#single-fallback')
+    fallback.textContent=singleFallback(m.board.left[m.human],e.target.value)
+    showFallback()
     const note=game.querySelector('.checkout-practice')
     if(note)note.hidden=e.target.value!==suggested
     return

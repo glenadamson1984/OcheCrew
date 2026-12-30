@@ -29,6 +29,28 @@ export function finishOptions(points, suggested = checkout(points)) {
   return routes;
 }
 
+// A hypothetical first dart only. Never add it to the recorded visit.
+export function singleFallback(points, route) {
+  const first = route?.split(" → ")[0];
+  if (!Number.isInteger(points) || !/^(Bull|[DT]([1-9]|1[0-9]|20))$/.test(first)) return "";
+  const hit = first === "Bull" ? 25 : Number(first.slice(1));
+  const left = points - hit;
+  const prefix = "If you hit " + (hit === 25 ? "25" : "S" + hit) + " first · ";
+  if (left === 1) return prefix + "Bust · Stay on " + points;
+  let next = checkout(left, 1);
+  // Prefer a single to set up a familiar double when possible.
+  if (!next) {
+    for (const end of [16, 20, 18, 12, 10, 8, 4, 2, 1]) {
+      const single = left - 2 * end;
+      if (single >= 1 && single <= 20) {
+        next = "S" + single + " → D" + end;
+        break;
+      }
+    }
+  }
+  return prefix + left + " left · " + (next || checkout(left, 2) || "No two-dart finish");
+}
+
 // Older clients can carry extra fields forward when the board changes.
 // Only display a choice that is still legal for this exact visit.
 function stamp(m) {
