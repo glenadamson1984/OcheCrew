@@ -1,5 +1,5 @@
 import {readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
-import {scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
@@ -859,6 +859,32 @@ function draftNote(){
   return ''
 }
 
+let boardSpeech
+function stopBoard(){
+  if(!boardSpeech)return
+  boardSpeech=null
+  speechSynthesis.cancel()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBoard()})
+window.addEventListener('pagehide',stopBoard)
+
+function hearBoard(m){
+  if(!m||document.hidden)return
+  const note=game.querySelector('#board-voice')
+  if(!note)return
+  const route=(careerMode?careerCheckout(state)?.route:null)??checkout(m.board.left[m.human])
+  note.textContent=''
+  try{
+    stopBoard()
+    const line=new SpeechSynthesisUtterance(boardCall(m,route))
+    boardSpeech=line
+    line.lang='en-GB'
+    line.onend=()=>{if(boardSpeech===line)boardSpeech=null}
+    line.onerror=()=>{if(boardSpeech===line)note.textContent='Speech unavailable. Check your device voice settings.'}
+    speechSynthesis.speak(line)
+  }catch{note.textContent='Speech unavailable. Check your device voice settings.'}
+}
+
 function matchView(m){
   const {board,human,wins}=m
   const winner=board.left.indexOf(0)
@@ -884,6 +910,7 @@ function matchView(m){
       <input type="text" name="points" value="${careerMode?escape(readVisitDraft(state).total||''):''}" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="0–180"></label>
       ${careerMode&&draftNote()?'<p id="draft-visit">'+escape(draftNote())+'</p>':''}
       <p role="alert"></p><div class="actions"><button class="primary">Score</button>${button('zero','Bust / 0')}</div></form>`}
+    ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('hear-board','Hear board')+'<span id="board-voice" role="status"></span>':''}
     ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     <div class="actions">${m.previous?button('undo','Undo visit'):''}${button('leave','Abandon match')}</div>
     ${visitLog(m)}
@@ -990,6 +1017,7 @@ for(const link of destinations.querySelectorAll('a')){
 }
 
 function render(){
+  stopBoard()
   game.querySelector('.guided')?.stopTrainingVoice?.()
   destinations.open=!mode&&!state.match&&!state.result
   game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):practice501?practiceView():leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
@@ -1199,6 +1227,7 @@ game.onclick=e=>{
       save(started)
       break
     }
+    case 'hear-board':return hearBoard(m)
     case 'zero':return score('0',true)
     case 'undo':return save(clearVisitDraft({...state,match:{...m,board:m.previous,previous:null}}))
     case 'accept':{

@@ -34,6 +34,19 @@ function spokenTarget(text){
     .replaceAll('20s','twenties').replaceAll('19s','nineteens')
 }
 
+// Leg wins are player-first, but board positions alternate with the throw.
+// Read only committed balances. The caller never interprets a typed draft.
+export function boardCall(match,route){
+  if(!match||match.paused)return ''
+  const {human,board,wins,name}=match
+  const left=board.left[human], rival=board.left[1-human]
+  if(left===0||rival===0)
+    return (left===0?'You checked out. ':name+' checked out. ')+'Review the leg before confirming.'
+  const legs='Legs. You '+wins[0]+'. '+name+' '+wins[1]+'. '
+  const scores=name+' has '+rival+' left. You have '+left+' left.'
+  return legs+scores+(route?' Suggested finish. '+spokenTarget(route)+'.':'')
+}
+
 // An explicit request for the rules or the current set's breakdown. Never
 // mix an earlier set, a manual total or an unplayed turn into this review.
 export function drillBrief(id,attempts){

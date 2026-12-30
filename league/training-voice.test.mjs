@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {drillBrief,updateAttempts,trainingCall,practiceDrills} from '../guided-drills.mjs'
+import {boardCall,drillBrief,updateAttempts,trainingCall,practiceDrills} from '../guided-drills.mjs'
 
 test('training calls use board language and advance only from logged marks',()=>{
   assert.match(trainingCall(0,[]),/41. Single 9. Then Double 16/)
@@ -35,4 +35,16 @@ test('spoken review recomputes each target after correction and switches back on
   assert.match(drillBrief(1,corrected),/4 out of ten. Double 20. 1 out of 2/)
   assert.match(drillBrief(4,corrected),/Outer single 20. 1 out of 2/)
   assert.match(drillBrief(4,updateAttempts(corrected,'undo')),/Turn 10. Outer single 12/)
+})
+
+test('board speech follows alternating throws, selected doubles and pending finishes',()=>{
+  const match={name:'Jo Lane',human:1,wins:[1,0],board:{left:[301,141]},draft:'180'}
+  const before=JSON.stringify(match)
+  const line=boardCall(match,'T17 → Bull → D20')
+  assert.equal(line,'Legs. You 1. Jo Lane 0. Jo Lane has 301 left. You have 141 left. Suggested finish. Treble 17. Then Bull. Then Double 20.')
+  assert.equal(JSON.stringify(match),before)
+  assert.equal(boardCall({...match,paused:true}),'')
+  assert.doesNotMatch(boardCall({...match,board:{left:[70,169]}},null),/finish/)
+  assert.match(boardCall({...match,board:{left:[70,0]}},'D20'),/^You checked out. Review/)
+  assert.match(boardCall({...match,board:{left:[0,40]}},'D20'),/^Jo Lane checked out. Review/)
 })
