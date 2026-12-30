@@ -68,3 +68,15 @@ test("checkout practice is three independent tries and undo restores the attempt
   assert.equal(start.attempts.length, 0);
   assert.equal(finishPractice(170).routes.length, 1);
 });
+
+import { checkoutPracticeCall } from "../guided-drills.mjs";
+
+test("checkout voice follows route, undo and the completed set", () => {
+  let set = finishPractice(141);
+  assert.equal(checkoutPracticeCall(set), "Try 1 of 3. You require 141. Treble 20. Then Treble 19. Then Double 12.");
+  for (const action of ["miss", "route", "hit", "route", "undo"]) set = practiseTurn(set, action);
+  assert.equal(checkoutPracticeCall(set), "Try 2 of 3. You require 141. Treble 17. Then Bull. Then Double 20.");
+  set = practiseTurn(practiseTurn(set, "hit"), "hit");
+  assert.equal(checkoutPracticeCall(set), "141 checkout. You made 2 out of 3.");
+  assert.match(checkoutPracticeCall(practiseTurn(set, "repeat")), /^Try 1 of 3/);
+});

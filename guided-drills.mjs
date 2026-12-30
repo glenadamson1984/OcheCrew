@@ -34,6 +34,12 @@ function spokenTarget(text){
     .replaceAll('20s','twenties').replaceAll('19s','nineteens')
 }
 
+export function checkoutPracticeCall({points,routes,index,attempts}){
+  if(attempts.length===3)
+    return points+' checkout. You made '+attempts.filter(a=>a.hit).length+' out of 3.'
+  return 'Try '+(attempts.length+1)+' of 3. You require '+points+'. '+spokenTarget(routes[index])+'.'
+}
+
 // Leg wins are player-first, but board positions alternate with the throw.
 // Read only committed balances. The caller never interprets a typed draft.
 export function boardCall(match,route){

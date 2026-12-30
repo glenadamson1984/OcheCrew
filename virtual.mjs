@@ -1,6 +1,6 @@
 import {finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
-import {boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
@@ -714,6 +714,12 @@ function finishPanel(points){
 function practiseFinish(target,action,touch){
   const root=target.closest('[data-finish]')
   if(!root)return
+  if(action==='hear'){
+    const set=practiceSets.get(root)
+    if(set)readCall(checkoutPracticeCall(set),root.querySelector('[data-practice-note]'))
+    return
+  }
+  stopBoard()
   const points=Number(root.dataset.finish)
   if(action==='end'){
     practiceSets.delete(root)
@@ -731,6 +737,7 @@ function practiseFinish(target,action,touch){
         <p><b>${escape(set.routes[set.index])}</b></p>
         ${set.routes.length>1?button('finish-route','Another route'):''}
         <div class="actions">${button('finish-hit','Checked out',true)}${button('finish-miss','Missed')}</div>`}
+      ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('finish-hear',done?'Hear result':'Hear route')+'<span data-practice-note role="status"></span>':''}
       ${set.attempts.length?button('finish-undo','Undo try'):''}
       ${button('finish-end','End practice')}`
   }
@@ -927,10 +934,15 @@ function hearBoard(m){
   const note=game.querySelector('#board-voice')
   if(!note)return
   const route=selectedFinish(m,(careerMode?careerCheckout(state)?.route:null)??checkout(m.board.left[m.human]))
+  readCall(boardCall(m,route),note)
+}
+
+function readCall(text,note){
+  if(!note||document.hidden)return
   note.textContent=''
   try{
     stopBoard()
-    const line=new SpeechSynthesisUtterance(boardCall(m,route))
+    const line=new SpeechSynthesisUtterance(text)
     boardSpeech=line
     line.lang='en-GB'
     line.onend=()=>{if(boardSpeech===line)boardSpeech=null}
