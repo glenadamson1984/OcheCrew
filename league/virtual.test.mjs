@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {practiceForm,practiceRival,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
+import {replayFrames,replayLine,practiceForm,practiceRival,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
 import {visit} from '../score.mjs'
 
 test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
@@ -171,3 +171,20 @@ test('scout breakdown uses the same three confirmed meetings as the weighted ave
   rivalSample(history,name).reverse()
   assert.equal(JSON.stringify(history),saved)
 })
+
+test("confirmed leg replay respects the throw, zero scores and final checkout after reload", () => {
+  const match = { career:false, name:"CPU", start:301, goal:2, average:40,
+    human:1, wins:[0,1], board:{left:[0,121],visits:[180,0,0,180,121]} };
+  const state = confirmQuick({match});
+  const leg = JSON.parse(JSON.stringify(state.quickHistory[0].legs[0]));
+  const before = JSON.stringify(leg);
+  const rows = replayFrames(301,leg);
+  assert.deepEqual(rows[0],{player:false,value:180,you:301,opponent:121});
+  assert.equal(replayLine(rows[1],"Jo"),"You scored 0 · You 301 · Jo 121");
+  assert.equal(replayLine(rows.at(-1),"Jo"),"Jo checked out 121 · You 121 · Jo 0");
+  assert.equal(JSON.stringify(leg),before);
+  for(const trace of [undefined,[],[180,0,0,180,120],[179,0,0,180,122],Array(257).fill(0)])
+    assert.deepEqual(replayFrames(301,{...leg,trace}),[]);
+  assert.deepEqual(replayFrames(301,{...leg,won:true}),[]);
+  assert.deepEqual(replayFrames(301,{...leg,points:181}),[]);
+});

@@ -174,6 +174,40 @@ export function legHistory({board,human}){
   return rows
 }
 
+// Net visit totals only. A recorded zero could be a miss or a bust.
+// Older summary-only legs have no reliable sequence to reconstruct.
+export function replayFrames(start,leg){
+  const trace=leg?.trace
+  if(![301,501].includes(start)||!Array.isArray(trace)||!trace.length||trace.length>256||
+      !Number.isInteger(leg.number)||leg.number<1)return []
+  const human=(leg.number-1)%2
+  const left=[start,start],frames=[]
+  let visits=0,points=0,high=0
+  for(const [i,value] of trace.entries()){
+    const side=i%2
+    const player=side===human
+    if(!Number.isInteger(value)||value<0||value>180)return []
+    // Validate the recorded score using the same double-out rules as live play.
+    try{
+      const after=visit({left:[left[side]],visits:[]},value,true)
+      if(after.visits[0]!==value)return []
+      left[side]=after.left[0]
+    }catch{return []}
+    if((left[side]===0)!==(i===trace.length-1))return []
+    if(player){visits++;points+=value;high=Math.max(high,value)}
+    frames.push({player,value,you:left[human],opponent:left[1-human]})
+  }
+  if(leg.won!==(left[human]===0)||trace.at(-1)!==leg.finish||
+      visits!==leg.visits||points!==leg.points||high!==leg.high)return []
+  return frames
+}
+
+export function replayLine(frame,rival){
+  const who=frame.player?'You':rival
+  const action=frame.you===0||frame.opponent===0?' checked out ':' scored '
+  return who+action+frame.value+' · You '+frame.you+' · '+rival+' '+frame.opponent
+}
+
 // Compact scorecards for standalone Quick Match only. Older saves may start mid-match.
 export function confirmQuick(state){
   const m=state.match
@@ -185,6 +219,7 @@ export function confirmQuick(state){
     number:m.wins[0]+m.wins[1]+1,
     won:board.left[human]===0,
     finish:board.visits.at(-1),
+    ...(board.visits.length<=256?{trace:board.visits.slice()}:{}),
     points:visits.reduce((total,n)=>total+n,0),
     visits:visits.length,
     high:visits.reduce((best,n)=>Math.max(best,n),0)

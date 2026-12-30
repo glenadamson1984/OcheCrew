@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion} from './score.mjs'
-import {rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -704,6 +704,25 @@ function openingCard(){
     ${state.hideTraining?'':button('direct','Skip to match')}
   </section>`
 }
+function legReplay(start,leg,rival='CPU'){
+  const frames=replayFrames(start,leg)
+  if(!frames.length)return ''
+  return `<details class="visit-log" data-replay="${escape(JSON.stringify(frames))}" data-rival="${escape(rival)}" data-index="0">
+    <summary>Replay leg ${leg.number}</summary>
+    <p role="status">Visit 1 of ${frames.length} · ${escape(replayLine(frames[0],rival))}</p>
+    <div class="actions">${button('prior-visit','Last visit')}${button('next-visit','Next visit',true)}</div>
+  </details>`
+}
+
+function seekVisit(root,delta){
+  const frames=JSON.parse(root.dataset.replay)
+  const i=(Number(root.dataset.index)+delta+frames.length)%frames.length
+  root.dataset.index=i
+  root.querySelector('[role=status]').textContent='Visit '+(i+1)+' of '+frames.length+' · '+replayLine(frames[i],root.dataset.rival)
+  root.querySelector('[data-action=prior-visit]').textContent=i?'Previous':'Last visit'
+  root.querySelector('[data-action=next-visit]').textContent=i===frames.length-1?'Restart':'Next visit'
+}
+
 function quickCard({start,goal,average,legs,wins,rival}){
   const visits=legs.reduce((sum,l)=>sum+l.visits,0)
   const points=legs.reduce((sum,l)=>sum+l.points,0)
@@ -712,7 +731,7 @@ function quickCard({start,goal,average,legs,wins,rival}){
   return `<div class="quick-card">
     <small>${Number(start)} · First to ${Number(goal)} · ${escape(rival||'CPU')} target ${Number(average)}</small>
     ${complete&&visits?`<p>Your scoring · ${(points/visits).toFixed(1)} per visit · Best ${best}</p>`:!complete?'<p>Earlier legs unavailable in this save.</p>':''}
-    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':escape(rival||'CPU')}</b>Checkout ${Number(l.finish)}</div>`).join('')}
+    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':escape(rival||'CPU')}</b>Checkout ${Number(l.finish)}</div>${legReplay(start,l,rival)}`).join('')}
   </div>`
 }
 
@@ -1244,6 +1263,8 @@ game.onclick=e=>{
       save(started)
       break
     }
+    case 'prior-visit':return seekVisit(e.target.closest('[data-replay]'),-1)
+    case 'next-visit':return seekVisit(e.target.closest('[data-replay]'),1)
     case 'hear-board':return hearBoard(m)
     case 'zero':return score('0',true)
     case 'undo':return save(clearVisitDraft({...state,match:{...clearFinish(m),board:m.previous,previous:null}}))
