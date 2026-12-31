@@ -132,3 +132,17 @@ export function repeatTotal({ board, human }) {
     return null;
   }
 }
+
+// A setup visit is advice only. Never pass this route to double-out validation.
+export function setupHint(points) {
+  if (!Number.isInteger(points) || points < 159 || points > 240 || checkout(points)) return "";
+  // After two treble twenties, prefer a familiar double, then a two-dart finish.
+  const singles = [points - 160, points - 152, points - 156, ...Array.from({ length: 20 }, (_, i) => 20 - i)];
+  for (const single of singles) {
+    if (single < 1 || single > 20) continue;
+    const left = points - 120 - single;
+    const next = checkout(left, 2);
+    if (next) return "Set up · T20 → T20 → S" + single + " leaves " + left + " · Next visit · " + next;
+  }
+  return "";
+}

@@ -1,4 +1,4 @@
-import { practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
+import { setupHint, practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
@@ -1087,7 +1087,7 @@ function matchView(m){
   const scoring=careerMode?scoringReminder(state):''
   const suggested=hint?.route??checkout(board.left[human])
   const route=selectedFinish(m,suggested)
-  const fallback=winner<0?singleFallback(board.left[human],route):''
+  const fallback=winner<0?(route?singleFallback(board.left[human],route):setupHint(board.left[human])):''
   const options=winner<0?finishOptions(board.left[human],suggested):[]
   const players=['You',escape(m.name)]
   return `<section class="match panel">
@@ -1101,7 +1101,7 @@ function matchView(m){
       return `<div><b>${name}</b><strong>${Number(board.left[side])}</strong><p>Last ${escape(last??'—')}<br>${stats.average} / visit</p></div>`
     }).join('')}</div>
     <b id="turn-status" role="status">${winner>=0?(winner===human?'You win the leg!':players[1]+' wins the leg'):'Your throw'+(route?' · '+route:'')}</b>
-    ${route&&winner<0?`<p id="single-fallback" ${fallback?'':'hidden'}>${escape(fallback)}</p>`:''}
+    ${(route||fallback)&&winner<0?`<p id="single-fallback" ${fallback?'':'hidden'}>${escape(fallback)}</p>`:''}
     ${scoring?'<p class="scoring-practice">'+escape(scoring)+'</p>':''}
     ${hint?.note?`<p class="checkout-practice" ${route!==suggested?'hidden':''}>${escape(hint.note)}</p>`:''}
     ${options.length>1?`<label>Checkout route · This visit only

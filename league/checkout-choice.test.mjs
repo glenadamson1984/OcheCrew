@@ -149,3 +149,23 @@ test("checkout practice wraps backwards and tracks each plan through undo and re
   assert.deepEqual(practiceHistory(practiseTurn(done, "repeat")), []);
   assert.deepEqual(practiceHistory(start), []);
 });
+
+import { setupHint } from "../checkout-choice.mjs";
+
+test("setup visits always leave a real one or two dart finish without replacing checkouts", () => {
+  for (let points = 0; points <= 501; points++) {
+    const hint = setupHint(points);
+    if (points < 159 || points > 240 || checkout(points)) {
+      assert.equal(hint, "");
+      continue;
+    }
+    const match = /^Set up · T20 → T20 → S(\d+) leaves (\d+) · Next visit · (.+)$/.exec(hint);
+    assert.ok(match, String(points));
+    const single = Number(match[1]);
+    assert.ok(single > 0 && single <= 20);
+    const left = points - 120 - single;
+    assert.equal(Number(match[2]), left);
+    assert.equal(match[3], checkout(left, 2));
+  }
+  assert.equal(setupHint(169), "Set up · T20 → T20 → S9 leaves 40 · Next visit · D20");
+});
