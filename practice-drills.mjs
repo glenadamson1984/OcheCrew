@@ -1,4 +1,4 @@
-import {guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
+import {guardNextTap,guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
 
 const key='ochecrew.practice.drills.v1'
 const panel=document.querySelector('#standalone')
@@ -39,6 +39,33 @@ function showProgress(record,progress){
     ${focus?`<p>Give <b>${focus}</b> a few extra turns. It had your lowest success rate over these sessions.</p>`:''}`
 }
 
+const restart=document.createElement('div')
+panel.querySelector('.guided').after(restart)
+
+function showRestart(record,confirming=false){
+  const count=record.attempts.length
+  restart.innerHTML=!count?'':confirming?
+    `<p role="status">Discard ${count} of 10 turns in this set? Saved scores and other drills stay unchanged.</p>
+     <button type="button" data-keep>Keep playing</button>
+     <button type="button" data-reset>Discard turns and restart</button>`:
+    '<button type="button">Restart set…</button>'
+  restart.onclick=e=>{
+    if(!e.target.matches('button:enabled')||data[active]!==record)return
+    if(confirming&&e.target.hasAttribute('data-reset')){
+      data[active]={...record,attempts:[]}
+      persist()
+      show()
+      const guideRoot=panel.querySelector('.guided')
+      if(e.detail)guardNextTap(guideRoot)
+      else guideRoot.querySelector('button').focus()
+      return
+    }
+    showRestart(record,!confirming)
+    if(e.detail)guardNextTap(restart)
+    else restart.querySelector('button').focus()
+  }
+}
+
 function show(){
   const drill=drills[active]
   const record=data[active]
@@ -49,8 +76,10 @@ function show(){
     'Complete a drill to set your first score.'
   const progress=targetProgress(active,record)
   showProgress(record,progress)
+  showRestart(record)
   guide(panel.querySelector('.guided'),active,record.attempts,attempts=>{
     record.attempts=attempts
+    showRestart(record)
     persist()
   },()=>{
     data[active]=savePractice(record)
