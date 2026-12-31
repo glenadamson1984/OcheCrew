@@ -1,6 +1,6 @@
 import { setupHint, practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {pausedPreview,isBustBalance,bustPrompt,balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
-import {checkoutPracticeCall,recoveryCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {checkoutPracticeCall,practiceDetailCall,recoveryCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
@@ -740,9 +740,11 @@ function finishPanel(points){
 function practiseFinish(target,action,touch){
   const root=target.closest('[data-finish]')
   if(!root)return
-  if(action==='hear'){
+  if(action==='hear'||action==='detail'){
     const set=practiceSets.get(root)
-    if(set)readCall(checkoutPracticeCall(set),root.querySelector('[data-practice-note]'))
+    if(!set)return
+    const line=action==='detail'?practiceDetailCall(set):checkoutPracticeCall(set)
+    if(line)readCall(line,root.querySelector('[data-practice-note]'))
     return
   }
   stopBoard()
@@ -765,7 +767,10 @@ function practiseFinish(target,action,touch){
         ${fallback?'<p>'+escape(fallback)+'</p>':''}
         ${set.routes.length>1?'<div class="actions">'+button('finish-back','Previous route')+button('finish-route','Another route')+'</div>':''}
         <div class="actions">${button('finish-hit','Checked out',true)}${button('finish-miss','Missed')}</div>`}
-      ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('finish-hear',done?'Hear result':'Hear route')+'<span data-practice-note role="status"></span>':''}
+      ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?
+        button('finish-hear',done?'Hear result':'Hear route')+
+        (done||fallback?button('finish-detail',done?'Hear all tries':'Hear recovery'):'')+
+        '<span data-practice-note role="status"></span>':''}
       ${practiceHistory(set).map(line=>`<p>${escape(line)}</p>`).join('')}
       ${set.attempts.length?button('finish-undo','Undo try'):''}
       ${button('finish-end','End practice')}`

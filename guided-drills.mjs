@@ -1,4 +1,4 @@
-import {setupHint,singleFallback} from './checkout-choice.mjs'
+import {setupHint,singleFallback,practiceHistory as checkoutHistory} from './checkout-choice.mjs'
 import {measuredSession,sessionScore,scoringPractice,checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
 
 const trebles=['T20','T19','T18']
@@ -55,6 +55,13 @@ function spokenTarget(text){
 export function recoveryCall(points,route){
   const hint=singleFallback(points,route)
   return hint?spokenTarget(hint).replace(' first. ', ' first, ')+'.':''
+}
+
+// Keep the short route and result calls separate from optional detail.
+export function practiceDetailCall(set){
+  if(set.attempts.length===3)
+    return checkoutHistory(set).map(line=>spokenTarget(line)+'.').join(' ')
+  return recoveryCall(set.points,set.routes[set.index])
 }
 
 export function checkoutPracticeCall({points,routes,index,attempts}){

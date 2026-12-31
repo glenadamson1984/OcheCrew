@@ -105,7 +105,7 @@ test("checkout practice is three independent tries and undo restores the attempt
   assert.equal(finishPractice(170).routes.length, 1);
 });
 
-import { checkoutPracticeCall } from "../guided-drills.mjs";
+import { checkoutPracticeCall, practiceDetailCall } from "../guided-drills.mjs";
 
 test("checkout voice follows route, undo and the completed set", () => {
   let set = finishPractice(141);
@@ -175,4 +175,18 @@ test("setup visits always leave a real one or two dart finish without replacing 
     assert.equal(match[3], checkout(left, 2));
   }
   assert.equal(setupHint(169), "Set up · T20 → T20 → S9 leaves 40 · Next visit · D20");
+});
+
+test("spoken practice detail follows route changes, completed tries, undo and repeat", () => {
+  let set = finishPractice(80);
+  const first = practiceDetailCall(set);
+  assert.match(first, /Single 20 first, 60 left/);
+  for (const action of ["miss", "route"]) set = practiseTurn(set, action);
+  assert.match(practiceDetailCall(set), /Single 16 first, 64 left/);
+  for (const action of ["hit", "back", "hit"]) set = practiseTurn(set, action);
+  assert.equal(practiceDetailCall(set), "Try 1. Missed. Plan Treble 20. Then Double 10. " +
+    "Try 2. Made. Plan Treble 16. Then Double 16. Try 3. Made. Plan Treble 20. Then Double 10.");
+  assert.equal(practiceDetailCall(practiseTurn(set, "undo")), first);
+  assert.equal(practiceDetailCall(practiseTurn(set, "repeat")), first);
+  assert.equal(practiceDetailCall(practiseTurn(finishPractice(40), "route")), "");
 });
