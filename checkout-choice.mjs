@@ -112,7 +112,7 @@ export function practiceLine({ points, attempts }) {
 export function visitShortcuts(remaining) {
   if (!Number.isInteger(remaining) || remaining < 2) return [];
   const finish = checkout(remaining);
-  const choices = [60, 100, 140, 180, 45, 41, 26, 20,
+  const choices = [60, 100, setupPlan(remaining)?.total, 140, 180, 45, 41, 26, 20,
     ...[32, 40, 16, 8, 4, 2].map(left => remaining - left)];
   const values = [...new Set(choices)].filter(n => n > 0 && n < remaining - 1);
   const result = values.slice(0, finish ? 3 : 4).sort((a, b) => a - b);
@@ -134,15 +134,22 @@ export function repeatTotal({ board, human }) {
 }
 
 // A setup visit is advice only. Never pass this route to double-out validation.
-export function setupHint(points) {
-  if (!Number.isInteger(points) || points < 159 || points > 240 || checkout(points)) return "";
+export function setupPlan(points) {
+  if (!Number.isInteger(points) || points < 159 || points > 240 || checkout(points)) return null;
   // After two treble twenties, prefer a familiar double, then a two-dart finish.
   const singles = [points - 160, points - 152, points - 156, ...Array.from({ length: 20 }, (_, i) => 20 - i)];
   for (const single of singles) {
     if (single < 1 || single > 20) continue;
     const left = points - 120 - single;
     const next = checkout(left, 2);
-    if (next) return "Set up · T20 → T20 → S" + single + " leaves " + left + " · Next visit · " + next;
+    if (next) return { single, total: 120 + single, left, next };
   }
-  return "";
+  return null;
+}
+
+export function setupHint(points) {
+  const plan = setupPlan(points);
+  if (!plan) return "";
+  const { single, left, next } = plan;
+  return "Set up · T20 → T20 → S" + single + " leaves " + left + " · Next visit · " + next;
 }

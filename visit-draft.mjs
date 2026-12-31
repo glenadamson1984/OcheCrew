@@ -1,3 +1,4 @@
+import { setupPlan } from "./checkout-choice.mjs";
 import { previewVisit } from "./score.mjs";
 
 // The same opening board can recur in different legs and fixtures.
@@ -79,7 +80,10 @@ export function balanceDraft(board, input) {
 export function balanceShortcuts(board) {
   const before = board.left[board.visits.length % 2];
   const choices = [];
-  for (const left of [40, 32, 16, 50, 20, 8, 4, 2]) {
+  const setup = setupPlan(before);
+  const targets = [40, 32, 16, 50, 20, 8, 4, 2];
+  if (setup) targets.unshift(setup.left);
+  for (const left of new Set(targets)) {
     if (left >= before || before - left > 180) continue;
     try {
       balanceDraft(board, String(left));

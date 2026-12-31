@@ -33,8 +33,26 @@ test('balance shortcuts are legal leaves for the active player and keep the boar
   assert.equal(balanceDraft(board,'32').total,'89')
   assert.deepEqual(board,{left:[501,121],visits:[0]})
   const leaves=n=>balanceShortcuts({left:[n,501],visits:[]})
-  assert.deepEqual(leaves(230),[50])
-  assert.deepEqual(leaves(229),[]) // 179 is impossible
+  assert.deepEqual(leaves(230),[50,90])
+  assert.deepEqual(leaves(229),[89]) // 179 is impossible
   assert.deepEqual(leaves(16),[2,4,8])
   assert.deepEqual(leaves(2),[])
 })
+
+import { setupPlan, visitShortcuts } from "../checkout-choice.mjs";
+
+test("both entry modes offer the same setup without changing the board", () => {
+  assert.ok(visitShortcuts(169).includes(129));
+  for (let n = 159; n <= 240; n++) {
+    const plan = setupPlan(n);
+    if (!plan) continue;
+    const board = { left: [301, n], visits: [0] };
+    const leaves = balanceShortcuts(board);
+    assert.ok(leaves.includes(plan.left));
+    assert.equal(new Set(leaves).size, leaves.length);
+    assert.ok(leaves.length <= 4);
+    assert.ok(visitShortcuts(n).includes(plan.total));
+    assert.equal(balanceDraft(board, String(plan.left)).total, String(plan.total));
+    assert.deepEqual(board, { left: [301, n], visits: [0] });
+  }
+});
