@@ -10,6 +10,10 @@ export const practiceDrills=[...drills,{
   instructions:'Aim at one spot in the wide single bed between the treble and double rings. Throw three darts per turn, twice at each number. Count one success when at least two land in the named bed.',
   targets:[20,19,18,16,12].map(n=>'Outer single '+n),
   hit:'2 or 3 in',miss:'0 or 1 in'
+},{
+  name:'Bull finishes',
+  instructions:'Try each total twice. Use up to three darts per turn. Mark Hit only if you reach exactly zero on the inner bull worth 50. The outer ring scores 25. You can change route after a miss.',
+  targets:['50 · Bull','61 · S11 → Bull','70 · S20 → Bull','95 · T15 → Bull','110 · T20 → Bull']
 }]
 
 // Keep existing scores and unfinished sets when a new drill is appended.

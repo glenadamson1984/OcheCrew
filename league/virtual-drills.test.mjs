@@ -362,3 +362,19 @@ test('correct a draft in place without losing later attempts or awarding a sessi
   const state={plan:[{day:3,id:0,attempts:revised}]}
   for(const action of ['done','skip'])assert.deepEqual(scores(resolveTraining(state,3,action),0),[])
 })
+
+import { trainingCall as bullCall, practiceRecords as bullRecords } from "../guided-drills.mjs";
+
+test("bull finishes preserve five older drills and group two turns per checkout", () => {
+  const data = bullRecords().slice(0, 5);
+  data[4] = { scores: [8], attempts: [false, true] };
+  const records = bullRecords({ data });
+  assert.deepEqual(records.slice(0, 5), data);
+  assert.deepEqual(records[5], { scores: [], attempts: [] });
+  const attempts = [true, false, false, false, true, true, true, false, false, true];
+  const plans = ["50 · Bull", "61 · S11 → Bull", "70 · S20 → Bull", "95 · T15 → Bull", "110 · T20 → Bull"];
+  attempts.forEach((_, i) => assert.equal(drillStep(5, attempts.slice(0, i)), plans[Math.floor(i / 2)]));
+  assert.match(bullCall(5, attempts.slice(0, 8)), /110\. Treble 20\. Then Bull/);
+  const progress = targetProgress(5, { sets: [attempts] });
+  assert.deepEqual(progress.targets.map(t => t.latest), [1, 0, 2, 1, 1]);
+});
