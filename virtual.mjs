@@ -791,6 +791,8 @@ function legReplay(start,leg,rival='CPU'){
   </details>`
 }
 
+// Keep unsaved practice local to each replay and visit, even on repeated scores.
+const replayPractice=new WeakMap()
 function seekVisit(root,delta){
   const frames=JSON.parse(root.dataset.replay)
   const chances=unfinishedChances(frames)
@@ -801,8 +803,20 @@ function seekVisit(root,delta){
   const chance=chances.find(c=>c.index===i)
   const jump=root.querySelector('[data-action=next-chance]')
   if(jump)jump.hidden=!!chance&&chances.length===1
-  root.querySelector('[data-chance]').innerHTML=chance?
-    `<p>You started this visit on ${chance.points} and left ${frames[i].you}.</p>${finishPanel(chance.points)}`:''
+  const slot=root.querySelector('[data-chance]')
+  const panels=replayPractice.get(root)??new Map()
+  replayPractice.set(root,panels)
+  const previous=slot.querySelector('[data-finish]')
+  if(previous&&practiceSets.has(previous))panels.set(current,previous)
+  else panels.delete(current)
+  slot.replaceChildren()
+  if(chance){
+    const note=document.createElement('p')
+    note.textContent=`You started this visit on ${chance.points} and left ${frames[i].you}.`
+    slot.append(note)
+    if(panels.has(i))slot.append(panels.get(i))
+    else slot.insertAdjacentHTML('beforeend',finishPanel(chance.points))
+  }
   if(jump?.hidden&&delta===0)root.querySelector('[data-action=finish-start]')?.focus()
   root.dataset.index=i
   root.querySelector('[role=status]').textContent='Visit '+(i+1)+' of '+frames.length+' · '+replayLine(frames[i],root.dataset.rival)
