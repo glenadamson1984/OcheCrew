@@ -363,18 +363,18 @@ test('correct a draft in place without losing later attempts or awarding a sessi
   for(const action of ['done','skip'])assert.deepEqual(scores(resolveTraining(state,3,action),0),[])
 })
 
-import { trainingCall as bullCall, practiceRecords as bullRecords } from "../guided-drills.mjs";
+import { trainingCall } from "../guided-drills.mjs";
 
 test("bull finishes preserve five older drills and group two turns per checkout", () => {
-  const data = bullRecords().slice(0, 5);
+  const data = practiceRecords().slice(0, 5);
   data[4] = { scores: [8], attempts: [false, true] };
-  const records = bullRecords({ data });
+  const records = practiceRecords({ data });
   assert.deepEqual(records.slice(0, 5), data);
   assert.deepEqual(records[5], { scores: [], attempts: [] });
   const attempts = [true, false, false, false, true, true, true, false, false, true];
   const plans = ["50 · Bull", "61 · S11 → Bull", "70 · S20 → Bull", "95 · T15 → Bull", "110 · T20 → Bull"];
   attempts.forEach((_, i) => assert.equal(drillStep(5, attempts.slice(0, i)), plans[Math.floor(i / 2)]));
-  assert.match(bullCall(5, attempts.slice(0, 8)), /110\. Treble 20\. Then Bull/);
+  assert.match(trainingCall(5, attempts.slice(0, 8)), /110\. Treble 20\. Then Bull/);
   const progress = targetProgress(5, { sets: [attempts] });
   assert.deepEqual(progress.targets.map(t => t.latest), [1, 0, 2, 1, 1]);
 });
@@ -395,4 +395,21 @@ test("review the last five complete practice sets without mixing in totals or dr
   assert.deepEqual(savedTurns(5, { scores: [9] }), []);
   assert.deepEqual(savedTurns(5, { sets: {} }), []);
   assert.equal(JSON.stringify(record), before);
+});
+
+test("inside double recovery halves the double after a single and keeps older drafts", () => {
+  const data = practiceRecords().slice(0, 6);
+  data[5] = { scores: [7], attempts: [true] };
+  const records = practiceRecords({ data });
+  assert.deepEqual(records.slice(0, 6), data);
+  assert.deepEqual(records[6], { scores: [], attempts: [] });
+  const attempts = [];
+  for (const n of [20, 16, 12, 8, 4]) {
+    for (const hit of [true, false]) {
+      assert.equal(drillStep(6, attempts), `${2*n} · S${n} → D${n/2}`);
+      assert.ok(trainingCall(6, attempts).endsWith(`${2*n}. Single ${n}. Then Double ${n/2}.`));
+      attempts.push(hit);
+    }
+  }
+  assert.deepEqual(targetProgress(6, { sets: [attempts] }).targets.map(t => t.latest), [1, 1, 1, 1, 1]);
 });

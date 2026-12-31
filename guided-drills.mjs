@@ -15,6 +15,10 @@ export const practiceDrills=[...drills,{
   name:'Bull finishes',
   instructions:'Try each total twice. Use up to three darts per turn. Mark Hit only if you reach exactly zero on the inner bull worth 50. The outer ring scores 25. You can change route after a miss.',
   targets:['50 · Bull','61 · S11 → Bull','70 · S20 → Bull','95 · T15 → Bull','110 · T20 → Bull']
+},{
+  name:'Inside double recovery',
+  instructions:'Practise switching after an inside miss. With two darts, hit the named single on purpose, then the new double. Mark Hit only if both land in order. Try each pair twice.',
+  targets:[20,16,12,8,4].map(n=>2*n+' · S'+n+' → D'+n/2)
 }]
 
 // Keep existing scores and unfinished sets when a new drill is appended.
