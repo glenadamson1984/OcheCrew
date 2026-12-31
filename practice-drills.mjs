@@ -1,4 +1,4 @@
-import {guardNextTap,guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
+import {practiceHistory,guardNextTap,guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
 
 const key='ochecrew.practice.drills.v1'
 const panel=document.querySelector('#standalone')
@@ -36,7 +36,12 @@ function showProgress(record,progress){
       <span>${t.total}/${t.attempts*count} total</span>
       <small>Latest · ${t.latest}/${t.attempts}${t.change===null?'':t.change===0?' · Same as last time':' · '+Math.abs(t.change)+(t.change>0?' more':' fewer')+' than last time'}</small>
     </div>`).join('')}
-    ${focus?`<p>Give <b>${focus}</b> a few extra turns. It had your lowest success rate over these sessions.</p>`:''}`
+    ${focus?`<p>Give <b>${focus}</b> a few extra turns. It had your lowest success rate over these sessions.</p>`:''}
+    <h3>Review saved turns · Newest first</h3>
+    ${practiceHistory(active,record).map(({title,turns})=>`<details>
+      <summary>${title}</summary>
+      ${turns.map(line=>`<p>${line}</p>`).join('')}
+    </details>`).join('')}`
 }
 
 const restart=document.createElement('div')

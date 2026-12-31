@@ -378,3 +378,21 @@ test("bull finishes preserve five older drills and group two turns per checkout"
   const progress = targetProgress(5, { sets: [attempts] });
   assert.deepEqual(progress.targets.map(t => t.latest), [1, 0, 2, 1, 1]);
 });
+
+import { practiceHistory as savedTurns } from "../guided-drills.mjs";
+
+test("review the last five complete practice sets without mixing in totals or drafts", () => {
+  const sets = Array.from({ length: 6 }, (_, n) => Array.from({ length: 10 }, (_, i) => i < n));
+  const record = { sets: [...sets, [true], Array(10).fill(1)], scores: [9], attempts: sets[0] };
+  const before = JSON.stringify(record);
+  const history = savedTurns(5, record);
+  assert.equal(history.length, 5);
+  assert.equal(history[0].title, "Latest detailed set · 5/10");
+  assert.equal(history[0].turns[4], "5 · 70 · S20 → Bull · Hit");
+  assert.equal(history[4].turns[1], "2 · 50 · Bull · Miss");
+  assert.match(savedTurns(2, record)[0].turns[5], /19s · Under 60$/);
+  assert.match(savedTurns(4, record)[0].turns[0], /Outer single 20 · 2 or 3 in$/);
+  assert.deepEqual(savedTurns(5, { scores: [9] }), []);
+  assert.deepEqual(savedTurns(5, { sets: {} }), []);
+  assert.equal(JSON.stringify(record), before);
+});

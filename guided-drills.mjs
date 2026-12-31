@@ -232,11 +232,25 @@ export function savePractice(record){
   const score=sessionScore(record.attempts)
   if(score===null)return record
   return {...record,scores:[...record.scores,score],attempts:[],
-    sets:[...(record.sets||[]),record.attempts.slice()].slice(-5)}
+    sets:[...detailedSets(record),record.attempts.slice()].slice(-5)}
+}
+
+function detailedSets(record){
+  if(!Array.isArray(record.sets))return []
+  return record.sets.filter(set=>Array.isArray(set)&&sessionScore(set)!==null).slice(-5)
+}
+
+// Read only completed throws. Older totals and the current draft have no rows here.
+export function practiceHistory(id,record){
+  const {hit=id===2?'60 or more':'Hit',miss=id===2?'Under 60':'Miss'}=practiceDrills[id]
+  return detailedSets(record).reverse().map((set,i)=>({
+    title:(i===0?'Latest detailed set':'Earlier set '+i)+' · '+sessionScore(set)+'/10',
+    turns:set.map((mark,n)=>(n+1)+' · '+drillStep(id,set.slice(0,n))+' · '+(mark?hit:miss))
+  }))
 }
 
 export function targetProgress(id,record){
-  const sets=(record.sets||[]).filter(set=>Array.isArray(set)&&sessionScore(set)!==null).slice(-5)
+  const sets=detailedSets(record)
   if(!sets.length)return null
   const size=id===2?5:2
   const groups=id===3?sizes:Array(10/size).fill(size)
