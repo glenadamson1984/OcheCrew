@@ -1,5 +1,5 @@
 import { setupHint, practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
-import {isBustBalance,bustPrompt,balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
+import {pausedPreview,isBustBalance,bustPrompt,balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
@@ -630,10 +630,12 @@ function finances(){
     <small>Mick · Local options</small>
     <b>${escape(advice)}</b>
     ${button('pub',state.parkedPub?'Resume the Lantern · '+Number(state.parkedPub.board.left[state.parkedPub.human])+' left':'Play the Lantern · Free')}
+    ${draftNote(state.parkedPub)}
     ${visitLog(state.parkedPub)}
     <p>One leg of 301 against Jo Lane (30 average). Win ${euros(pubPrize)} without risking your balance.</p>
     ${localScout('lantern')}
     ${available?`${button('local',state.parkedLocal?'Resume '+local.title+' · Entry paid':local.title+' · '+euros(local.fee))}
+    ${draftNote(state.parkedLocal)}
     ${visitLog(state.parkedLocal)}
     <p>One leg of 501 against ${local.name} (${local.average} average). Win ${euros(local.prize)} for a net gain of ${euros(local.prize-local.fee)}. Lose and the ${euros(local.fee)} fee is gone.</p>
     ${risk?'<b>This fee would leave you short of your next tour entry.</b>':''}`:''}
@@ -936,7 +938,7 @@ function home(){
     ${state.match?`<p>Paused · Legs ${escape(state.match.wins.join('–'))} · First to ${Number(state.match.goal)}<br>
     You have ${Number(state.match.board.left[state.match.human])} left. ${escape(state.match.name)} has ${Number(state.match.board.left[1-state.match.human])} left.
     ${state.match.board.left.includes(0)?'Resume to review the finish.':'Your throw when you resume.'}</p>
-    ${draftNote()?'<p>'+escape(draftNote())+'</p>':''}
+    ${draftNote(state.match,readVisitDraft(state))}
     ${button('resume','Resume match',true)}
     ${visitLog(state.match)}
     ${routeView()}
@@ -987,11 +989,9 @@ function editPreview(field){
   return result.match
 }
 
-function draftNote(){
-  const {total,left}=readVisitDraft(state)
-  if(total)return 'Unsubmitted visit · '+total+' points'
-  if(left)return 'Unsubmitted points left · '+left
-  return ''
+function draftNote(match,entry){
+  const note=pausedPreview(match,entry)
+  return note?'<p>'+escape(note)+'</p>':''
 }
 
 let boardSpeech

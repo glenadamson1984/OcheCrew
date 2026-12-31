@@ -107,3 +107,21 @@ export function balanceShortcuts(board) {
   }
   return choices.sort((a, b) => a - b);
 }
+
+// A paused entry is a preview only. Never apply the patch or play a CPU turn.
+export function pausedPreview(match, entry = { total: match?.draft, left: match?.leftDraft }) {
+  if (!match || match.board.left.includes(0)) return "";
+  const { total, left } = entry;
+  const byLeft = left != null;
+  const value = byLeft ? left : total;
+  if (byLeft && value === "") return "Points left · No digits yet";
+  if (typeof value !== "string" || !/^[0-9]{1,3}$/.test(value)) return "";
+  const prefix = "Unsubmitted · " + value + (byLeft ? " left" : " points");
+  if (byLeft && isBustBalance(value)) return prefix + " · Bust · Resume to confirm";
+  try {
+    if (byLeft) return "Unsubmitted · " + balanceDraft(match.board, value).label;
+    return prefix + " · " + previewVisit(match.board, value).label;
+  } catch (error) {
+    return prefix + " · Check entry · " + error.message;
+  }
+}

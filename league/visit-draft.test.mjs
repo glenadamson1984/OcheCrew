@@ -67,3 +67,20 @@ test("only a balance of one offers a bust when filling a visit", () => {
   assert.equal(bustPrompt("129", 169).label, "Replace 129 with zero? You stay on 169.");
   assert.match(bustPrompt("", 169, "0").label, /Discard 0 left/);
 });
+
+import { pausedPreview } from "../visit-draft.mjs";
+
+test("paused previews follow the thrower, distinguish zero left and never play a visit", () => {
+  const match = { board: { left: [301, 169], visits: [0] }, draft: "129" };
+  const before = JSON.stringify(match);
+  assert.match(pausedPreview(match), /129 points · 40 left · Next checkout D20/);
+  assert.match(pausedPreview(match, { left: "40" }), /129 scored · 40 left/);
+  assert.match(pausedPreview(match, { total: "0" }), /0 points · 169 left/);
+  assert.match(pausedPreview(match, { left: "01" }), /Bust · Resume to confirm/);
+  assert.match(pausedPreview(match, { left: "0" }), /Check entry/);
+  assert.match(pausedPreview(match, { total: "180" }), /Bust scores 0/);
+  assert.match(pausedPreview({ board: { left: [40, 200], visits: [] }, leftDraft: "0" }), /40 checkout/);
+  assert.equal(pausedPreview(match, {}), "");
+  assert.equal(pausedPreview({ board: { left: [0, 200] }, draft: "40" }), "");
+  assert.equal(JSON.stringify(match), before);
+});
