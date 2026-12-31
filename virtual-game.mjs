@@ -108,7 +108,35 @@ export function readStandalone(raw,mode){
     (mode==='league'&&(s.fixtures||m)&&(!players||!s.results||!Array.isArray(s.fixtures)))||
     (!m&&!s.result&&!s.size&&!s.fixtures&&!s.quickHistory&&![301,501].includes(s.start)))
     throw Error('Unreadable game save')
+  // Reconstruct only from complete, legal traces. Never persist during load.
+  if(m&&[301,501].includes(m.start)){
+    const previous=previousFromTrace(m)
+    if(previous||m.previous!=null)m.previous=previous
+  }
   return s
+}
+
+function previousFromTrace({start,human,board}){
+  const {visits,left}=board
+  const balances=[start,start]
+  for(let i=0;i<visits.length;i++){
+    const side=i%2
+    const points=visits[i]
+    if(balances.includes(0))return null
+    try{
+      const turn=visit({left:[balances[side]],visits:[]},points,true)
+      if(turn.visits[0]!==points)return null
+      balances[side]=turn.left[0]
+    }catch{return null}
+  }
+  if(!balances.every((n,i)=>n===left[i]))return null
+  // A player checkout has no CPU response to unwind.
+  if(left[human]===0){
+    if(visits.length%2===human)return null
+    balances[human]=visits.at(-1)
+    return {left:balances,visits:visits.slice(0,-1)}
+  }
+  return priorTurn(board,human)
 }
 
 export function nextLeg(match,random=Math.random){

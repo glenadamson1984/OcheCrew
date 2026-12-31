@@ -344,3 +344,33 @@ test("standalone recovery distinguishes missing games from unreadable progress",
   } };
   assert.deepEqual(readStandalone(JSON.stringify(saved), "quick"), saved);
 });
+
+
+test('restore undo from validated visits without inventing a CPU reply',()=>{
+  for(const human of [0,1]){
+    const opening=human?[60]:[]
+    const load=(visits,remaining,other,previous)=>{
+      const left=human?[other,remaining]:[remaining,other]
+      const match={start:301,human,wins:[human,0],previous,board:{left,visits:[...opening,...visits]}}
+      return readStandalone(JSON.stringify({match,results:[]}), 'quick').match
+    }
+    const cpu=human?241:301
+    for(const previous of [undefined,{}, {left:[2,2],visits:[]}]){
+      const active=load([0,40],301,cpu-40,previous)
+      const back=undoVisit(active)
+      assert.deepEqual(back.board.visits,opening)
+      assert.equal(back.board.left[1-human],cpu)
+      assert.deepEqual(redoVisit(back).board,active.board)
+      const won=load([180,60,121],0,cpu-60,previous)
+      const before=undoVisit(won)
+      assert.equal(before.board.left[human],121)
+      assert.deepEqual(before.board.visits,[...opening,180,60])
+      assert.deepEqual(redoVisit(before).board,won.board)
+    }
+    assert.ok(!load([179,60],122,cpu-60,{}).previous)
+    assert.ok(!load([60,40],240,cpu-40,{}).previous)
+    assert.ok(!load([100],201,cpu,{}).previous)
+    const lost=load([60,180,60,cpu-180],181,0)
+    assert.deepEqual(undoVisit(lost).board.visits,[...opening,60,180])
+  }
+})
