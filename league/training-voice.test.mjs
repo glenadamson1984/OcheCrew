@@ -48,3 +48,16 @@ test('board speech follows alternating throws, selected doubles and pending fini
   assert.match(boardCall({...match,board:{left:[70,0]}},'D20'),/^You checked out. Review/)
   assert.match(boardCall({...match,board:{left:[0,40]}},'D20'),/^Jo Lane checked out. Review/)
 })
+
+test("Hear board distinguishes a setup from a checkout and ignores typed scores", () => {
+  for (const human of [0, 1]) {
+    const match = { human, wins: [1, 2], name: "Jo Lane", draft: "129",
+      board: { left: human ? [285, 169] : [169, 285] } };
+    const line = boardCall(match, null);
+    assert.ok(line.endsWith("You have 169 left. Set up. Treble 20. Then Treble 20. Then Single 9 leaves 40. Next visit. Double 20."));
+    assert.doesNotMatch(line, /129|Suggested finish|→/);
+    assert.equal(boardCall({ ...match, paused: true }, null), "");
+    assert.doesNotMatch(boardCall({ ...match, board: { left: [301, 301] } }, null), /Set up/);
+    assert.doesNotMatch(boardCall({ ...match, board: { left: [0, 169] } }, null), /Set up/);
+  }
+});

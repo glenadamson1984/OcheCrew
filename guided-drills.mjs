@@ -1,3 +1,4 @@
+import {setupHint} from './checkout-choice.mjs'
 import {measuredSession,sessionScore,scoringPractice,checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
 
 const trebles=['T20','T19','T18']
@@ -54,7 +55,9 @@ export function boardCall(match,route){
     return (left===0?'You checked out. ':name+' checked out. ')+'Review the leg before confirming.'
   const legs='Legs. You '+wins[0]+'. '+name+' '+wins[1]+'. '
   const scores=name+' has '+rival+' left. You have '+left+' left.'
-  return legs+scores+(route?' Suggested finish. '+spokenTarget(route)+'.':'')
+  if(route)return legs+scores+' Suggested finish. '+spokenTarget(route)+'.'
+  const setup=setupHint(left)
+  return legs+scores+(setup?' '+spokenTarget(setup)+'.':'')
 }
 
 // An explicit request for the rules or the current set's breakdown. Never
