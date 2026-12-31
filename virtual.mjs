@@ -1,5 +1,5 @@
 import { setupHint, practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
-import {balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
+import {isBustBalance,bustPrompt,balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
@@ -1047,7 +1047,7 @@ function visitFields(m,{total='',left}={}){
     ${visitButtons(m,!!value,calculating)}
     <p role="status" id="visit-preview"></p><p role="alert"></p>
     <div class="actions"><button class="primary">${calculating?'Fill total':'Score'}</button>
-      ${calculating?button('cancel-left','Cancel'):button('zero','Bust / 0')}</div>
+      ${button('zero','Bust / 0')}${calculating?button('cancel-left','Cancel'):''}</div>
     ${calculating?'':`<button type="button" data-action="enter-left" ${total?'disabled':''}>Enter points left</button>`}`
 }
 
@@ -1069,7 +1069,7 @@ function previewField(field){
   const calculating=field.name==='left'
   try{
     note.textContent=field.value?(calculating?balanceDraft:previewVisit)(state.match.board,field.value).label:
-      calculating?'Fill total prepares the score for review. Cancel to record a bust.':''
+      calculating?'Fill total prepares the score for review. Use Bust / 0 for a bust.':''
   }catch(error){note.textContent=error.message}
 }
 
@@ -1252,10 +1252,19 @@ function render(){
   }
 }
 function score(raw,zero=false){
-  const field=game.querySelector('input')
+  const field=game.querySelector('.match form input')
+  if(zero){
+    const m=state.match
+    const balance=field.name==='left'?field.value:null
+    const prompt=bustPrompt(balance===null?field.value:'',m.board.left[m.human],balance)
+    if(!confirm(prompt.label)){
+      field.focus()
+      return
+    }
+  }
   try{
     const match=play(state.match,raw,draft=>{
-      const question=visitQuestion(state.match.board,draft,field.value,zero)
+      const question=visitQuestion(state.match.board,draft,field.value)
       return !question||confirm(question)
     })
     if(match!==state.match)save(clearVisitDraft({...state,match:clearFinish(match)}))
@@ -1355,6 +1364,7 @@ game.onsubmit=e=>{
   if(e.target.id==='drill')return advance(e.target,'log',e.target.elements.hits.valueAsNumber)
   const left=e.target.elements.left
   if(left){
+    if(isBustBalance(left.value))return score('0',true)
     try{changeEntry(e.target,balanceDraft(state.match.board,left.value));guardNextTap(e.target)}
     catch(error){e.target.querySelector('[role=alert]').textContent=error.message}
     return

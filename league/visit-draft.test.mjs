@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pauseFixture,pubMatch,withBudget} from '../virtual-budget.mjs'
-import {balanceShortcuts,balanceDraft,readVisitDraft,pauseWithDraft,resumeParked,clearVisitDraft} from '../visit-draft.mjs'
+import {isBustBalance,bustPrompt,balanceShortcuts,balanceDraft,readVisitDraft,pauseWithDraft,resumeParked,clearVisitDraft} from '../visit-draft.mjs'
 
 test('parked pub draft is independent of a subsequent career score',()=>{
   const s=pubMatch(withBudget({season:1,results:[],round:0,match:null}))
@@ -55,4 +55,15 @@ test("both entry modes offer the same setup without changing the board", () => {
     assert.equal(balanceDraft(board, String(plan.left)).total, String(plan.total));
     assert.deepEqual(board, { left: [301, n], visits: [0] });
   }
+});
+
+test("only a balance of one offers a bust when filling a visit", () => {
+  for (const value of ["1", "01", "001"]) {
+    assert.equal(isBustBalance(value), true);
+    assert.equal(bustPrompt("", 169, value).label, "One left is a bust. Record zero and stay on 169?");
+  }
+  for (const value of [null, "", "0", "10", "0001", "1.", " 1", "1e0"])
+    assert.equal(isBustBalance(value), false);
+  assert.equal(bustPrompt("129", 169).label, "Replace 129 with zero? You stay on 169.");
+  assert.match(bustPrompt("", 169, "0").label, /Discard 0 left/);
 });

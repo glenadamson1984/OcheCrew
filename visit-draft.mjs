@@ -64,6 +64,18 @@ export function resumeParked(s) {
   return writeVisitDraft(s, s.match?.draft, s.match?.leftDraft);
 }
 
+export function isBustBalance(value) {
+  return typeof value === "string" && /^0{0,2}1$/.test(value);
+}
+
+export function bustPrompt(raw, remaining, balance = null) {
+  if (isBustBalance(balance))
+    return { label: "One left is a bust. Record zero and stay on " + remaining + "?", zero: true };
+  if (balance) return { label: "Discard " + balance + " left and record a bust? You stay on " + remaining + ".", zero: true };
+  const discard = raw ? "Replace " + raw + " with zero?" : "Record this visit as zero?";
+  return { label: discard + " You stay on " + remaining + ".", zero: true };
+}
+
 // Convert only a legal end-of-visit balance. The normal scorer still owns
 // submission, checkout confirmation, pause drafts and undo.
 export function balanceDraft(board, input) {
