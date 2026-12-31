@@ -6,17 +6,32 @@ const picker=panel.querySelector('select')
 const note=panel.querySelector('.storage')
 let data=practiceRecords()
 let active=0
+let snapshot
+let temporary=false
+note.setAttribute('role','status')
 function warn(){
+  temporary=true
   note.textContent='Storage unavailable. This practice session is temporary.'
 }
 try{
-  const saved=JSON.parse(localStorage.getItem(key))
+  snapshot=localStorage.getItem(key)
+  const saved=snapshot===null?undefined:JSON.parse(snapshot)
   data=practiceRecords(saved)
   if(Number.isInteger(saved?.active)&&drills[saved.active])active=saved.active
 }catch{warn()}
 
 function persist(){
-  try{localStorage.setItem(key,JSON.stringify({active,data}))}catch{warn()}
+  if(temporary)return
+  try{
+    if(localStorage.getItem(key)!==snapshot){
+      temporary=true
+      note.textContent='Practice changed elsewhere. Changes here are temporary. Reload to see the latest saved turns.'
+      return
+    }
+    const raw=JSON.stringify({active,data})
+    localStorage.setItem(key,raw)
+    snapshot=raw
+  }catch{warn()}
 }
 
 const breakdown=document.createElement('section')

@@ -23,9 +23,17 @@ export const practiceDrills=[...drills,{
 
 // Keep existing scores and unfinished sets when a new drill is appended.
 export function practiceRecords(saved){
+  const data=saved===undefined?[]:saved?.data
+  if(!Array.isArray(data)||data.length>practiceDrills.length)throw Error('Unsupported training record')
   return practiceDrills.map((_,id)=>{
-    const record=saved?.data?.[id]
-    return Array.isArray(record?.attempts)&&Array.isArray(record.scores)?record:{attempts:[],scores:[]}
+    if(id>=data.length)return {attempts:[],scores:[]}
+    const record=data[id]
+    const {attempts,scores,sets=[]}=record||{}
+    if(!Array.isArray(attempts)||attempts.length>10||attempts.some(a=>typeof a!=='boolean')||
+       !Array.isArray(scores)||scores.some(n=>!Number.isInteger(n)||n<0||n>10)||
+       !Array.isArray(sets)||sets.some(set=>!Array.isArray(set)||sessionScore(set)===null))
+      throw Error('Invalid training record')
+    return record
   })
 }
 

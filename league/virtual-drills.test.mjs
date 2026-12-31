@@ -413,3 +413,14 @@ test("inside double recovery halves the double after a single and keeps older dr
   }
   assert.deepEqual(targetProgress(6, { sets: [attempts] }).targets.map(t => t.latest), [1, 1, 1, 1, 1]);
 });
+
+test("reject damaged or newer practice records before replacing any saved turns", () => {
+  const good = { attempts: [false], scores: [4] };
+  for (const record of [null, {}, { ...good, attempts: [1] }, { ...good, scores: [11] },
+    { ...good, sets: [[true]] }]) {
+    assert.throws(() => practiceRecords({ data: [good, record] }), /Invalid training/);
+  }
+  assert.throws(() => practiceRecords({ data: [...practiceRecords(), good] }), /Unsupported/);
+  assert.throws(() => practiceRecords(null), /Unsupported/);
+  assert.deepEqual(practiceRecords({ data: [good] })[0], good);
+});
