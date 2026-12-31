@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {boardCall,drillBrief,updateAttempts,trainingCall,practiceDrills} from '../guided-drills.mjs'
+import {recoveryCall,boardCall,drillBrief,updateAttempts,trainingCall,practiceDrills} from '../guided-drills.mjs'
 
 test('training calls use board language and advance only from logged marks',()=>{
   assert.match(trainingCall(0,[]),/41. Single 9. Then Double 16/)
@@ -60,4 +60,13 @@ test("Hear board distinguishes a setup from a checkout and ignores typed scores"
     assert.doesNotMatch(boardCall({ ...match, board: { left: [301, 301] } }, null), /Set up/);
     assert.doesNotMatch(boardCall({ ...match, board: { left: [0, 169] } }, null), /Set up/);
   }
+});
+
+test("recovery speech follows the selected first dart and distinguishes a setup from a finish", () => {
+  assert.equal(recoveryCall(170, "T20 → T20 → Bull"),
+    "If you hit Single 20 first, 150 left. Set up. Treble 20. Then Treble 18 leaves 36. Next visit. Double 18.");
+  assert.equal(recoveryCall(40, "D20"), "If you hit Single 20 first, 20 left. Double 10.");
+  assert.equal(recoveryCall(2, "D1"), "If you hit Single 1 first, Bust. Stay on 2.");
+  assert.equal(recoveryCall(40, "S8 → D16"), "");
+  assert.equal(recoveryCall(169, null), "");
 });

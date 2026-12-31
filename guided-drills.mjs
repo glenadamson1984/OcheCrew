@@ -1,4 +1,4 @@
-import {setupHint} from './checkout-choice.mjs'
+import {setupHint,singleFallback} from './checkout-choice.mjs'
 import {measuredSession,sessionScore,scoringPractice,checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
 
 const trebles=['T20','T19','T18']
@@ -49,6 +49,12 @@ function spokenTarget(text){
   return text.replace(/\b([SDT])(\d+)/g,(_,ring,n)=>({S:'Single',D:'Double',T:'Treble'})[ring]+' '+n)
     .replaceAll(' → ','. Then ').replaceAll(' · ','. ').replaceAll('60+','60 or more')
     .replaceAll('20s','twenties').replaceAll('19s','nineteens')
+}
+
+// Spoken only on request. The first dart is hypothetical.
+export function recoveryCall(points,route){
+  const hint=singleFallback(points,route)
+  return hint?spokenTarget(hint).replace(' first. ', ' first, ')+'.':''
 }
 
 export function checkoutPracticeCall({points,routes,index,attempts}){

@@ -1,6 +1,6 @@
 import { setupHint, practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {pausedPreview,isBustBalance,bustPrompt,balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
-import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {checkoutPracticeCall,recoveryCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
@@ -1017,12 +1017,13 @@ function stopBoard(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBoard()})
 window.addEventListener('pagehide',stopBoard)
 
-function hearBoard(m){
+function hearBoard(m,recovery=false){
   if(!m||document.hidden)return
   const note=game.querySelector('#board-voice')
   if(!note)return
   const route=selectedFinish(m,(careerMode?careerCheckout(state)?.route:null)??checkout(m.board.left[m.human]))
-  readCall(boardCall(m,route),note)
+  const line=recovery?recoveryCall(m.board.left[m.human],route):boardCall(m,route)
+  if(line)readCall(line,note)
 }
 
 function readCall(text,note){
@@ -1068,6 +1069,8 @@ function visitFields(m,{total='',left}={}){
 function showFallback(){
   const hint=game.querySelector('#single-fallback')
   if(hint)hint.hidden=!hint.textContent||!!game.querySelector('input[name=left]')||!!game.querySelector('input[name=points]')?.value
+  const recovery=game.querySelector('#recovery-control')
+  if(recovery)recovery.hidden=!hint||hint.hidden
 }
 
 function previewField(field){
@@ -1122,7 +1125,7 @@ function matchView(m){
       <select id="finish-choice">${options.map((option,i)=>`<option value="${escape(option)}" ${route===option?'selected':''}>${i?'':'Suggested · '}${escape(option)}</option>`).join('')}</select></label>`:''}
     ${winner>=0?button('accept',wins[winner===human?0:1]+1===m.goal?'Confirm match result':'Next leg',true):`
       <form>${visitFields(m,careerMode?readVisitDraft(state):{})}</form>`}
-    ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('hear-board','Hear board')+'<span id="board-voice" role="status"></span>':''}
+    ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('hear-board','Hear board')+(route&&winner<0?'<span id="recovery-control" hidden>'+button('hear-recovery','Hear recovery')+'</span>':'')+'<span id="board-voice" role="status"></span>':''}
     ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     ${correctionUndoLabel(m)?button('undo-correction',correctionUndoLabel(m)):''}
     ${m.previous||canRedoVisit(m)?`<p>${escape(correctionLine(m)).replace('\n','<br>')}</p>
@@ -1539,6 +1542,7 @@ game.onclick=e=>{
     case 'prior-visit':return seekVisit(e.target.closest('[data-replay]'),-1)
     case 'next-visit':return seekVisit(e.target.closest('[data-replay]'),1)
     case 'hear-board':return hearBoard(m)
+    case 'hear-recovery':return hearBoard(m,true)
     case 'zero':return score('0',true)
     case 'toggle-correction':
     case 'edit-visit':{
