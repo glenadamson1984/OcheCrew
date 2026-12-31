@@ -87,9 +87,18 @@ export function practiseTurn(set, action) {
     return { ...set, index: attempts.at(-1).index, attempts: attempts.slice(0, -1) };
   if (attempts.length === 3)
     return action === "repeat" ? { ...set, attempts: [] } : set;
-  if (action === "route") return { ...set, index: (index + 1) % routes.length };
+  if (action === "route" || action === "back") {
+    const step = action === "route" ? 1 : -1;
+    return { ...set, index: (index + step + routes.length) % routes.length };
+  }
   if (action !== "hit" && action !== "miss") return set;
   return { ...set, attempts: [...attempts, { index, hit: action === "hit" }] };
+}
+
+// The route is the plan on screen. Only the outcome is reported by the player.
+export function practiceHistory({ attempts, routes }) {
+  return attempts.map(({ index, hit }, i) =>
+    "Try " + (i + 1) + " · " + (hit ? "Made" : "Missed") + " · Plan " + routes[index]);
 }
 
 export function practiceLine({ points, attempts }) {

@@ -129,3 +129,23 @@ test("repeat uses only the previous human score and never offers a bust, duplica
   assert.deepEqual(fills(501), [60,100,140,180]);
   assert.deepEqual(fills(40), [8,20,26,40]);
 });
+
+import { practiceHistory } from "../checkout-choice.mjs";
+
+test("checkout practice wraps backwards and tracks each plan through undo and repeat", () => {
+  const start = finishPractice(80);
+  const last = practiseTurn(start, "back");
+  assert.equal(last.index, start.routes.length - 1);
+  assert.deepEqual(practiseTurn(last, "route"), start);
+  const first = practiseTurn(start, "miss");
+  const second = practiseTurn(practiseTurn(first, "route"), "hit");
+  assert.deepEqual(practiceHistory(second), [
+    "Try 1 · Missed · Plan T20 → D10",
+    "Try 2 · Made · Plan T16 → D16",
+  ]);
+  const done = practiseTurn(practiseTurn(second, "back"), "hit");
+  assert.equal(practiseTurn(done, "back"), done);
+  assert.deepEqual(practiseTurn(done, "undo").attempts, second.attempts);
+  assert.deepEqual(practiceHistory(practiseTurn(done, "repeat")), []);
+  assert.deepEqual(practiceHistory(start), []);
+});

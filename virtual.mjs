@@ -1,4 +1,4 @@
-import {singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
+import { practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {checkoutPracticeCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
@@ -744,14 +744,17 @@ function practiseFinish(target,action,touch){
     if(!set)return
     practiceSets.set(root,set)
     const done=set.attempts.length===3
+    const fallback=singleFallback(points,set.routes[set.index])
     root.innerHTML=`<small>Checkout practice · Unsaved</small>
       <p role="status">${practiceLine(set)}</p>
       ${done?button('finish-repeat','Try again',true):`
         <p>Start each try on ${points}. Use up to three darts and finish on a double or bull.</p>
         <p><b>${escape(set.routes[set.index])}</b></p>
-        ${set.routes.length>1?button('finish-route','Another route'):''}
+        ${fallback?'<p>'+escape(fallback)+'</p>':''}
+        ${set.routes.length>1?'<div class="actions">'+button('finish-back','Previous route')+button('finish-route','Another route')+'</div>':''}
         <div class="actions">${button('finish-hit','Checked out',true)}${button('finish-miss','Missed')}</div>`}
       ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('finish-hear',done?'Hear result':'Hear route')+'<span data-practice-note role="status"></span>':''}
+      ${practiceHistory(set).map(line=>`<p>${escape(line)}</p>`).join('')}
       ${set.attempts.length?button('finish-undo','Undo try'):''}
       ${button('finish-end','End practice')}`
   }
