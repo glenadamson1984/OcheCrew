@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionUndoLabel,undoCorrection,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replaySteps,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {readStandalone,careerFinish,checkoutReport,checkoutSummary,legScoring,visitEdit,correctionUndoLabel,undoCorrection,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replaySteps,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -1006,8 +1006,12 @@ function visitLog(m,active=false){
   if(!m?.board.visits?.length)return ''
   const editable=active&&!m.board.left.includes(0)
   const rows=legHistory(m)
+  const scoring=legScoring(m)
   return `<details class="visit-log">
     <summary>Leg ${Number(m.wins[0])+Number(m.wins[1])+1} · Visit history (${rows.length})</summary>
+    ${scoring?`<details><summary>Compare this leg</summary>
+      ${scoring.map(line=>'<p>'+escape(line).replace('\n','<br>')+'</p>').join('')}
+    </details>`:''}
     ${rows.length>1?'<label class="preference"><input type="checkbox" data-my-visits>My visits only</label>':''}
     <small>Latest first · ${Number(m.start)} start · <span data-visit-count aria-live="polite">Showing ${rows.length} of ${rows.length}</span></small>
     ${rows.map((r,i)=>`<div class="stop" ${r.player?'':'data-opponent-visit'}><b>${rows.length-i} · ${r.player?'You':escape(m.name)}</b>

@@ -129,7 +129,7 @@ export function readStandalone(raw,mode){
   return s
 }
 
-function previousFromTrace({start,human,board}){
+function verifiedBalances(start,board){
   const {visits,left}=board
   const balances=[start,start]
   for(let i=0;i<visits.length;i++){
@@ -143,6 +143,13 @@ function previousFromTrace({start,human,board}){
     }catch{return null}
   }
   if(!balances.every((n,i)=>n===left[i]))return null
+  return balances
+}
+
+function previousFromTrace({start,human,board}){
+  const balances=verifiedBalances(start,board)
+  if(!balances)return null
+  const {visits,left}=board
   // A player checkout has no CPU response to unwind.
   if(left[human]===0){
     if(visits.length%2===human)return null
@@ -403,6 +410,16 @@ export function checkoutReport({start,legs,wins}){
     .sort((a,b)=>b.count-a.count)
   return {player,opponent,retry:retries[0]??null,retries,
     scoring:[scoringLine('You',playerVisits),scoringLine('CPU',cpuVisits)]}
+}
+
+// Include every committed turn, regardless of the history filter or typed draft.
+export function legScoring({start,human,board}){
+  if(![301,501].includes(start)||![0,1].includes(human)||
+    !Array.isArray(board?.visits)||!board.visits.length||!Array.isArray(board.left)||
+    board.left.length!==2||!verifiedBalances(start,board))return null
+  const sides=[[],[]]
+  board.visits.forEach((points,i)=>sides[i%2].push(points))
+  return [scoringLine('You',sides[human]),scoringLine('CPU',sides[1-human])]
 }
 
 // Use actual visits including zeros. The bands are mutually exclusive.

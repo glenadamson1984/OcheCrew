@@ -295,7 +295,7 @@ test('editing a net visit preserves later scores and rebuilds undo for either op
   }
 })
 
-import { checkoutReport, checkoutSummary } from '../virtual-game.mjs'
+import { checkoutReport, checkoutSummary, legScoring } from '../virtual-game.mjs'
 
 test('checkout visits honour alternate openers, exclude bogey numbers and preserve legacy cards',()=>{
   const first={number:1,trace:[132,180,48,0,0,121],won:false,finish:121,visits:3,points:180,high:132}
@@ -452,4 +452,17 @@ test('compare actual scoring bands with a zero visit and unequal visit counts',(
     'You · 3 visits · 100.3 per visit · High 161\n100–139 × 0 · 140–179 × 2 · 180 × 0',
     'CPU · 2 visits · 119.5 per visit · High 139\n100–139 × 2 · 140–179 × 0 · 180 × 0'
   ])
+})
+
+test('current leg comparison ignores drafts and rejects inconsistent balances and impossible scores',()=>{
+  const m={start:301,human:1,draft:'180',board:{visits:[140],left:[161,301]}}
+  assert.equal(legScoring(m)[0],'You · No visits')
+  const board={visits:[140,100,0,180,161],left:[0,21]}
+  assert.deepEqual(legScoring({...m,board}),[
+    'You · 2 visits · 140.0 per visit · High 180\n100–139 × 1 · 140–179 × 0 · 180 × 1',
+    'CPU · 3 visits · 100.3 per visit · High 161\n100–139 × 0 · 140–179 × 2 · 180 × 0'
+  ])
+  assert.equal(legScoring({...m,board:{...board,left:[0,20]}}),null)
+  assert.equal(legScoring({...m,board:{visits:[179],left:[122,301]}}),null)
+  assert.equal(legScoring({...m,board:{visits:[],left:[301,301]}}),null)
 })
