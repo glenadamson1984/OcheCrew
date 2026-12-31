@@ -815,6 +815,15 @@ function quickCard({start,goal,average,legs,wins,rival}){
   </div>`
 }
 
+function completedLegs({start,goal,average,wins,quickLegs:legs}){
+  if(!legs?.length||!checkoutReport({start,wins,legs}))return ''
+  return `<details class="completed-legs">
+    <summary>Review completed legs · ${legs.length}</summary>
+    <p>Completed legs only</p>
+    ${quickCard({start,goal,average,wins,legs})}
+  </details>`
+}
+
 function repeatButton(card,index){
   const format=repeatFormat(card,practice501)
   if(!format)return ''
@@ -1099,6 +1108,7 @@ function matchView(m){
       <div class="actions">${m.previous?button('undo','Undo visit'):''}${canRedoVisit(m)?button('redo','Redo visit'):''}</div>`:''}
     ${button('leave','Abandon match')}
     ${visitLog(m,true)}
+    ${completedLegs(m)}
     <p>Undo steps back one turn at a time in this leg. Redo restores both until you score again or reload. Close the page to resume here later.</p>
     ${practice501||cupMode||leagueMode?hubLink:cupLink+leagueLink}
     </section>`
