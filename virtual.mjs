@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionUndoLabel,undoCorrection,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionUndoLabel,undoCorrection,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replaySteps,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -784,6 +784,7 @@ function legReplay(start,leg,rival='CPU'){
   if(!frames.length)return ''
   return `<details class="visit-log" data-replay="${escape(JSON.stringify(frames))}" data-rival="${escape(rival)}" data-index="0">
     <summary>Replay leg ${leg.number}</summary>
+    <label class="preference"><input type="checkbox" data-replay-mine>My visits only</label>
     <p role="status">Visit 1 of ${frames.length} · ${escape(replayLine(frames[0],rival))}</p>
     <div class="actions">${button('prior-visit','Last visit')}${button('next-visit','Next visit',true)}</div>
     ${unfinishedChances(frames).length?button('next-chance','Next unfinished checkout'):''}
@@ -797,7 +798,9 @@ function seekVisit(root,delta){
   const frames=JSON.parse(root.dataset.replay)
   const chances=unfinishedChances(frames)
   const current=Number(root.dataset.index)
-  const i=delta===0?nextChance(chances,current):(current+delta+frames.length)%frames.length
+  const mine=root.querySelector('[data-replay-mine]').checked
+  const steps=replaySteps(frames,current,mine)
+  const i=delta===0?nextChance(chances,current):delta===1?steps.next:delta===-1?steps.previous:steps.index
   if(i==null)return
   stopBoard()
   const chance=chances.find(c=>c.index===i)
@@ -819,9 +822,10 @@ function seekVisit(root,delta){
   }
   if(jump?.hidden&&delta===0)root.querySelector('[data-action=finish-start]')?.focus()
   root.dataset.index=i
-  root.querySelector('[role=status]').textContent='Visit '+(i+1)+' of '+frames.length+' · '+replayLine(frames[i],root.dataset.rival)
-  root.querySelector('[data-action=prior-visit]').textContent=i?'Previous':'Last visit'
-  root.querySelector('[data-action=next-visit]').textContent=i===frames.length-1?'Restart':'Next visit'
+  const {position,count}=replaySteps(frames,i,mine)
+  root.querySelector('[role=status]').textContent=(mine?'Your visit ':'Visit ')+(position+1)+' of '+count+' · '+replayLine(frames[i],root.dataset.rival)
+  root.querySelector('[data-action=prior-visit]').textContent=position?'Previous':'Last visit'
+  root.querySelector('[data-action=next-visit]').textContent=position===count-1?'Restart':'Next visit'
 }
 
 function checkoutPanel(card){
@@ -1339,6 +1343,7 @@ game.oninput=e=>{
   if(e.target.type==='range')e.target.previousElementSibling.value=e.target.value
 }
 game.onchange=e=>{
+  if(e.target.hasAttribute('data-replay-mine'))return seekVisit(e.target.closest('[data-replay]'))
   if(e.target.matches('[data-my-visits]')){
     const log=e.target.closest('.visit-log')
     const opponents=log.querySelectorAll('[data-opponent-visit]')

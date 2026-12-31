@@ -410,6 +410,18 @@ export function nextChance(chances,index){
   return (chances.find(c=>c.index>index)??chances[0])?.index
 }
 
+// Keep original frame indices for checkout practice and the actual balances.
+// From a CPU turn, show the preceding player visit, or their first if CPU opened.
+export function replaySteps(frames,index,mine){
+  const indices=[]
+  frames.forEach((frame,i)=>{if(!mine||frame.player)indices.push(i)})
+  const count=indices.length
+  if(!count)return null
+  const position=Math.max(0,indices.findLastIndex(i=>i<=index))
+  return {index:indices[position],position,count,
+    previous:indices[(position+count-1)%count],next:indices[(position+1)%count]}
+}
+
 export function replayLine(frame,rival){
   const who=frame.player?'You':rival
   const action=frame.you===0||frame.opponent===0?' checked out ':' scored '

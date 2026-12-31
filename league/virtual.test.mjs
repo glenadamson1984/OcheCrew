@@ -189,7 +189,7 @@ test("confirmed leg replay respects the throw, zero scores and final checkout af
   assert.deepEqual(replayFrames(301,{...leg,points:181}),[]);
 });
 
-import { unfinishedChances, nextChance } from '../virtual-game.mjs'
+import { unfinishedChances, nextChance, replaySteps } from '../virtual-game.mjs'
 
 test('revisit only unfinished human checkouts, including a zero visit and alternate opener',()=>{
   const leg={number:2,trace:[180,132,0,48,0,0,0,81,0,40],won:true,finish:40,visits:5,points:301,high:132}
@@ -426,5 +426,17 @@ test('revert an earlier correction without replaying later visits or saving undo
     const second=visitEdit(edited,human,'60').match
     assert.deepEqual(undoCorrection(second).board,edited.board)
     assert.equal(correctionUndoLabel(undoCorrection(second)),'')
+  }
+})
+
+test('personal replay steps keep original visit indices with either opener and a CPU finish',()=>{
+  assert.equal(replaySteps([],0,true),null)
+  for(const first of [0,1]){
+    const frames=Array.from({length:6+first},(_,i)=>({player:i%2===first}))
+    const start=replaySteps(frames,0,true)
+    assert.deepEqual(start,{index:first,position:0,count:3,previous:first+4,next:first+2})
+    assert.equal(replaySteps(frames,first+3,true).index,first+2)
+    assert.equal(replaySteps(frames,frames.length-1,true).next,first)
+    assert.equal(replaySteps(frames,first+4,false).next,first+5)
   }
 })
