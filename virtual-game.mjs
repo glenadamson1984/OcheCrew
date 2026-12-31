@@ -162,6 +162,23 @@ export function nextLeg(match,random=Math.random){
 // Bind redo to the exact restored board. No replay data travels in a save.
 const undoneVisits=new WeakMap()
 
+// Only the exact edited board can restore its last correction. A shallow
+// snapshot avoids retaining earlier undo chains or reviving stale redo.
+const corrections=new WeakMap()
+
+export function correctionUndoLabel(match){
+  const edit=corrections.get(match.board)
+  if(!edit||match.paused)return ''
+  return 'Undo correction · Visit '+(edit.index+1)+' → '+edit.board.visits[edit.index]
+}
+
+export function undoCorrection(match){
+  const edit=corrections.get(match.board)
+  if(!edit||match.paused)return match
+  const board=edit.board
+  return {...match,board,previous:priorTurn(board,match.human)}
+}
+
 // The restored board is at the start of a human turn. Earlier completed
 // turns always have two net totals, even when either side busted.
 function priorTurn({visits,left},human){
@@ -200,6 +217,7 @@ export function visitEdit(match,index,raw,byLeft=false){
   const visits=board.visits.slice()
   visits[index]=points
   const updated={...board,left,visits}
+  corrections.set(updated,{index,board:{...board}})
   const after=before-points
   const route=checkout(left[human])
   const then=index+2<visits.length?' · '+after+' left after visit '+(index+1):''

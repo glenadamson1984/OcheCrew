@@ -252,7 +252,7 @@ test('repeated undo stops at the CPU opener and redo follows only the chosen bra
   assert.deepEqual(undoVisit(loaded),first)
 })
 
-import { visitEdit } from '../virtual-game.mjs'
+import { visitEdit, correctionUndoLabel, undoCorrection } from '../virtual-game.mjs'
 
 test('editing a net visit preserves later scores and rebuilds undo for either opener',()=>{
   for(const human of [0,1]){
@@ -406,4 +406,25 @@ test('checkout practice groups only human unfinished visits by frequency then fi
   assert.deepEqual(report.retry,report.retries[0])
   assert.equal(report.player.made,1)
   assert.equal(report.player.chances,5)
+})
+
+test('revert an earlier correction without replaying later visits or saving undo state',()=>{
+  for(const human of [0,1]){
+    const start={human,start:301,average:40,board:human?{left:[241,301],visits:[60]}:{left:[301,301],visits:[]}}
+    const first=play(start,'100',()=>true,()=>0.5)
+    const game=play(first,'80',()=>true,()=>0.5)
+    const edited=visitEdit(game,human,'0').match
+    assert.equal(correctionUndoLabel(edited),'Undo correction · Visit '+(human+1)+' → 100')
+    assert.equal(correctionUndoLabel({...edited,paused:true}),'')
+    assert.equal(correctionUndoLabel(JSON.parse(JSON.stringify(edited))),'')
+    assert.equal(correctionUndoLabel(play(edited,'20',()=>true,()=>0.5)),'')
+    const restored=undoCorrection(edited)
+    assert.deepEqual(restored.board,game.board)
+    assert.equal(undoCorrection(restored),restored)
+    assert.deepEqual(undoVisit(restored).board,first.board)
+    assert.equal(canRedoVisit(restored),false)
+    const second=visitEdit(edited,human,'60').match
+    assert.deepEqual(undoCorrection(second).board,edited.board)
+    assert.equal(correctionUndoLabel(undoCorrection(second)),'')
+  }
 })

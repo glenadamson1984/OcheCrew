@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionUndoLabel,undoCorrection,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -1064,7 +1064,7 @@ function previewField(field){
   showFallback()
   const form=field.form
   game.querySelector('#visit-edit')?.replaceChildren()
-  game.querySelectorAll('[data-action=undo],[data-action=redo],[data-action=edit-visit]').forEach(control=>{
+  game.querySelectorAll('[data-action=undo],[data-action=redo],[data-action=undo-correction],[data-action=edit-visit]').forEach(control=>{
     control.disabled=field.name==='left'||!!field.value
   })
   form.querySelectorAll('[data-total],[data-action=enter-left]').forEach(b=>b.disabled=!!field.value)
@@ -1114,6 +1114,7 @@ function matchView(m){
       <form>${visitFields(m,careerMode?readVisitDraft(state):{})}</form>`}
     ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('hear-board','Hear board')+'<span id="board-voice" role="status"></span>':''}
     ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
+    ${correctionUndoLabel(m)?button('undo-correction',correctionUndoLabel(m)):''}
     ${m.previous||canRedoVisit(m)?`<p>${escape(correctionLine(m)).replace('\n','<br>')}</p>
       <div class="actions">${m.previous?button('undo','Undo visit'):''}${canRedoVisit(m)?button('redo','Redo visit'):''}</div>`:''}
     ${button('leave','Abandon match')}
@@ -1556,10 +1557,11 @@ game.onclick=e=>{
       }
       return
     }
+    case 'undo-correction':
     case 'undo':
     case 'redo':{
       if(!m||game.querySelector('input[name=left]')||game.querySelector('input[name=points]')?.value)return
-      const match=action==='undo'?undoVisit(m):redoVisit(m)
+      const match=action==='undo-correction'?undoCorrection(m):action==='undo'?undoVisit(m):redoVisit(m)
       if(match===m)return
       save(clearVisitDraft({...state,match:clearFinish(match)}))
       const control=game.querySelector('[data-action='+action+']')||game.querySelector('[data-action=undo],[data-action=redo]')
