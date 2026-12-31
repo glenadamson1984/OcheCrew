@@ -91,6 +91,19 @@ export function practiceRival(name,average){
   return {name,average,rehearsal:true}
 }
 
+// Only reuse the format. Never carry a score, draft or opponent state into a new leg.
+export function repeatFormat(card,practice){
+  if(!card||![301,501].includes(card.start)||![1,2,3,5].includes(card.goal))return null
+  const {start,goal,rival,average}=card
+  if(practice&&(start!==501||goal!==1))return null
+  if(rival!=null){
+    const opponent=practice&&practiceRival(rival,average)
+    return opponent?{...opponent,start,goal}:null
+  }
+  if(!Number.isInteger(average)||average<25||average>100)return null
+  return {name:'CPU',average,start,goal}
+}
+
 // A missing slot is different from an unreadable one. Only the former
 // permits a new game to start saving without a recovery decision.
 export function readStandalone(raw,mode){

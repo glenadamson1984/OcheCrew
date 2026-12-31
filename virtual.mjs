@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import {readStandalone,careerFinish,checkoutReport,checkoutSummary,visitEdit,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -815,12 +815,20 @@ function quickCard({start,goal,average,legs,wins,rival}){
   </div>`
 }
 
+function repeatButton(card,index){
+  const format=repeatFormat(card,practice501)
+  if(!format)return ''
+  const label=practice501?'Practise again · '+format.name+' · '+format.average:
+    'Play again · '+format.start+' · First to '+format.goal+' · CPU '+format.average
+  return `<button type="button" data-action="repeat-format" data-index="${index}">${escape(label)}</button>`
+}
+
 function recentQuick(){
   const cards=state.quickHistory||[]
   if(!cards.length)return ''
   return `<section class="cup-entry quick-history"><small>Last 10 ${practice501?'practice legs':'Quick Matches'} · This browser</small>
     ${cards.map((card,i)=>`<details><summary>${i===0?'Latest · ':''}You ${escape(card.wins.join('–'))} ${escape(card.rival||'CPU')} · ${Number(card.start)} game</summary>
-      ${quickCard(card)}</details>`).join('')}
+      ${quickCard(card)}${repeatButton(card,i)}</details>`).join('')}
   </section>`
 }
 
@@ -1442,6 +1450,15 @@ game.onclick=e=>{
       break
     }
     case 'pub':save(resumeParked(pubMatch(state)));break
+    case 'repeat-format':{
+      if(m||careerMode||cupMode||leagueMode)return
+      const format=repeatFormat(state.quickHistory?.[Number(e.target.dataset.index)],practice501)
+      if(!format)return
+      const match=nextLeg({...format,career:false,wins:[0,0]})
+      const {start,goal,average}=format
+      saveDecision({...state,start,goal,quick:format.rehearsal?state.quick:average,result:null,match})
+      break
+    }
     case 'practice-leg':{
       if(!practice501||m)return
       const quick=rehearsal?state.quick:value('pace')

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {replayFrames,replayLine,practiceForm,practiceRival,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
+import {replayFrames,replayLine,practiceForm,practiceRival,repeatFormat,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
 import {visit} from '../score.mjs'
 
 test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
@@ -373,4 +373,18 @@ test('restore undo from validated visits without inventing a CPU reply',()=>{
     const lost=load([60,180,60,cpu-180],181,0)
     assert.deepEqual(undoVisit(lost).board.visits,[...opening,60,180])
   }
+})
+
+test('history rematches copy only the validated format for the selected mode',()=>{
+  const quick={start:301,goal:5,average:50}
+  const card={...quick,wins:[5,2],draft:'100',career:true,legs:[]}
+  assert.deepEqual(repeatFormat(card,false),{...quick,name:'CPU'})
+  assert.equal(repeatFormat(card,true),null)
+  const rival={start:501,goal:1,rival:'Rory Flint',average:22}
+  assert.deepEqual(repeatFormat(rival,true),{start:501,goal:1,name:'Rory Flint',average:22,rehearsal:true})
+  assert.equal(repeatFormat(rival,false),null)
+  assert.equal(repeatFormat({...rival,rival:'Unknown'},true),null)
+  assert.equal(repeatFormat({...rival,rival:null,average:45},true).name,'CPU')
+  for(const c of [null,{...quick,goal:4},{...quick,start:101},{...quick,average:101}])
+    assert.equal(repeatFormat(c,false),null)
 })
