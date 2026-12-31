@@ -793,12 +793,15 @@ function seekVisit(root,delta){
 function checkoutPanel(card){
   const report=checkoutReport(card)
   if(!report)return ''
-  const {retry}=report
+  const {retry,retries=[]}=report
+  const target=({points,count})=>`<p>${points} left at the start of ${count} unfinished ${count===1?'visit':'visits'}.</p>
+    <div data-finish="${points}" data-retry>${practiceButton(points,true)}</div>`
   return `<section class="training">
     <small>Checkouts · Visits starting on a finish</small>
     <p>${checkoutSummary(report)}</p>
-    ${retry?`<p>${retry.points} left at the start of ${retry.count} unfinished ${retry.count===1?'visit':'visits'}.</p>
-      <div data-finish="${retry.points}" data-retry>${practiceButton(retry.points,true)}</div>`:''}
+    ${retry?target(retry):''}
+    ${retries.length>1?`<details><summary>More unfinished checkouts · ${retries.length-1}</summary>
+      ${retries.slice(1).map(target).join('')}</details>`:''}
   </section>`
 }
 

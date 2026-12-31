@@ -296,7 +296,7 @@ test('checkout visits honour alternate openers, exclude bogey numbers and preser
   const card={start:301,legs:[first,second],wins:[1,1]}
   const before=JSON.stringify(card)
   assert.deepEqual(checkoutReport(card),{
-    player:{chances:4,made:1},opponent:{chances:5,made:1},retry:{points:121,count:3}
+    player:{chances:4,made:1},opponent:{chances:5,made:1},retry:{points:121,count:3},retries:[{points:121,count:3}]
   })
   assert.equal(JSON.stringify(card),before)
   for(const legs of [[first],[second,first],[first,{...second,trace:null}],[first,{...second,points:200}]])
@@ -306,6 +306,7 @@ test('checkout visits honour alternate openers, exclude bogey numbers and preser
     {number:1,trace:[180,40,121],won:true,finish:121,visits:2,points:301,high:180}
   ]})
   assert.equal(clean.retry,null)
+  assert.deepEqual(clean.retries,[])
   assert.equal(checkoutSummary(clean),'You · 1 of 1   /   CPU · no chances')
 })
 
@@ -387,4 +388,15 @@ test('history rematches copy only the validated format for the selected mode',()
   assert.equal(repeatFormat({...rival,rival:null,average:45},true).name,'CPU')
   for(const c of [null,{...quick,goal:4},{...quick,start:101},{...quick,average:101}])
     assert.equal(repeatFormat(c,false),null)
+})
+
+
+test('checkout practice groups only human unfinished visits by frequency then first appearance',()=>{
+  const leg={number:1,trace:[180,180,41,0,40,0,0,0,0,0,40],won:true,finish:40,visits:6,points:301,high:180}
+  const card={start:301,legs:[leg],wins:[1,0]}
+  const report=checkoutReport(card)
+  assert.deepEqual(report.retries,[{points:40,count:2},{points:121,count:1},{points:80,count:1}])
+  assert.deepEqual(report.retry,report.retries[0])
+  assert.equal(report.player.made,1)
+  assert.equal(report.player.chances,5)
 })

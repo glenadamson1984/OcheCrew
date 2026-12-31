@@ -375,12 +375,10 @@ export function checkoutReport({start,legs,wins}){
     }
   }
   if(player.made!==wins[0]||opponent.made!==wins[1])return null
-  // Prefer the first opportunity when totals are tied.
-  let retry=null
-  for(const [points,count] of unfinished){
-    if(!retry||count>retry.count)retry={points,count}
-  }
-  return {player,opponent,retry}
+  // Stable sort keeps the earliest opportunity first when counts tie.
+  const retries=Array.from(unfinished,([points,count])=>({points,count}))
+    .sort((a,b)=>b.count-a.count)
+  return {player,opponent,retry:retries[0]??null,retries}
 }
 
 export function checkoutSummary({player,opponent}){
