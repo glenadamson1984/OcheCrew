@@ -48,7 +48,24 @@ export function singleFallback(points, route) {
       }
     }
   }
-  return prefix + left + " left · " + (next || checkout(left, 2) || "No two-dart finish");
+  return prefix + left + " left · " + (next || checkout(left, 2) || recoverySetup(left));
+}
+
+// Use only the first two darts of a three-dart route. Prefer a single
+// second dart, then familiar doubles over the default high-scoring route.
+function recoverySetup(left) {
+  const routes = finishOptions(left).map(route => route.split(" → "));
+  const preferred = [16, 20, 18, 12, 10, 8];
+  for (const ring of ["S", "T"]) {
+    const choices = routes.filter(([first, second, end]) =>
+      first.startsWith("T") && second?.startsWith(ring) && end?.startsWith("D"));
+    const plan = choices.find(([, , end]) => preferred.includes(Number(end.slice(1)))) || choices[0];
+    if (plan) {
+      const [first, second, end] = plan;
+      return "Set up · " + first + " → " + second + " leaves " + 2 * Number(end.slice(1)) + " · Next visit · " + end;
+    }
+  }
+  return "No two-dart finish";
 }
 
 // Older clients can carry extra fields forward when the board changes.

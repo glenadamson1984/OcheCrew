@@ -55,7 +55,14 @@ test("first dart alternatives respect the selected target and two remaining dart
       const left = points - (first === "Bull" ? 25 : Number(first.slice(1)));
       if (left === 1) continue;
       const plan = hint.split(" · ").at(-1);
-      if (!checkout(left, 2)) assert.equal(plan, "No two-dart finish");
+      if (!checkout(left, 2)) {
+        const setup = hint.match(/ · Set up · T(\d+) → ([ST])(\d+) leaves (\d+) · Next visit · D(\d+)$/);
+        assert.ok(setup, hint);
+        const [, treble, ring, second, remaining, double] = setup;
+        for (const n of [treble, second, double]) assert.ok(+n >= 1 && +n <= 20);
+        assert.equal(left - 3 * treble - (ring === "S" ? 1 : 3) * second, +remaining);
+        assert.equal(+remaining, 2 * double);
+      }
       else {
         const darts = plan.split(" → ");
         assert.ok(darts.length <= 2);
