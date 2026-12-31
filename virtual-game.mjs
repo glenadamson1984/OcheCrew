@@ -1,4 +1,4 @@
-import {checkout, visit, previewVisit} from './score.mjs'
+import {checkout, visit, previewVisit, visitStats} from './score.mjs'
 
 export const tour = ['Galway Harbour Cup','Cork City Open','Belfast Masters','Dublin Grand Final']
 export const rounds = ['Quarter-final','Semi-final','Final']
@@ -379,12 +379,15 @@ export function checkoutReport({start,legs,wins}){
   if(!Array.isArray(legs)||!legs.length||!Array.isArray(wins)||wins.length!==2||
     legs.length!==wins[0]+wins[1])return null
   const player={chances:0,made:0},opponent={chances:0,made:0}
+  const playerVisits=[],cpuVisits=[]
   const unfinished=new Map()
   for(const [index,leg] of legs.entries()){
     if(leg?.number!==index+1)return null
     const frames=replayFrames(start,leg)
     if(!frames.length)return null
     for(const frame of frames){
+      const visits=frame.player?playerVisits:cpuVisits
+      visits.push(frame.value)
       const side=frame.player?player:opponent
       const left=frame.player?frame.you:frame.opponent
       const before=left+frame.value
@@ -398,7 +401,18 @@ export function checkoutReport({start,legs,wins}){
   // Stable sort keeps the earliest opportunity first when counts tie.
   const retries=Array.from(unfinished,([points,count])=>({points,count}))
     .sort((a,b)=>b.count-a.count)
-  return {player,opponent,retry:retries[0]??null,retries}
+  return {player,opponent,retry:retries[0]??null,retries,
+    scoring:[scoringLine('You',playerVisits),scoringLine('CPU',cpuVisits)]}
+}
+
+// Use actual visits including zeros. The bands are mutually exclusive.
+function scoringLine(name,visits){
+  const {count,average,high,maximums}=visitStats(visits,0,1)
+  if(!count)return name+' · No visits'
+  const tons=visits.filter(n=>n>=100&&n<140).length
+  const big=visits.filter(n=>n>=140&&n<180).length
+  return name+' · '+count+(count===1?' visit':' visits')+' · '+average+' per visit · High '+high+
+    '\n100–139 × '+tons+' · 140–179 × '+big+' · 180 × '+maximums
 }
 
 export function checkoutSummary({player,opponent}){

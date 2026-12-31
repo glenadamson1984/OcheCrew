@@ -837,6 +837,9 @@ function checkoutPanel(card){
   return `<section class="training">
     <small>Checkouts · Visits starting on a finish</small>
     <p>${checkoutSummary(report)}</p>
+    <details><summary>Compare scoring</summary>
+      ${report.scoring.map(line=>'<p>'+escape(line).replace('\n','<br>')+'</p>').join('')}
+    </details>
     ${retry?target(retry):''}
     ${retries.length>1?`<details><summary>More unfinished checkouts · ${retries.length-1}</summary>
       ${retries.slice(1).map(target).join('')}</details>`:''}

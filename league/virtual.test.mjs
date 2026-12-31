@@ -303,6 +303,10 @@ test('checkout visits honour alternate openers, exclude bogey numbers and preser
   const card={start:301,legs:[first,second],wins:[1,1]}
   const before=JSON.stringify(card)
   assert.deepEqual(checkoutReport(card),{
+    scoring:[
+      'You · 7 visits · 68.7 per visit · High 180\n100–139 × 1 · 140–179 × 0 · 180 × 1',
+      'CPU · 7 visits · 68.7 per visit · High 180\n100–139 × 1 · 140–179 × 0 · 180 × 2'
+    ],
     player:{chances:4,made:1},opponent:{chances:5,made:1},retry:{points:121,count:3},retries:[{points:121,count:3}]
   })
   assert.equal(JSON.stringify(card),before)
@@ -439,4 +443,13 @@ test('personal replay steps keep original visit indices with either opener and a
     assert.equal(replaySteps(frames,frames.length-1,true).next,first)
     assert.equal(replaySteps(frames,first+4,false).next,first+5)
   }
+})
+
+test('compare actual scoring bands with a zero visit and unequal visit counts',()=>{
+  const leg={number:1,trace:[140,100,0,139,161],won:true,finish:161,points:301,visits:3,high:161}
+  const report=checkoutReport({start:301,legs:[leg],wins:[1,0]})
+  assert.deepEqual(report.scoring,[
+    'You · 3 visits · 100.3 per visit · High 161\n100–139 × 0 · 140–179 × 2 · 180 × 0',
+    'CPU · 2 visits · 119.5 per visit · High 139\n100–139 × 2 · 140–179 × 0 · 180 × 0'
+  ])
 })
