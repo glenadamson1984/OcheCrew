@@ -984,6 +984,10 @@ function visitLog(m,active=false){
 function editPreview(field){
   const panel=field.parentElement
   const result=visitEdit(state.match,Number(panel.dataset.index),field.value,panel.dataset.mode==='left')
+  const byLeft=panel.dataset.mode==='left'
+  panel.querySelector('[data-action=toggle-correction]').textContent=result.alternate!=null
+    ? 'Switch to '+result.alternate+(byLeft?' scored':' left')
+    : byLeft?'Enter score instead':'Enter points left instead'
   panel.querySelector('[role=status]').textContent=result.label
   panel.querySelector('[data-action=apply-visit]').disabled=!result.match
   return result.match
@@ -1519,6 +1523,9 @@ game.onclick=e=>{
     case 'toggle-correction':
     case 'edit-visit':{
       const panel=game.querySelector('#visit-edit')
+      const alternate=action==='toggle-correction'
+        ? visitEdit(m,Number(panel.dataset.index),panel.querySelector('input').value,panel.dataset.mode==='left').alternate
+        : undefined
       if(action==='edit-visit')panel.dataset.index=e.target.dataset.index
       const byLeft=action==='toggle-correction'&&panel.dataset.mode!=='left'
       panel.dataset.mode=byLeft?'left':'score'
@@ -1529,6 +1536,7 @@ game.onclick=e=>{
         <input type="text" aria-label="${byLeft?'Points left after visit':'New visit total'}" name="replacement" inputmode="numeric" maxlength="3" autocomplete="off">
         <p role="status"></p><div class="actions">${button('apply-visit','Apply correction',true)}${button('cancel-edit','Cancel edit')}</div>`
       const field=panel.querySelector('input')
+      field.value=alternate??''
       editPreview(field)
       field.focus()
       return

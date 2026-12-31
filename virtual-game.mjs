@@ -204,6 +204,8 @@ export function visitEdit(match,index,raw,byLeft=false){
   const route=checkout(left[human])
   const then=index+2<visits.length?' · '+after+' left after visit '+(index+1):''
   return {label:old+' → '+points+' scored'+then+' · Now '+left[human]+' left'+(route?' · Checkout '+route:''),
+    // Convert at this visit, before any later scores are deducted.
+    alternate:String(byLeft?points:after),
     match:{...match,board:updated,previous:priorTurn(updated,human)}}
 }
 
