@@ -23,12 +23,14 @@ const practice501=mode==='practice501'
 const rehearsal=practice501&&practiceRival(params.get('rival'),Number(params.get('average')))
 const key=practice501?'ochecrew.practice.501.v1':leagueMode?'ochecrew.virtual.league.v1':cupMode?'ochecrew.virtual.cup.v1':'ochecrew.virtual.quick.v1'
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
+let snapshot,conflict=false
 let state=fresh,upload,legacy,loadFailed=false,temporary=false
 function warning(){
   document.querySelector('#save').textContent='Storage unavailable. Progress may be lost on reload.'
 }
 try{
-  let saved=careerMode?null:readStandalone(localStorage.getItem(key),mode)
+  if(!careerMode)snapshot=localStorage.getItem(key)
+  let saved=careerMode?null:readStandalone(snapshot,mode)
   if(saved&&!Array.isArray(saved.results))throw Error('Missing results')
   if(!practice501&&!cupMode&&!leagueMode&&!saved){
     const old=JSON.parse(localStorage.getItem('ochecrew.virtual.v1'))
@@ -52,11 +54,19 @@ function persist(next){
   state=next
   if(careerMode)return upload?.(next)
   if(loadFailed||temporary)return
-  try{localStorage.setItem(key,JSON.stringify(state))}catch{warning()}
+  try{
+    if(conflict||localStorage.getItem(key)!==snapshot){
+      conflict=true
+      render()
+      return false
+    }
+    const raw=JSON.stringify(state)
+    localStorage.setItem(key,raw)
+    snapshot=raw
+  }catch{warning()}
 }
 function save(next){
-  persist(next)
-  render()
+  if(persist(next)!==false)render()
 }
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const button=(action,label,primary=false)=>`<button type="button" data-action="${action}" class="${primary?'primary':''}">${label}</button>`
@@ -1236,6 +1246,15 @@ for(const link of destinations.querySelectorAll('a')){
 function render(){
   stopBoard()
   game.querySelector('.guided')?.stopTrainingVoice?.()
+  if(conflict){
+    game.innerHTML=`<section role="alert"><h2>Game changed elsewhere</h2>
+      <p>This action was not saved. Reload to open the latest game in this browser.</p>
+      ${button('reload-game','Reload latest game',true)}</section>`
+    const reload=game.querySelector('[data-action=reload-game]')
+    reload.onclick=()=>location.reload()
+    reload.focus()
+    return
+  }
   destinations.open=!mode&&!state.match&&!state.result
   game.innerHTML=state.match&&!(careerMode&&state.paused)?matchView(state.match):practice501?practiceView():leagueMode?leagueView():cupMode?bracket():state.result?summary(state.result):home()
   if(temporary)game.insertAdjacentHTML('afterbegin','<p role="status">Temporary game · Progress ends when you leave or reload.</p>')
@@ -1312,7 +1331,7 @@ game.onchange=e=>{
     const match=chooseFinish(m,suggested,e.target.value)
     if(match===m)return
     stopBoard()
-    persist({...state,match})
+    if(persist({...state,match})===false)return
     game.querySelector('#turn-status').textContent='Your throw · '+e.target.value
     const fallback=game.querySelector('#single-fallback')
     fallback.textContent=singleFallback(m.board.left[m.human],e.target.value)
