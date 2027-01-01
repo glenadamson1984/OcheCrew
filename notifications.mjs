@@ -1,3 +1,4 @@
+import {readMarker} from './chat-seen.mjs'
 import {closedOffer,moveTimes,pairingLink,times,missedStart} from './availability.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {timeline,seenKey} from './chat-model.mjs'
@@ -52,7 +53,7 @@ export function watchAlerts(uid,listen,watch,update){
       const key=seenKey(uid,room.kind,room.id)
       keys.add(key)
       if(!subscriptions.has(key)){
-        const item={state:'waiting',rows:[]}
+        const item={state:'waiting',rows:[],marker:readMarker(key,refresh)}
         subscriptions.set(key,item)
         item.stop=watch(room,(state,rows=[])=>{
           if(stopped||subscriptions.get(key)!==item)return
@@ -62,9 +63,7 @@ export function watchAlerts(uid,listen,watch,update){
       }
       const item=subscriptions.get(key)
       states.push(item.state)
-      let seen=0
-      try{seen=Number(sessionStorage.getItem(key))||0}catch{}
-      const {active,unread}=timeline(item.rows,uid,seen,now)
+      const {active,unread}=timeline(item.rows,uid,item.marker.value,now)
       if(unread){
         const recent=active.findLast(row=>row.sender!==uid).sent
         messages.push({title:room.title,detail:unread+' unread · '+clock.format(recent)+' Ireland',
@@ -73,6 +72,7 @@ export function watchAlerts(uid,listen,watch,update){
     }
     for(const [key,item] of subscriptions)if(!keys.has(key)){
       subscriptions.delete(key)
+      item.marker.close()
       item.stop()
     }
     const feed={actions,messages:messages.sort((a,b)=>b.recent-a.recent),
@@ -92,6 +92,9 @@ export function watchAlerts(uid,listen,watch,update){
     clearInterval(timer)
     window.removeEventListener('pageshow',refresh)
     for(const stop of stops)stop()
-    for(const item of subscriptions.values())item.stop()
+    for(const item of subscriptions.values()){
+      item.marker.close()
+      item.stop()
+    }
   }
 }

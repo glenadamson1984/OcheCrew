@@ -1,3 +1,4 @@
+import {readMarker} from './chat-seen.mjs'
 import {senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
@@ -167,7 +168,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       'Offline. You can type here and press Send when connected. Drafts are lost if you leave this page.'
   }
   const help=add(panel,'small','Report opens an email draft. Include the relevant text if you want it reviewed. Avoid sharing personal contact details.')
-  let rows=[],seen=0,timer,revision=0,count=20,stopped=false,unsubscribe,showEarlier=false
+  let rows=[],timer,revision=0,count=20,stopped=false,unsubscribe,showEarlier=false
   window.addEventListener('offline',updateConnection)
   window.addEventListener('online',updateConnection)
   updateConnection()
@@ -182,9 +183,10 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     draw()
   })
   observer?.observe(list)
-  try{seen=Number(sessionStorage.getItem(key))||0}catch{}
+  const marker=readMarker(key,draw)
   function stop(reason){
     stopped=true
+    marker.close()
     window.removeEventListener('offline',updateConnection)
     window.removeEventListener('online',updateConnection)
     connection.hidden=true
@@ -206,6 +208,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     status.textContent=reason
   }
   async function draw(){
+    const seen=marker.value
     if(stopped)return
     const rev=++revision,now=Date.now()
     clearTimeout(timer)
@@ -298,8 +301,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     }else list.scrollTop=list.scrollHeight
     latest.hidden=atBottom()
     if(complete&&!earlier&&latest.hidden&&list.getClientRects().length){
-      seen=visible.at(-1).sent
-      try{sessionStorage.setItem(key,String(seen))}catch{}
+      marker.mark(visible.at(-1).sent)
       unreadCount(0)
       list.querySelector('.unread-start')?.remove()
     }
