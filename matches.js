@@ -262,7 +262,7 @@ function timeChoices(panel,form,record,m,selected=[]){
   }
   return ()=>fields.map(f=>f.value).filter(Boolean).map(Number)
 }
-function counterOffer(card,record,match){
+function counterOffer(card,record,match,review){
   const panel=node(card,'details','')
   node(panel,'summary','Suggest a different time')
   const form=node(panel,'form','')
@@ -274,6 +274,8 @@ function counterOffer(card,record,match){
     const values=choices()
     const opponent=Array.from($('opponent')?.options||[]).find(o=>o.value===match.players[0])
     if(!opponent)return notice('Opponent unavailable. Refresh to check your county roster.')
+    if(busy||!review('Replace the current invitation with these times?',values,
+      'Your opponent must accept a time. You will throw first. No email is sent.'))return
     const replacement=match.weeklyId?record.ref:doc(fixtures)
     act(()=>runTransaction(db,async tx=>{
       const current=(await tx.get(record.ref)).data()
@@ -762,6 +764,11 @@ function render(){
     }
     if(cancelled){node(card,'p','Cancelled');continue}
     if(m.status==='invited'){
+      // The selected alternative may differ from the original fixture time.
+      const review=(question,starts,detail)=>{
+        const lines=starts.map(start=>'• '+clock.format(start)).join('\n')
+        return confirm(kind+'\nAgainst '+name(1-me)+' · Irish time\n\n'+question+'\n'+lines+'\n\n'+detail)
+      }
       if(canInvite&&!choices.length&&round?.retry){
         node(card,'p',me?'This invitation expired. '+name(0)+' can resend it and keep the series score.':'This invitation expired. Send another to keep the series score.')
         if(!me)button(card,'Retry leg '+round.number+' in 90 seconds',async()=>{
@@ -788,6 +795,9 @@ function render(){
         if(choice.busy){line.append(' · Reserved by another match, invitation or time change');continue}
         line.append(choice.fits?' · Fits your saved hours':' · Outside your saved hours')
         button(card,'Accept '+label,()=>{
+          const detail=(choice.fits?'Fits your saved hours.':'Outside your saved hours.')+
+            (choices.length>1?' The other offered times will be released.':'')
+          if(!review('Book this start time?',[choice.at],detail))return
           if(choice.at<=Date.now())throw Error('This time has passed. Choose another time.')
           return change({status:'accepted',at:Timestamp.fromMillis(choice.at)})
         },choice.fits)
@@ -796,9 +806,14 @@ function render(){
         node(card,'a','Ask the admin for another time').href='player.html#welcomeChat'
         node(card,'p','This opens welcome chat. Your invitation stays unchanged.')
       }
-      if(me&&!round&&canInvite)counterOffer(card,record,m)
+      if(me&&!round&&canInvite)counterOffer(card,record,m,review)
       if(round)node(card,'p','Declining or cancelling ends this series. Send a new invitation to start over.')
-      button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
+      button(card,me?'Decline':'Withdraw invitation',()=>{
+        const starts=choices.length?choices.map(choice=>choice.at):[at]
+        const detail=round?'This ends the series.':'This closes the invitation for both players.'
+        if(review(me?'Decline this invitation?':'Withdraw this invitation?',starts,detail))
+          return change({status:'cancelled'})
+      })
       continue
     }
     if(!m.visits.length&&!finished)movePanel(card,record,m,change,now,confirmFixture)
