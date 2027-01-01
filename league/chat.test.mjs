@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow} from '../chat-model.mjs'
+import {senderLabel,timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow} from '../chat-model.mjs'
 test('new replies keep the oldest displayed message available while scrolling back without reviving expiry',()=>{
   const rows=Array.from({length:44},(_,i)=>({id:'m'+i,sent:i+1,sender:'other'}))
   assert.equal(readingWindow(rows,20,'m20'),24)
@@ -47,4 +47,13 @@ test('reports are unsent drafts with a reference, without exposing chat text',()
   assert.equal(link.protocol,'mailto:')
   assert.equal(link.pathname,'info@ochecrew.com')
   assert.match(link.searchParams.get('body'),/reference abc/)
+})
+
+test('welcome chat distinguishes the player from other admins without disclosing account IDs',()=>{
+  assert.equal(senderLabel('a','a','Pat','p'),'You')
+  assert.equal(senderLabel('b','a','Pat','p'),'Another admin')
+  assert.equal(senderLabel('p','a','Pat','p'),'Player · Pat')
+  assert.equal(senderLabel('a','p','Admin','p'),'League admin')
+  assert.equal(senderLabel('p','p','Admin','p'),'You')
+  assert.equal(senderLabel('b','a','Opponent',null),'Opponent')
 })

@@ -35,3 +35,11 @@ export function readingWindow(active,count,firstId){
   const index=active.findIndex(row=>row.id===firstId)
   return index<0?count:Math.max(count,active.length-index)
 }
+
+// Welcome rooms use the applicant's UID. All other participants are league admins.
+export function senderLabel(sender,uid,other,welcomePlayer){
+  if(sender===uid)return 'You'
+  if(!welcomePlayer)return other
+  if(sender===welcomePlayer)return 'Player · '+other
+  return uid===welcomePlayer?'League admin':'Another admin'
+}

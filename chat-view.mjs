@@ -1,4 +1,4 @@
-import {lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow} from './chat-model.mjs'
+import {senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -45,6 +45,7 @@ export function unreadShortcut(main,button,reveal){
       item.type='button'
       add(item,'span',panel.querySelector('[data-recipient]').textContent)
       add(item,'small',panel.dataset.unread+' unread · '+clock.format(Number(panel.dataset.recent))+' Ireland')
+      if(panel.dataset.breakdown)add(item,'small',panel.dataset.breakdown)
       item.onclick=()=>{
         expand(false)
         reveal?.(panel)
@@ -66,7 +67,7 @@ export function unreadShortcut(main,button,reveal){
   refresh()
 }
 
-export function conversation(store,{title,uid,other,key,closes}){
+export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   const panel=document.createElement('details')
   panel.className='private-chat'
   const label=add(panel,'summary',title)
@@ -76,9 +77,11 @@ export function conversation(store,{title,uid,other,key,closes}){
     panel.dataset.history=state
     panel.dispatchEvent(new Event('chat-count',{bubbles:true}))
   }
-  function unreadCount(n,recent=0){
+  function unreadCount(n,recent=0,adminCount=0){
+    const breakdown=adminCount?(n-adminCount)+' from player · '+adminCount+' from other admins':''
     label.textContent=title+(n?' · '+n+' new':'')
-    if(panel.dataset.unread===String(n)&&panel.dataset.recent===String(recent))return
+    if(panel.dataset.unread===String(n)&&panel.dataset.recent===String(recent)&&panel.dataset.breakdown===breakdown)return
+    panel.dataset.breakdown=breakdown
     panel.dataset.recent=String(recent)
     panel.dataset.unread=String(n)
     panel.dispatchEvent(new Event('chat-count',{bubbles:true}))
@@ -202,7 +205,9 @@ export function conversation(store,{title,uid,other,key,closes}){
       purging.add(id)
       store.purge(id).catch(()=>purging.delete(id))
     }
-    unreadCount(unread,unread?active.findLast(row=>row.sender!==uid).sent:0)
+    const adminCount=unread&&welcomePlayer&&welcomePlayer!==uid
+      ?active.filter(row=>row.sent>seen&&row.sender!==uid&&row.sender!==welcomePlayer).length:0
+    unreadCount(unread,unread?active.findLast(row=>row.sender!==uid).sent:0,adminCount)
     const mine=active.findLast(row=>row.sender===uid)
     const waiting=panel.dataset.history==='waiting'
     summary.textContent=(waiting?'Checking message history… ':panel.dataset.history==='failed'?'Could not check history. Refresh to retry. ':'')+
@@ -241,7 +246,7 @@ export function conversation(store,{title,uid,other,key,closes}){
       const mine=row.sender===uid
       if(mine)item.className='mine'
       if(row===firstUnread)add(item,'strong',earlier?'Unread · More above':'First unread').className='unread-start'
-      add(item,'small',(mine?'You':other)+' · '+clock.format(row.sent))
+      add(item,'small',senderLabel(row.sender,uid,other,welcomePlayer)+' · '+clock.format(row.sent))
       const deadline=messageDeadline(row.sent,closes)
       if(deadline.at-Date.now()<=86400000)
         add(item,'small',deadline.label+' '+clock.format(deadline.at)+' (Irish time)')
