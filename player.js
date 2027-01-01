@@ -1,3 +1,4 @@
+import {welcomeReference} from './welcome-link.mjs'
 import {directoryPeople,directoryFilters} from './league/invitations.mjs'
 import {fixtureActions,pairingCards,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
@@ -160,6 +161,7 @@ function mode(){
   $('intro').textContent=registering?'Verify your email after signup, then choose your county and playing hours.':'Sign in to manage your county entry and playing hours.'
   if(registering&&invited)$('intro').textContent=invited+' is preselected. After email verification, check your county before saving. The Introduction League matches players across Ireland.'
   if(virtualReturn)$('intro').textContent='Use one OcheCrew account for Live and Virtual. Verify your email to return to Career Mode. No county entry required.'
+  if(welcomeReference(location.hash))$('intro').textContent='Sign in with your league admin account to open the player’s welcome chat.'
   if(location.hash==='#welcomeChat')$('intro').textContent='Sign in with your league account to read and reply to the admin in your welcome chat.'
   if(fixtureFromHash(location.hash))$('intro').textContent='Sign in with the account you used to book this match. You’ll return to the fixture after signing in.'
   if(pairFromHash(location.hash))$('intro').textContent='Sign in with your league account to open your weekly pairing and agree a time.'
@@ -688,6 +690,10 @@ async function start(){
   if(virtualReturn){
     const view=new URLSearchParams(location.search).get('view')
     location.replace('/virtual.html?mode=career'+(view==='ranks'||view==='room'?'&view='+view:''))
+    return
+  }
+  if(welcomeReference(location.hash)){
+    location.replace('admin.html'+location.hash)
     return
   }
   getDoc(doc(db,'admins',user.uid)).then(role=>{

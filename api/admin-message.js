@@ -14,7 +14,7 @@ async function claim(id){
   })
 }
 
-async function deliver(to,toAdmin){
+async function deliver(to,toAdmin,id){
   const from='info@ochecrew.com'
   const mail=nodemailer.createTransport({host:'smtp.ionos.co.uk',port:465,secure:true,
     auth:{user:from,pass:process.env.MEMBER_SMTP_PASSWORD},connectionTimeout:8000,socketTimeout:10000})
@@ -22,7 +22,7 @@ async function deliver(to,toAdmin){
     from:'OcheCrew <'+from+'>',to,
     subject:toAdmin?'New player message in OcheCrew admin chat':'You have unread messages in OcheCrew',
     text:toAdmin?
-      'A player sent a message in welcome chat. Sign in and open Review players to read it and reply.\n\nhttps://ochecrew.com/admin.html\n\nMessages expire after 14 days.':
+      'A player sent a message in welcome chat. Sign in as a league admin to open the conversation and reply.\n\nhttps://ochecrew.com/admin.html#welcome-'+id+'\n\nMessages expire after 14 days.':
       'You have unread messages in OcheCrew.\n\nSign in to your Player area to read them and reply under “Message the league admin”.\nhttps://ochecrew.com/player.html#welcomeChat\n\nMessages expire after 14 days. Please reply in OcheCrew to keep the conversation together.'
   })
   return result.accepted?.length===1
@@ -66,7 +66,7 @@ export function notificationHandler({lookup=addressBook().lookup,reserve=claim,s
         to=user.email
       }
       await reserve(id)
-      return end(await send(to,toAdmin)?204:502)
+      return end(await send(to,toAdmin,id)?204:502)
     }catch{return end(502)}
   }
 }

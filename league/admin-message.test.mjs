@@ -159,6 +159,19 @@ test('player messages notify only the configured admin without using the player 
   assert.equal(await run(),502)
   assert.equal(outbox.length,1)
   assert.equal(outbox[0].to,'admin@example.test')
-  assert.match(outbox[0].text,/https:\/\/ochecrew.com\/admin.html/)
+  assert.ok(outbox[0].text.includes('https://ochecrew.com/admin.html#welcome-'+messageId+'\n'))
   assert.doesNotMatch(JSON.stringify(outbox),/wrong@example|private reply|player.html/)
+})
+
+test('welcome alert links accept only fresh player messages and fixed-length references',async()=>{
+  const {welcomeReference,welcomeRoom}=await import('../welcome-link.mjs')
+  const {lifetime}=await import('../chat-model.mjs')
+  assert.equal(welcomeReference('#welcome-'+messageId),messageId)
+  for(const hash of ['#welcome-','#welcome-../admins','#welcome-'+messageId+'/more','#welcomeChat'])
+    assert.equal(welcomeReference(hash),null)
+  const row={sender:'p',room:'p',kind:'welcome',sent:{toMillis:()=>1}}
+  assert.equal(welcomeRoom(row,lifetime),'p')
+  for(const other of [undefined,{...row,sender:'admin'},{...row,kind:'fixture'},{...row,sent:null}])
+    assert.equal(welcomeRoom(other,lifetime),null)
+  assert.equal(welcomeRoom(row,lifetime+1),null)
 })

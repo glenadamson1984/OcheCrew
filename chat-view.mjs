@@ -25,6 +25,14 @@ export function unreadShortcut(main,button,reveal){
     tray.hidden=!open
     button.setAttribute('aria-expanded',String(open))
   }
+  function openPanel(panel){
+    expand(false)
+    reveal?.(panel)
+    for(let el=panel;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true
+    panel.dispatchEvent(new Event('open-unread'))
+    panel.querySelector('summary').focus({preventScroll:true})
+    panel.scrollIntoView({block:'start'})
+  }
   function refresh(){
     const all=Array.from(main.querySelectorAll('.private-chat'))
     const pending=all.filter(p=>Number(p.dataset.unread)>0)
@@ -47,12 +55,7 @@ export function unreadShortcut(main,button,reveal){
       add(item,'small',panel.dataset.unread+' unread · '+clock.format(Number(panel.dataset.recent))+' Ireland')
       if(panel.dataset.breakdown)add(item,'small',panel.dataset.breakdown)
       item.onclick=()=>{
-        expand(false)
-        reveal?.(panel)
-        for(let el=panel;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true
-        panel.dispatchEvent(new Event('open-unread'))
-        panel.querySelector('summary').focus({preventScroll:true})
-        panel.scrollIntoView({block:'start'})
+        openPanel(panel)
       }
     }
   }
@@ -65,6 +68,7 @@ export function unreadShortcut(main,button,reveal){
   })
   observer.observe(main,{childList:true,subtree:true})
   refresh()
+  return openPanel
 }
 
 export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){

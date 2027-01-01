@@ -1,3 +1,4 @@
+import {welcomeReference,welcomeRoom} from './welcome-link.mjs'
 import {loadActivity} from './virtual-activity.mjs'
 import {signupReview} from './league/signup.mjs'
 import {welcomeCandidate,approveReviewedLeg,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
@@ -486,6 +487,7 @@ async function dashboard(user){
     loadFixtures:async id=>(await getDocs(query(collection(db,'fixtures'),where('players','array-contains',id)))).docs.map(d=>({...d.data(),fixtureId:d.id}))
   })
   const hostCounty=members.find(member=>member.id===user.uid)?.data().county
+  const welcomeCards=new Map()
   for(const member of [...members].sort((a,b)=>Number(reviewed.has(b.id))-Number(reviewed.has(a.id)))){
     const {alias,county}=member.data()
     const barrier=welcomeBarrier(hostCounty,county,opted.has(user.uid),opted.has(member.id))
@@ -500,8 +502,10 @@ async function dashboard(user){
     showSignup(card,member.id,add,profile)
     if(card.dataset.state!=='done')
       add(card,'p','Welcome chat appears in the Player area. Check the email alert status after sending. Chat does not book a match.')
-    if(card.dataset.state!=='done')
+    if(card.dataset.state!=='done'){
       mountChat(card,db,auth,'welcome',member.id,'Welcome chat with '+alias,alias)
+      welcomeCards.set(member.id,card)
+    }
     // A confirmed leg can coexist with a newer invitation or unfinished result.
     // Keep those replies visible without changing which leg is reviewed.
     if(card.dataset.state!=='done'&&openLegs.has(member.id)){
@@ -612,7 +616,7 @@ async function dashboard(user){
     option.textContent+=' ('+count+')'
   }
   filter.onchange()
-  unreadShortcut($('review'),$('welcomeUnread'),panel=>{
+  const openChat=unreadShortcut($('review'),$('welcomeUnread'),panel=>{
     if(panel.closest('article').hidden){
       filter.value='pending'
       search.value=''
@@ -639,6 +643,33 @@ async function dashboard(user){
   if(auth.currentUser?.uid!==user.uid)return
   $('status').textContent='All-island pre-season · 32 counties'
   main.hidden=false
+  async function followAlert(){
+    const id=welcomeReference(location.hash)
+    if(!id)return
+    let room
+    try{
+      const entry=await getDoc(doc(db,'chatIndex',id))
+      room=welcomeRoom(entry.data(),Date.now())
+    }catch(error){
+      if(auth.currentUser?.uid!==user.uid||welcomeReference(location.hash)!==id)return
+      if(error.code!=='permission-denied'){
+        $('status').textContent='Could not check the welcome message. Reconnect and reload to try again.'
+        return
+      }
+    }
+    if(auth.currentUser?.uid!==user.uid||welcomeReference(location.hash)!==id)return
+    const panel=welcomeCards.get(room)?.querySelector('.private-chat')
+    history.replaceState(history.state,'',location.pathname+location.search)
+    if(panel){
+      $('status').textContent='All-island pre-season · 32 counties'
+      openChat(panel)
+    }else{
+      $('status').textContent='Welcome message unavailable. It may have expired or the player may already be approved.'
+      $('welcomeUnread').focus()
+    }
+  }
+  window.addEventListener('hashchange',followAlert)
+  void followAlert()
 }
 function checkDrawTime(weekOf){
   if(Date.now()>lastWeeklyOffer(weekOf))throw Error('No start times remain for this week. Choose a later week and preview again.')
@@ -958,6 +989,9 @@ onAuthStateChanged(auth,user=>{
     if(!navigator.onLine||['unavailable','deadline-exceeded'].includes(error.code)){
       status.textContent='Couldn’t load current league data. Check your connection and try again. '
       add(status,'button','Retry dashboard').onclick=()=>location.reload()
-    }else status.textContent='Sign in with a verified league admin account in the player area.'
+    }else{
+      status.textContent='Sign in with a verified league admin account in the player area. '
+      if(!user&&welcomeReference(location.hash))add(status,'a','Sign in to open welcome chat').href='player.html'+location.hash
+    }
   })
 })
