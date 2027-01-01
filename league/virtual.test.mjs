@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {replayFrames,replayLine,practiceForm,practiceRival,repeatFormat,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
+import {quickForm,replayFrames,replayLine,practiceForm,practiceRival,repeatFormat,cpu,nextLeg,play,settle,fixture,legHistory,confirmQuick} from '../virtual-game.mjs'
 import {visit} from '../score.mjs'
 
 test('CPU plays legal visits and finishes near its target over 300 legs',()=>{
@@ -235,7 +235,7 @@ test('repeated undo stops at the CPU opener and redo follows only the chosen bra
   const won=play(second,'121')
   const back=undoVisit(won)
   assert.deepEqual(back,second)
-  assert.equal(correctionLine(back),'Undo · You 180 · CPU '+second.board.visits.at(-1)+'\nRedo · You 121')
+  assert.equal(correctionLine(back),'Undo · You 180 · CPU '+second.board.visits.at(-1)+' → Left · You 301 · CPU '+first.board.left[0]+'\nRedo · You 121 → Your checkout · Confirm leg to count it')
   const earlier=undoVisit(back)
   assert.deepEqual(earlier,first)
   const all=undoVisit(earlier)
@@ -295,7 +295,7 @@ test('editing a net visit preserves later scores and rebuilds undo for either op
   }
 })
 
-import { checkoutReport, checkoutSummary, legScoring } from '../virtual-game.mjs'
+import { checkoutReport, checkoutSummary, cardStats, legSummary, legScoring, finishWindow, legComparison } from '../virtual-game.mjs'
 
 test('checkout visits honour alternate openers, exclude bogey numbers and preserve legacy cards',()=>{
   const first={number:1,trace:[132,180,48,0,0,121],won:false,finish:121,visits:3,points:180,high:132}
@@ -342,7 +342,7 @@ test('career practice comes from the confirmed final leg and skips incomplete or
   assert.equal(careerFinish(settleForPractice({match:alternate,round:0,results:[]}).result),121)
 })
 
-import { readStandalone } from "../virtual-game.mjs";
+import { restoreQuickSetup, hasGameProgress, readStandalone } from "../virtual-game.mjs";
 
 test("standalone recovery distinguishes missing games from unreadable progress", () => {
   assert.equal(readStandalone(null, "quick"), null);
@@ -465,4 +465,187 @@ test('current leg comparison ignores drafts and rejects inconsistent balances an
   assert.equal(legScoring({...m,board:{...board,left:[0,20]}}),null)
   assert.equal(legScoring({...m,board:{visits:[179],left:[122,301]}}),null)
   assert.equal(legScoring({...m,board:{visits:[],left:[301,301]}}),null)
+})
+
+test('leg review suggests only verified unfinished player routes, newest distinct first',()=>{
+  const m={start:301,human:1,board:{visits:[40,132,40,8,40,0,40,0,40,121,40,40],left:[61,0]}}
+  const original=JSON.stringify(m)
+  // 169 is a bogey, 161 repeats and 40 was successfully checked out.
+  assert.deepEqual(legComparison(m).slice(3),['161 · T20 → T17 → Bull'])
+  assert.equal(JSON.stringify(m),original)
+  assert.equal(legComparison({...m,board:{...m.board,left:[62,0]}}),null)
+  const live={start:301,human:0,board:{visits:[131,0,34,0,32,0,32,0,32],left:[40,301]}}
+  assert.deepEqual(legComparison(live).slice(3),['72 · T20 → D6','104 · T18 → Bull','136 · T20 → T20 → D8'])
+})
+
+test('finish window shows the minimum legal double-out distance for every leave',()=>{
+  const doubles=Array.from({length:20},(_,i)=>2*(i+1)).concat(50)
+  const hits=[25,...doubles]
+  for(let i=1;i<=20;i++)hits.push(i,i*3)
+  const two=new Set(doubles.flatMap(d=>hits.map(h=>h+d)))
+  const three=new Set([...two].flatMap(n=>hits.map(h=>h+n)))
+  for(let n=2;n<=170;n++){
+    const expected=doubles.includes(n)?'1-dart finish':two.has(n)?'2-dart finish':
+      three.has(n)?'3-dart finish':'No finish this visit'
+    assert.equal(finishWindow(n),expected,String(n))
+  }
+  for(const n of [0,1,171,501,null,'40'])assert.equal(finishWindow(n),'')
+})
+
+test("recover quick settings without changing results, drafts or saved preferences", () => {
+  const card = { start: 301, goal: 3, average: 65, wins: [3, 1] };
+  const saved = { results: [], result: { card, wins: card.wins }, quickHistory: [card] };
+  const original = JSON.stringify(saved);
+  for (const pace of ["quick", "average"]) {
+    const defaults = { start: 501, goal: 1, [pace]: 45 };
+    assert.deepEqual(restoreQuickSetup(saved, defaults), { ...saved, start: 301, goal: 3, [pace]: 65 });
+    const match = { start: 501, goal: 2, average: 72, draft: "04", paused: true };
+    assert.deepEqual(restoreQuickSetup({ match, [pace]: 25 }, defaults),
+      { match, start: 501, goal: 2, [pace]: 25 });
+    assert.equal(restoreQuickSetup({ match }, defaults)[pace], 72);
+    assert.deepEqual(restoreQuickSetup({ start: 401, goal: 0, [pace]: 101 }, defaults), defaults);
+    const other = pace === "quick" ? "average" : "quick";
+    assert.equal(restoreQuickSetup({ [other]: 55 }, defaults)[pace], 55);
+    assert.equal(JSON.stringify(saved), original);
+  }
+});
+
+test('standalone recovery protects damaged scorecards and preserves summary-only history',()=>{
+  const summary={wins:[1,0],start:501,goal:1,average:45}
+  const saved={start:501,results:[],quickHistory:[summary],result:{wins:[1,0],card:summary}}
+  assert.deepEqual(readStandalone(JSON.stringify(saved),'quick'),saved)
+  for(const card of [null,{}, {...summary,wins:'1-0'}, {...summary,legs:{}},
+    {...summary,legs:[null]}, {...summary,legs:[{finish:{}}]}, {...summary,rival:[]}]) {
+    assert.throws(()=>readStandalone(JSON.stringify({...saved,quickHistory:[card]}),'quick'),/Unreadable/)
+  }
+  assert.throws(()=>readStandalone(JSON.stringify({...saved,result:{wins:[1,0],card:{}}}),'quick'),/Unreadable/)
+  const match={human:0,wins:[0,0],board:{left:[501,501],visits:[]},quickLegs:[null]}
+  assert.throws(()=>readStandalone(JSON.stringify({...saved,match}),'quick'),/Unreadable/)
+})
+
+test('partial scorecards keep measured leg scoring without inventing missing figures',()=>{
+  const leg={number:1,won:true,visits:2,points:301}
+  const stats=l=>cardStats({start:301,wins:[1,0],legs:[l]})
+  assert.equal(stats(leg),null)
+  assert.deepEqual(legSummary(301,leg),{finish:'Checkout unavailable',scoring:'Your scoring · 301 points in 2 visits · 150.5 per visit'})
+  assert.deepEqual(stats({...leg,high:180}),{average:'150.5',high:180,finish:null})
+  assert.equal(stats({...leg,high:100}),null)
+  assert.equal(legSummary(301,{...leg,visits:1}).scoring,'')
+  assert.equal(legSummary(301,{...leg,trace:[0]}).scoring,'')
+  assert.equal(legSummary(301,{finish:40}).finish,'Checkout unavailable')
+})
+
+test('temporary play distinguishes empty setup from matches, draws, seasons and records',()=>{
+  const setup={start:501,goal:1,quickHistory:[],results:[],archive:[]}
+  assert.equal(hasGameProgress(null),false)
+  assert.equal(hasGameProgress(setup),false)
+  for(const progress of [{match:{paused:true}},{match:{}},{result:{}},{size:8},
+    {fixtures:[{}]},{results:[{}]},{quickHistory:[{}]},{archive:[{}]}]){
+    assert.equal(hasGameProgress({...setup,...progress}),true)
+  }
+})
+
+test("rematches adjust only a valid Quick Match pace and leave saved results untouched", () => {
+  const card = Object.freeze({ start: 301, goal: 3, average: 55, wins: [3, 2], draft: "45" });
+  for (const delta of [-5, 0, 5]) {
+    assert.deepEqual(repeatFormat(card, false, delta),
+      { name: "CPU", start: 301, goal: 3, average: 55 + delta });
+  }
+  for (const [average, delta] of [[25, -5], [99, 5], [101, -5], [24, 5], [50, 1], [NaN, 0]])
+    assert.equal(repeatFormat({ ...card, average }, false, delta), null);
+  assert.equal(repeatFormat({ ...card, rival: "Rory Flint" }, false, 5), null);
+  assert.equal(repeatFormat({ ...card, start: 501, goal: 1 }, true, 5), null);
+});
+
+test("only finished races contribute to Quick Match form and best winning leg", () => {
+  const won = { won: true, points: 301, visits: 2, high: 180, finish: 121 };
+  const lost = { won: false, points: 200, visits: 4, high: 80, finish: 40 };
+  const full = { start: 301, goal: 2, average: 45, wins: [2, 0], legs: [won, won] };
+  const defeat = { ...full, wins: [0, 2], legs: [lost, lost] };
+  const partial = { ...full, wins: [1, 0], legs: [won] };
+  const late = { ...full, wins: [2, 1], legs: [won, won, lost] };
+  assert.equal(quickForm([partial, late, full], full), null);
+  assert.deepEqual(quickForm([full, partial, late, defeat], full), {
+    count: 2, wins: 1, best: 2, average: "83.5", trend: ["50.0", "150.5"]
+  });
+  assert.equal(quickForm([defeat, defeat], defeat).best, null);
+  assert.equal(quickForm([full, ...Array(9).fill(partial), defeat], full), null);
+});
+
+import { practiceBenchmark } from "../virtual-game.mjs";
+test("practice benchmarks follow the active rival and exclude inconsistent legs", () => {
+  const leg = { points: 501, visits: 5, won: true };
+  const card = { start: 501, goal: 1, average: 42, rival: "Rory Flint", wins: [1, 0], legs: [leg] };
+  const match = { start: 501, goal: 1, name: card.rival, rehearsal: true, average: 42,
+    human: 0, board: { left: [441, 460], visits: [60, 41] } };
+  const invalid = [{ ...card, wins: [0, 1] }, { ...card, legs: [leg, leg] },
+    ...[{ visits: 2 }, { points: 490 }, { trace: [60], number: 1 }, { number: 2 }]
+      .map(change => ({ ...card, legs: [{ ...leg, ...change }] }))];
+  assert.equal(practiceBenchmark(invalid, match), "");
+  assert.equal(practiceBenchmark(undefined, match), "");
+  assert.equal(practiceBenchmark([card], { ...match, average: 47 }), "");
+  assert.equal(practiceBenchmark([card], { ...match, name: "Nina Bell" }), "");
+  assert.equal(practiceBenchmark([card], { ...match, board: { left: [0, 41], visits: [] } }), "");
+  assert.equal(practiceBenchmark([...invalid, card], match), "Visit 2 · Best recent win in 5 visits");
+  assert.equal(practiceBenchmark([{ ...card, wins: undefined }], match), "Visit 2 · Best recent win in 5 visits");
+});
+
+test("named practice rematches preserve the rival and validate both targets", () => {
+  const card = Object.freeze({ rival: "Rory Flint", start: 501, goal: 1, average: 42, wins: [1, 0] });
+  for (const delta of [-5, 0, 5]) {
+    assert.deepEqual(repeatFormat(card, true, delta), {
+      name: card.rival, average: 42 + delta, rehearsal: true, start: 501, goal: 1
+    });
+    assert.equal(repeatFormat(card, false, delta), null);
+  }
+  for (const [average, delta] of [[22, -5], [110, 5], [21, 5], [111, -5], [42, 1]])
+    assert.equal(repeatFormat({ ...card, average }, true, delta), null);
+  assert.equal(repeatFormat({ ...card, rival: "Unknown" }, true, 5), null);
+});
+
+test("practice pace prompts require a legal finish on the player's turn", () => {
+  const card = { start: 501, goal: 1, average: 42, wins: [1, 0],
+    legs: [{ points: 501, visits: 5, won: true }] };
+  const cue = (left, visits, human = 0) => practiceBenchmark([card], {
+    start: 501, goal: 1, average: 42, human, board: { left, visits }
+  });
+  const scores = [180, 45, 180, 45, 101, 45];
+  assert.match(cue([40, 366], scores), /beat it$/);
+  assert.match(cue([321, 40], [45, ...scores], 1), /beat it$/);
+  assert.match(cue([40, 321], [...scores, 0, 45]), /match it$/);
+  assert.doesNotMatch(cue([40, 276], [...scores, 0, 45, 0, 45]), /Check out/);
+  assert.doesNotMatch(cue([169, 366], [100, 45, 100, 45, 132, 45]), /Check out/);
+  assert.equal(cue([40, 366], [...scores, 0]), "");
+});
+
+import * as practiceEngine from '../virtual-game.mjs'
+test('confirmed practice compares the full prior window even after reload',()=>{
+  const rival='Rory Flint'
+  const prior={start:501,goal:1,average:42,rival,wins:[1,0],legs:[{points:501,visits:5,won:true}]}
+  const history=[...Array(9).fill({...prior,average:47}),prior]
+  for(const visits of [4,5,6]){
+    let match=practiceEngine.nextLeg({start:501,goal:1,average:42,name:rival,rehearsal:true,career:false,wins:[0,0]})
+    for(const score of ['180','180','101',...Array(visits-4).fill('0'),'40'])
+      match=practiceEngine.play(match,score,()=>true,()=>0.5)
+    const saved=JSON.parse(JSON.stringify(practiceEngine.confirmPractice({match,quickHistory:history})))
+    assert.equal(saved.quickHistory.length,10)
+    assert.equal(saved.result.previousBest,5)
+    assert.match(practiceEngine.practiceResult(saved.result),visits===4?/Beat/:visits===5?/Matched/:/Leg won/)
+    assert.equal(practiceEngine.practiceResult({...saved.result,won:false}),'')
+    assert.equal(practiceEngine.practiceResult(practiceEngine.confirmPractice({match,quickHistory:history.slice(0,9)}).result),'')
+  }
+})
+
+test('undo and redo preview exact balances and pending CPU finishes without scoring',()=>{
+  const previous={left:[101,40],visits:[100,100,100,161]}
+  for(const cpu of [0,40]){
+    const board={left:[41,40-cpu],visits:[...previous.visits,60,cpu]}
+    const match={human:0,board,previous}
+    const back=undoVisit(match)
+    const snapshot=JSON.stringify(back)
+    assert.equal(correctionLine(match),'Undo · You 60 · CPU '+cpu+' → Left · You 101 · CPU 40')
+    assert.ok(correctionLine(back).endsWith(cpu?'CPU checkout · Confirm leg to count it':'Left · You 41 · CPU 40'))
+    assert.equal(JSON.stringify(back),snapshot)
+    assert.equal(redoVisit(back).board,board)
+  }
 })

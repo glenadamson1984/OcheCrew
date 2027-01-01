@@ -1,3 +1,4 @@
+import {finishDarts} from './virtual-game.mjs'
 import {setupHint,singleFallback,practiceHistory as checkoutHistory} from './checkout-choice.mjs'
 import {measuredSession,sessionScore,scoringPractice,checkoutRoutes,drills,validTotal} from './virtual-calendar.mjs'
 
@@ -79,7 +80,11 @@ export function boardCall(match,route){
   if(left===0||rival===0)
     return (left===0?'You checked out. ':name+' checked out. ')+'Review the leg before confirming.'
   const legs='Legs. You '+wins[0]+'. '+name+' '+wins[1]+'. '
-  const scores=name+' has '+rival+' left. You have '+left+' left.'
+  const darts=finishDarts(rival)
+  const chance=darts===null?'':[
+    ' No checkout this visit.', ' One dart needed.', ' Two darts minimum.', ' Three darts needed.'
+  ][darts]
+  const scores=name+' has '+rival+' left.'+chance+' You have '+left+' left.'
   if(route)return legs+scores+' Suggested finish. '+spokenTarget(route)+'.'
   const setup=setupHint(left)
   return legs+scores+(setup?' '+spokenTarget(setup)+'.':'')
@@ -383,4 +388,18 @@ export function pendingTraining(session){
       `Review guided score · ${score}/10`,
     manual:manual?`Review manual draft · ${draft}/10`:''
   }
+}
+
+// Scores only append. Include each draft so corrections and undo are reversible.
+export function practiceProgressKey(data){
+  return JSON.stringify(data.map(record=>[record.scores.length,record.attempts]))
+}
+
+export function protectPracticeExit(browser){
+  function warn(event){
+    event.preventDefault()
+    event.returnValue=true
+  }
+  browser.addEventListener('beforeunload',warn)
+  return ()=>browser.removeEventListener('beforeunload',warn)
 }

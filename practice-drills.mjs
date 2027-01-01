@@ -1,4 +1,4 @@
-import {practiceHistory,guardNextTap,guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
+import {practiceProgressKey,protectPracticeExit,practiceHistory,guardNextTap,guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
 
 const key='ochecrew.practice.drills.v1'
 const panel=document.querySelector('#standalone')
@@ -20,7 +20,21 @@ try{
   if(Number.isInteger(saved?.active)&&drills[saved.active])active=saved.active
 }catch{warn()}
 
+let baseline=practiceProgressKey(data)
+let removeWarning
 function persist(){
+  writePractice()
+  const current=practiceProgressKey(data)
+  if(!temporary)baseline=current
+  if(current!==baseline){
+    removeWarning??=protectPracticeExit(window)
+  }else if(removeWarning){
+    removeWarning()
+    removeWarning=null
+  }
+}
+
+function writePractice(){
   if(temporary)return
   try{
     if(localStorage.getItem(key)!==snapshot){

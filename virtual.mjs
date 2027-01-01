@@ -1,6 +1,6 @@
 import { setupHint, practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
-import {pausedPreview,isBustBalance,bustPrompt,balanceShortcuts,balanceDraft,readVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
-import {checkoutPracticeCall,practiceDetailCall,recoveryCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
+import {pausedPreview,isBustBalance,bustPrompt,balanceShortcuts,balanceConversion,balanceDraft,readVisitDraft,writeVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
+import {protectPracticeExit,checkoutPracticeCall,practiceDetailCall,recoveryCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
 import {qualifyingTrials,continueProResult,proSession,proStakes,pathway,proScout,preparePro,startPro,settlePro} from './virtual-school.mjs'
 import {tourPace,draftPace,local,localMeetings,localRecord,localMatch,shortlist,withBudget,balance,entryCost,tourRoute,enter,pauseFixture,pubMatch,pubPrize,settleBudget} from './virtual-budget.mjs'
 import {compareRival,openingPairs,opponentPreview,rankings,eventDraw,rivalForm} from './virtual-rankings.mjs'
@@ -10,7 +10,7 @@ import {cabinet,newlyEarned,startSeason} from './virtual-trophies.mjs'
 import {qualifyingInvitation,inboxReports,trainingIndex,trainingSummary,briefingStatus,halfwayReview,fixtureMail,inboxPage,inboxMatches,formReport,reaction,reviseTraining,reviewTraining,openSeason,openingSession,advanceOpening,continueTour,readMessage,rivalry} from './virtual-inbox.mjs'
 import {focusReason,drillRecord,draftTraining,trainingStops,validTotal,fixturePlan,dateLabel,drills,scores,scheduleTraining} from './virtual-calendar.mjs'
 import {checkout,visitStats,visitQuestion,previewVisit} from './score.mjs'
-import {readStandalone,careerFinish,checkoutReport,checkoutSummary,legScoring,visitEdit,correctionUndoLabel,undoCorrection,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replaySteps,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
+import { practiceResult, confirmPractice, practiceBenchmark, quickForm, restoreQuickSetup, hasGameProgress,readStandalone,careerFinish,checkoutReport,checkoutSummary,cardStats,legSummary,finishWindow,legComparison,visitEdit,correctionUndoLabel,undoCorrection,correctionLine,undoVisit,redoVisit,canRedoVisit,unfinishedChances,nextChance,replaySteps,replayFrames,replayLine,rivalSample,rivalScoring,practiceForm,practiceRival,repeatFormat,rivalStyle,tour,rounds,prizes,fixture,nextLeg,play,legHistory,confirmQuick} from './virtual-game.mjs'
 
 const game=document.querySelector('#game')
 const params=new URLSearchParams(location.search)
@@ -25,6 +25,15 @@ const key=practice501?'ochecrew.practice.501.v1':leagueMode?'ochecrew.virtual.le
 const fresh={season:1,results:[],round:0,target:null,match:null,result:null,quick:50,start:501,goal:1,titles:0}
 let snapshot,conflict=false
 let state=fresh,upload,legacy,loadFailed=false,temporary=false
+const savedMessage=document.querySelector('#save').textContent
+let removeExitWarning
+function guardGame(unsaved){
+  if(unsaved)removeExitWarning??=protectPracticeExit(window)
+  else if(removeExitWarning){
+    removeExitWarning()
+    removeExitWarning=null
+  }
+}
 function warning(){
   document.querySelector('#save').textContent='Storage unavailable. Progress may be lost on reload.'
 }
@@ -42,7 +51,9 @@ try{
       }
     }
   }
-  if(saved&&Array.isArray(saved.results))state=saved
+  if(saved&&Array.isArray(saved.results)){
+    state=practice501||cupMode||leagueMode?saved:restoreQuickSetup(saved,fresh)
+  }
 }catch{
   loadFailed=!careerMode
   warning()
@@ -50,12 +61,32 @@ try{
 
 if(!practice501&&!cupMode&&!leagueMode)state=withBudget(state)
 
+// Keep the scorer mounted so a retry cannot clear a draft or repeat a visit.
+let retryPanel
+function offerRetry(){
+  if(retryPanel){
+    retryPanel.querySelector('p').textContent='Still unable to save. Free up space and retry.'
+    return
+  }
+  retryPanel=document.createElement('section')
+  retryPanel.innerHTML='<p role="alert">Game updated here but not saved. Free up space and retry before leaving.</p><button type="button">Retry saving</button>'
+  retryPanel.querySelector('button').onclick=()=>persist(state)
+  game.before(retryPanel)
+}
+function clearRetry(){
+  retryPanel?.remove()
+  retryPanel=null
+}
+
 function persist(next){
+  const previous=state
   state=next
   if(careerMode)return upload?.(next)
-  if(loadFailed||temporary)return
+  if(loadFailed||temporary)return guardGame(hasGameProgress(state))
   try{
     if(conflict||localStorage.getItem(key)!==snapshot){
+      state=previous
+      clearRetry()
       conflict=true
       render()
       return false
@@ -63,7 +94,14 @@ function persist(next){
     const raw=JSON.stringify(state)
     localStorage.setItem(key,raw)
     snapshot=raw
-  }catch{warning()}
+    clearRetry()
+    guardGame(false)
+    document.querySelector('#save').textContent=savedMessage
+  }catch{
+    guardGame(hasGameProgress(state))
+    offerRetry()
+    warning()
+  }
 }
 function save(next){
   if(persist(next)!==false)render()
@@ -846,16 +884,29 @@ function checkoutPanel(card){
   </section>`
 }
 
-function quickCard({start,goal,average,legs,wins,rival}){
-  const visits=legs.reduce((sum,l)=>sum+l.visits,0)
-  const points=legs.reduce((sum,l)=>sum+l.points,0)
-  const best=Math.max(...legs.map(l=>l.high))
-  const complete=legs.length===wins[0]+wins[1]
+function quickComparison(card){
+  if(practice501||careerMode||leagueMode||cupMode)return ''
+  const form=quickForm(state.quickHistory||[],card)
+  if(!form)return ''
+  return `<div class="stop"><small>Same format and CPU target · Last 10 matches</small>
+    <p>Won ${form.wins} of ${form.count} · ${form.average} points per visit</p>
+    ${form.best===null?'':`<p>Best winning leg · ${form.best} visits</p>`}
+    <p>Oldest to latest · ${form.trend.join(' → ')}</p></div>`
+}
+
+function quickCard(card){
+  if(!card?.legs)return '<p>Leg details unavailable in this save.</p>'
+  const {start,goal,average,legs,wins,rival}=card
+  const stats=cardStats(card)
   return `<div class="quick-card">
-    <small>${Number(start)} · First to ${Number(goal)} · ${escape(rival||'CPU')} target ${Number(average)}</small>
-    ${complete&&visits?`<p>Your scoring · ${(points/visits).toFixed(1)} per visit · Best ${best}</p>`:!complete?'<p>Earlier legs unavailable in this save.</p>':''}
+    <small>${start??'—'} · First to ${goal??'—'} · ${escape(rival||'CPU')} target ${average??'—'}</small>
+    ${stats?`<p>Your scoring · ${stats.average} per visit · High ${stats.high} · Best checkout ${stats.finish||'—'}</p>`:'<p>Incomplete scorecard · Match averages unavailable.</p>'}
     ${checkoutPanel({start,legs,wins})}
-    ${legs.map(l=>`<div class="stop"><b>Leg ${Number(l.number)} · ${l.won?'You':escape(rival||'CPU')}</b>Checkout ${Number(l.finish)}</div>${finishPanel(l.finish)}${legReplay(start,l,rival)}`).join('')}
+    ${legs.map(l=>{
+      const line=legSummary(start,l,rival||'CPU')
+      return `<div class="stop"><b>Leg ${l.number??'—'}</b>${escape(line.finish)}</div>
+        ${line.scoring?'<p>'+escape(line.scoring)+'</p>':''}${finishPanel(l.finish)}${legReplay(start,l,rival)}`
+    }).join('')}
   </div>`
 }
 
@@ -873,15 +924,22 @@ function repeatButton(card,index){
   if(!format)return ''
   const label=practice501?'Practise again · '+format.name+' · '+format.average:
     'Play again · '+format.start+' · First to '+format.goal+' · CPU '+format.average
-  return `<button type="button" data-action="repeat-format" data-index="${index}">${escape(label)}</button>`
+  const play=(text,delta)=>`<button type="button" data-action="repeat-format" data-index="${index}" data-delta="${delta}">${escape(text)}</button>`
+  if(practice501&&!format.rehearsal)return play(label,0)
+  const alternatives=[-5,5].map(delta=>{
+    const next=repeatFormat(card,practice501,delta)
+    const pace=practice501?(delta<0?'Slower':'Faster'):(delta<0?'Easier':'Harder')
+    return next?play(pace+' · CPU '+next.average,delta):''
+  }).join('')
+  return play(label,0)+'<div class="actions">'+alternatives+'</div>'
 }
 
 function recentQuick(){
   const cards=state.quickHistory||[]
   if(!cards.length)return ''
   return `<section class="cup-entry quick-history"><small>Last 10 ${practice501?'practice legs':'Quick Matches'} · This browser</small>
-    ${cards.map((card,i)=>`<details><summary>${i===0?'Latest · ':''}You ${escape(card.wins.join('–'))} ${escape(card.rival||'CPU')} · ${Number(card.start)} game</summary>
-      ${quickCard(card)}${repeatButton(card,i)}</details>`).join('')}
+    ${cards.map((card,i)=>`<details><summary>${i===0?'Latest · ':''}You ${escape(card.wins.join('–'))} ${escape(card.rival||'CPU')} · ${card.start??'—'} game</summary>
+      ${quickCard(card)}${quickComparison(card)}${repeatButton(card,i)}</details>`).join('')}
   </section>`
 }
 
@@ -897,9 +955,14 @@ function practiceComparison(average,rival){
 }
 function practiceView(){
   const result=state.result
+  const comparison=practiceResult(result)
+  const rematch=repeatFormat(result?.card,true)
+  const different=rematch?.rehearsal&&(rematch.name!==rehearsal?.name||rematch.average!==rehearsal?.average)
   return `<section class="match panel">
     <small>Train · Competitive 501</small>
     <h1>${result?(result.won?'Last leg won':'Last leg lost'):'Race to zero'}</h1>
+    ${comparison?`<p>${escape(comparison)}</p>`:''}
+    ${different?button('practice-rematch','Rematch · '+escape(rematch.name)+' · Target '+rematch.average,true):''}
     ${result?quickCard(result.card):'<p>One leg of 501. You throw first. Finish on a double or bull before the CPU checks out.</p>'}
     ${rehearsal?`<h2>${escape(rehearsal.name)} · Target ${rehearsal.average}</h2>
       <p>${escape(rivalStyle(rehearsal.name))}</p>
@@ -1006,7 +1069,7 @@ function visitLog(m,active=false){
   if(!m?.board.visits?.length)return ''
   const editable=active&&!m.board.left.includes(0)
   const rows=legHistory(m)
-  const scoring=legScoring(m)
+  const scoring=legComparison(m)
   return `<details class="visit-log">
     <summary>Leg ${Number(m.wins[0])+Number(m.wins[1])+1} · Visit history (${rows.length})</summary>
     ${scoring?`<details><summary>Compare this leg</summary>
@@ -1103,14 +1166,21 @@ function showFallback(){
   if(recovery)recovery.hidden=!hint||hint.hidden
 }
 
-function previewField(field){
+function previewField(field,filled=false){
+  field.dataset.filled=filled?field.value:''
   showFallback()
   const form=field.form
   game.querySelector('#visit-edit')?.replaceChildren()
   game.querySelectorAll('[data-action=undo],[data-action=redo],[data-action=undo-correction],[data-action=edit-visit]').forEach(control=>{
     control.disabled=field.name==='left'||!!field.value
   })
-  form.querySelectorAll('[data-total],[data-action=enter-left]').forEach(b=>b.disabled=!!field.value)
+  const convert=form.querySelector('[data-action=enter-left]')
+  if(convert){
+    const option=!filled&&balanceConversion(state.match.board,field.value)
+    convert.disabled=!!field.value&&!option
+    convert.textContent=filled?field.value+' scored':option?.label||'Enter points left'
+  }
+  form.querySelectorAll('[data-total]').forEach(b=>b.disabled=!!field.value)
   form.querySelector('[role=alert]').textContent=''
   const note=form.querySelector('#visit-preview')
   const calculating=field.name==='left'
@@ -1123,7 +1193,7 @@ function previewField(field){
 function changeEntry(form,draft){
   form.innerHTML=visitFields(state.match,draft)
   const field=form.querySelector('input')
-  previewField(field)
+  previewField(field,draft.total!=null)
   field.focus()
 }
 
@@ -1136,16 +1206,19 @@ function matchView(m){
   const route=selectedFinish(m,suggested)
   const fallback=winner<0?(route?singleFallback(board.left[human],route):setupHint(board.left[human])):''
   const options=winner<0?finishOptions(board.left[human],suggested):[]
+  const benchmark=practice501?practiceBenchmark(state.quickHistory,m):''
   const players=['You',escape(m.name)]
   return `<section class="match panel">
     <small>${practice501?'Practice · Competitive 501':m.pro?escape(m.title):m.local?local.title:m.pub?'The Lantern · Free pub match':leagueMode?'League · Week '+(state.results.length+1):cupMode?stage(state.players.length):m.career?tour[state.results.length]+' · '+rounds[state.round]:'Quick match'} · First to ${Number(m.goal)}</small>
-    ${rehearsal&&(m.name!==rehearsal.name||m.average!==rehearsal.average)?`<p>Practice leg in progress. Finish it or discard it before practising against ${escape(rehearsal.name)}.</p>`:''}
+    ${rehearsal&&m.name!==rehearsal.name?`<p>Practice leg in progress. Finish it or discard it before practising against ${escape(rehearsal.name)}.</p>`:''}
     <div class="row"><b>Leg ${Number(wins[0])+Number(wins[1])+1} · ${Number(wins[0])} – ${Number(wins[1])}</b><p>CPU target ${Number(m.average)}</p></div>
+    ${benchmark?`<p>${benchmark}</p>`:''}
     <div class="scores">${players.map((name,i)=>{
       const side=i===0?human:1-human
+      const finish=winner<0?finishWindow(board.left[side]):''
       const stats=visitStats(board.visits,side)
       const last=board.visits.filter((_,j)=>j%2===side).at(-1)
-      return `<div><b>${name}</b><strong>${Number(board.left[side])}</strong><p>Last ${escape(last??'—')}<br>${stats.average} / visit</p></div>`
+      return `<div><b>${name}</b><strong>${Number(board.left[side])}</strong><p>${finish?finish+'<br>':''}Last ${escape(last??'—')}<br>${stats.average} / visit</p></div>`
     }).join('')}</div>
     <b id="turn-status" role="status">${winner>=0?(winner===human?'You win the leg!':players[1]+' wins the leg'):'Your throw'+(route?' · '+route:'')}</b>
     ${(route||fallback)&&winner<0?`<p id="single-fallback" ${fallback?'':'hidden'}>${escape(fallback)}</p>`:''}
@@ -1154,7 +1227,7 @@ function matchView(m){
     ${options.length>1?`<label>Checkout route · This visit only
       <select id="finish-choice">${options.map((option,i)=>`<option value="${escape(option)}" ${route===option?'selected':''}>${i?'':'Suggested · '}${escape(option)}</option>`).join('')}</select></label>`:''}
     ${winner>=0?button('accept',wins[winner===human?0:1]+1===m.goal?'Confirm match result':'Next leg',true):`
-      <form>${visitFields(m,careerMode?readVisitDraft(state):{})}</form>`}
+      <form>${visitFields(m,readVisitDraft(state))}</form>`}
     ${globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance?button('hear-board','Hear board')+(route&&winner<0?'<span id="recovery-control" hidden>'+button('hear-recovery','Hear recovery')+'</span>':'')+'<span id="board-voice" role="status"></span>':''}
     ${practice501?practiceReturn:careerMode?button('pause','Pause · Career & Inbox'):'<a href="/virtual.html?mode=career">Career Mode & Inbox</a>'}
     ${correctionUndoLabel(m)?button('undo-correction',correctionUndoLabel(m)):''}
@@ -1238,7 +1311,7 @@ function summary(r){
     ${career&&r.award?drawView({season:state.season,event:r.event}):''}
     ${career&&r.award?button('ranks','World Rankings · #'+rankings(state).player.rank):''}
     ${career&&r.unlocks?.length?`<div class="unlock"><small>Badge unlocked</small><b>${escape(r.unlocks.join(' · '))}</b></div>`:''}
-    ${!careerMode&&r.card?quickCard(r.card):''}
+    ${!careerMode&&r.card?quickCard(r.card)+quickComparison(r.card):''}
     ${preview}
     ${draft?`<p class="waiting-drill">Training in progress<br>${[draft.guide,draft.manual].filter(Boolean).map(escape).join('<br>')}</p>`:''}
     ${button('home',label,true)}
@@ -1282,9 +1355,19 @@ function render(){
   if(conflict){
     game.innerHTML=`<section role="alert"><h2>Game changed elsewhere</h2>
       <p>This action was not saved. Reload to open the latest game in this browser.</p>
-      ${button('reload-game','Reload latest game',true)}</section>`
+      ${button('reload-game','Reload latest game',true)}
+      ${hasGameProgress(state)?`<p>Or keep your position from before this action. Temporary progress ends when you leave or reload.</p>
+        ${button('keep-local','Play without saving')}`:''}</section>`
     const reload=game.querySelector('[data-action=reload-game]')
     reload.onclick=()=>location.reload()
+    const keep=game.querySelector('[data-action=keep-local]')
+    if(keep)keep.onclick=()=>{
+      temporary=true
+      conflict=false
+      guardGame(true)
+      document.querySelector('#save').textContent='The newer browser save is untouched.'
+      render()
+    }
     reload.focus()
     return
   }
@@ -1297,7 +1380,7 @@ function render(){
     more.onclick=()=>updateInbox(true)
   }
   const visitField=game.querySelector('.match form input')
-  if(visitField)previewField(visitField)
+  if(visitField)previewField(visitField,readVisitDraft(state).filled)
   const root=game.querySelector('.guided')
   if(root){
     const session=state.plan[0]
@@ -1365,7 +1448,11 @@ game.onchange=e=>{
     const match=chooseFinish(m,suggested,e.target.value)
     if(match===m)return
     stopBoard()
-    if(persist({...state,match})===false)return
+    // The restored draft may have been edited or cleared since resume.
+    const field=game.querySelector('.match form input[name=points],.match form input[name=left]')
+    const next=writeVisitDraft({...state,match},field?.name==='points'?field.value:undefined,
+      field?.name==='left'?field.value:undefined,!!field?.value&&field.dataset.filled===field.value)
+    if(persist(next)===false)return
     game.querySelector('#turn-status').textContent='Your throw · '+e.target.value
     const fallback=game.querySelector('#single-fallback')
     fallback.textContent=singleFallback(m.board.left[m.human],e.target.value)
@@ -1422,7 +1509,7 @@ game.onsubmit=e=>{
   if(e.target.id==='drill')return advance(e.target,'log',e.target.elements.hits.valueAsNumber)
   const left=e.target.elements.left
   if(left){
-    if(isBustBalance(left.value))return score('0',true)
+    if(isBustBalance(left.value,state.match.board.left[state.match.human]))return score('0',true)
     try{changeEntry(e.target,balanceDraft(state.match.board,left.value));guardNextTap(e.target)}
     catch(error){e.target.querySelector('[role=alert]').textContent=error.message}
     return
@@ -1436,15 +1523,23 @@ game.onclick=e=>{
   if(careerMode&&state.paused&&!['ranks','room','close-ranks','close-room','resume'].includes(action))return
   if(action?.startsWith('finish-'))return practiseFinish(e.target,action.slice(7),e.detail)
   switch(action){
-    case 'enter-left':
-      if(!e.target.form.elements.points.value)changeEntry(e.target.form,{left:''})
+    case 'enter-left':{
+      const form=e.target.form
+      const raw=form.elements.points.value
+      if(!raw)return changeEntry(form,{left:''})
+      const option=balanceConversion(m.board,raw)
+      if(option){
+        changeEntry(form,{total:option.total})
+        guardNextTap(form)
+      }
       return
+    }
     case 'cancel-left':return changeEntry(e.target.form,{})
     case 'fill-visit':{
       const field=e.target.form.elements.left||e.target.form.elements.points
       if(field.value)return
       field.value=e.target.dataset.total
-      field.dispatchEvent(new Event('input',{bubbles:true}))
+      previewField(field,true)
       field.form.querySelector('button.primary').focus({preventScroll:true})
       return
     }
@@ -1478,9 +1573,10 @@ game.onclick=e=>{
     }
     case 'pause':
       if(!careerMode||!m)return
-      const points=game.querySelector('input[name=points]')?.value.trim()
+      const scoreField=game.querySelector('input[name=points]')
+      const points=scoreField?.value.trim()
       const left=game.querySelector('input[name=left]')?.value
-      save(pauseWithDraft(state,points,left,pauseFixture))
+      save(pauseWithDraft(state,points,left,pauseFixture,!!points&&scoreField.dataset.filled===points))
       game.querySelector('.mail summary').focus()
       return
     case 'resume':
@@ -1534,9 +1630,13 @@ game.onclick=e=>{
       break
     }
     case 'pub':save(resumeParked(pubMatch(state)));break
+    case 'practice-rematch':
     case 'repeat-format':{
       if(m||careerMode||cupMode||leagueMode)return
-      const format=repeatFormat(state.quickHistory?.[Number(e.target.dataset.index)],practice501)
+      const rematch=action==='practice-rematch'
+      const format=rematch?repeatFormat(state.result?.card,true):
+        repeatFormat(state.quickHistory?.[Number(e.target.dataset.index)],practice501,Number(e.target.dataset.delta))
+      if(rematch&&(!practice501||!format?.rehearsal))return
       if(!format)return
       const match=nextLeg({...format,career:false,wins:[0,0]})
       const {start,goal,average}=format
@@ -1630,7 +1730,7 @@ game.onclick=e=>{
       if(m?.pro){save(settlePro(state));break}
       if(leagueMode){save(confirmWeek(state));break}
       if(cupMode){save(confirmTie(state));break}
-      const next=careerMode?settleBudget(state):confirmQuick(state)
+      const next=careerMode?settleBudget(state):practice501?confirmPractice(state):confirmQuick(state)
       if(next.result?.event!==undefined){
         next.result.unlocks=newlyEarned(state,next)
       }

@@ -124,12 +124,20 @@ export function practiceLine({ points, attempts }) {
     "Try " + (attempts.length + 1) + " of 3 · " + points + " left · " + hits + " made";
 }
 
+// A single inside the finishing double scores half and leaves half.
+// S1 on D1 is a bust, so it must never appear as a scoring shortcut.
+export function insideSingle(remaining) {
+  if (remaining === 50) return 25;
+  if (Number.isInteger(remaining) && remaining >= 4 && remaining <= 40 && remaining % 2 === 0)
+    return remaining / 2;
+}
+
 // A shortcut only fills the visit field. Keep room for a legal checkout,
 // then offer common scores and visits that leave familiar doubles.
 export function visitShortcuts(remaining) {
   if (!Number.isInteger(remaining) || remaining < 2) return [];
   const finish = checkout(remaining);
-  const choices = [60, 100, setupPlan(remaining)?.total, 140, 180, 45, 41, 26, 20,
+  const choices = [insideSingle(remaining), 60, 100, setupPlan(remaining)?.total, 140, 180, 45, 41, 26, 20,
     ...[32, 40, 16, 8, 4, 2].map(left => remaining - left)];
   const values = [...new Set(choices)].filter(n => n > 0 && n < remaining - 1);
   const result = values.slice(0, finish ? 3 : 4).sort((a, b) => a - b);

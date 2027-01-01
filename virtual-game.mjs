@@ -92,16 +92,40 @@ export function practiceRival(name,average){
 }
 
 // Only reuse the format. Never carry a score, draft or opponent state into a new leg.
-export function repeatFormat(card,practice){
+export function repeatFormat(card,practice,delta=0){
+  if(![-5,0,5].includes(delta))return null
   if(!card||![301,501].includes(card.start)||![1,2,3,5].includes(card.goal))return null
   const {start,goal,rival,average}=card
   if(practice&&(start!==501||goal!==1))return null
   if(rival!=null){
-    const opponent=practice&&practiceRival(rival,average)
+    if(!practice||!practiceRival(rival,average))return null
+    const opponent=practiceRival(rival,average+delta)
     return opponent?{...opponent,start,goal}:null
   }
+  if(practice&&delta!==0)return null
   if(!Number.isInteger(average)||average<25||average>100)return null
-  return {name:'CPU',average,start,goal}
+  const target=average+delta
+  if(target<25||target>100)return null
+  return {name:'CPU',average:target,start,goal}
+}
+
+// Repair only the next game's controls in memory. Never rewrite scores or
+// fill in missing statistics on an old card. Web stores CPU pace as quick.
+export function restoreQuickSetup(saved, defaults){
+  const pace='average' in defaults?'average':'quick'
+  const alternate=pace==='average'?'quick':'average'
+  const format=saved.match??saved.result?.card
+  const start=[saved.start,format?.start].find(n=>n===301||n===501)
+  const goal=[saved.goal,format?.goal].find(n=>[1,2,3,5].includes(n))
+  const average=[saved[pace],saved[alternate],format?.average]
+    .find(n=>Number.isInteger(n)&&n>=25&&n<=100)
+  return {...saved,start:start??defaults.start,goal:goal??defaults.goal,[pace]:average??defaults[pace]}
+}
+
+// Changing setup options alone does not put any played progress at risk.
+export function hasGameProgress(state){
+  return !!(state?.match||state?.result||state?.size||state?.fixtures?.length||
+    state?.results?.length||state?.quickHistory?.length||state?.archive?.length)
 }
 
 // A missing slot is different from an unreadable one. Only the former
@@ -111,9 +135,19 @@ export function readStandalone(raw,mode){
   const s=JSON.parse(raw)
   const m=s?.match
   const pair=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isInteger(n)&&n>=0)
+  // Summary-only saves can omit legs. Reject malformed rows before rendering
+  // or appending a new result, leaving the original storage slot untouched.
+  const validLegs=legs=>legs==null||(Array.isArray(legs)&&legs.every(leg=>
+    leg&&typeof leg==='object'&&!Array.isArray(leg)&&
+    ['number','finish','visits','points','high'].every(key=>leg[key]==null||Number.isInteger(leg[key]))))
+  const validCard=card=>card&&pair(card.wins)&&validLegs(card.legs)&&
+    (card.rival==null||typeof card.rival==='string')&&
+    ['start','goal','average'].every(key=>card[key]==null||Number.isFinite(card[key]))
   const players=Array.isArray(s?.players)&&s.players.every(p=>typeof p?.name==='string')
   if(!s||typeof s!=='object'||Array.isArray(s)||
     ['archive','results','quickHistory'].some(k=>s[k]!=null&&!Array.isArray(s[k]))||
+    (s.quickHistory&&!s.quickHistory.every(validCard))||
+    (s.result?.card!=null&&!validCard(s.result.card))||!validLegs(m?.quickLegs)||
     (m&&(!pair(m.wins)||!pair(m.board?.left)||![0,1].includes(m.human)||
       !Array.isArray(m.board.visits)||!m.board.visits.every(Number.isInteger)))||
     (s.result&&!pair(s.result.wins))||
@@ -236,13 +270,20 @@ export function visitEdit(match,index,raw,byLeft=false){
 
 export function correctionLine(match){
   const parts=[]
-  function describe(label,before,after){
+  function describe(label,before,after,target){
     const i=before.visits.length
     const reply=after.visits[i+1]
-    parts.push(label+' · You '+after.visits[i]+(reply==null?'':' · CPU '+reply))
+    const you=target.left[match.human],cpu=target.left[1-match.human]
+    const outcome=you===0||cpu===0
+      ? (you===0?'Your':'CPU')+' checkout · Confirm leg to count it'
+      : 'Left · You '+you+' · CPU '+cpu
+    parts.push(label+' · You '+after.visits[i]+(reply==null?'':' · CPU '+reply)+' → '+outcome)
   }
-  if(match.previous)describe('Undo',match.previous,match.board)
-  if(canRedoVisit(match))describe('Redo',match.board,undoneVisits.get(match.board))
+  if(match.previous)describe('Undo',match.previous,match.board,match.previous)
+  if(canRedoVisit(match)){
+    const next=undoneVisits.get(match.board)
+    describe('Redo',match.board,next,next)
+  }
   return parts.join('\n')
 }
 
@@ -422,6 +463,26 @@ export function legScoring({start,human,board}){
   return [scoringLine('You',sides[human]),scoringLine('CPU',sides[1-human])]
 }
 
+// Routes are suggestions for the board at the start of a committed turn.
+// A zero can be a bust or a miss, so never infer attempts at double.
+export function legComparison(match){
+  const lines=legScoring(match)
+  if(!lines)return null
+  const seen=new Set()
+  for(const row of legHistory(match)){
+    if(!row.player||row.left===0)continue
+    const before=row.left+row.points
+    if(seen.has(before))continue
+    const route=checkout(before)
+    if(!route)continue
+    if(!seen.size)lines.push('Routes to practise · Recent scores you had a chance to finish')
+    lines.push(before+' · '+route)
+    seen.add(before)
+    if(seen.size===3)break
+  }
+  return lines
+}
+
 // Use actual visits including zeros. The bands are mutually exclusive.
 function scoringLine(name,visits){
   const {count,average,high,maximums}=visitStats(visits,0,1)
@@ -502,14 +563,45 @@ export function confirmQuick(state){
   return {...next,result:{...next.result,card},quickHistory:[card,...(state.quickHistory||[])].slice(0,10)}
 }
 
+// History is newest first. Only a completed race can contribute a result.
+// Weight scoring by visits, keeping each match separate in the trend.
+export function quickForm(history,card){
+  if(!repeatFormat(card,false))return null
+  const {start,goal,average}=card
+  const trend=[]
+  let wins=0,points=0,visits=0,best=null
+  for(const c of history.slice(0,10)){
+    if(c.start!==start||c.goal!==goal||c.average!==average||c.rival!=null)continue
+    const [player,cpu]=c.wins
+    if(Math.max(player,cpu)!==goal||Math.min(player,cpu)>=goal)continue
+    const stats=cardStats(c)
+    if(!stats||stats.average==='—'||c.legs.at(-1).won!==(player===goal))continue
+    trend.push(stats.average)
+    if(player===goal)wins++
+    for(const leg of c.legs){
+      points+=leg.points
+      visits+=leg.visits
+      if(leg.won&&(best===null||leg.visits<best))best=leg.visits
+    }
+  }
+  if(trend.length<2)return null
+  return {count:trend.length,wins,average:(points/visits).toFixed(1),trend:trend.reverse(),best}
+}
+
 // Practice history is newest first. A named rival has a different playing
 // style from the generic CPU, even at the same target average.
 export function practiceForm(cards,average,rival){
-  const legs=cards.slice(0,10)
-    .filter(c=>c.start===501&&c.goal===1&&c.average===average&&c.rival===rival)
-    .map(c=>c.legs?.[0])
-    .filter(l=>typeof l?.won==='boolean'&&Number.isInteger(l.visits)&&l.visits>0&&
-      Number.isInteger(l.points)&&l.points>=0&&l.points<=501)
+  if(!Array.isArray(cards))return null
+  const legs=[]
+  for(const c of cards.slice(0,10)){
+    if(c?.start!==501||c.goal!==1||c.average!==average||c.rival!==rival||c.legs?.length!==1)continue
+    const leg=c.legs[0]
+    if(typeof leg?.won!=='boolean'||!leg.visits||!recordedScoring(501,leg))continue
+    // Legacy summaries may omit the final tally. When present it must agree.
+    if(c.wins!=null&&(c.wins[0]!==Number(leg.won)||c.wins[1]!==Number(!leg.won)))continue
+    if(leg.number!=null&&leg.number!==1)continue
+    legs.push(leg)
+  }
   if(!legs.length)return null
   const wins=legs.filter(l=>l.won)
   const points=legs.reduce((sum,l)=>sum+l.points,0)
@@ -520,4 +612,87 @@ export function practiceForm(cards,average,rival){
     average:(points/visits).toFixed(1),
     trend:legs.slice(0,5).reverse().map(l=>(l.points/l.visits).toFixed(1))
   }
+}
+
+// Capture the same comparison shown during play before the oldest leg expires.
+export function confirmPractice(state){
+  const next=confirmQuick(state)
+  if(next===state||next.match||!next.result?.won)return next
+  const {average,rival}=next.result.card
+  const previousBest=practiceForm(state.quickHistory,average,rival)?.best
+  return previousBest?{...next,result:{...next.result,previousBest}}:next
+}
+
+export function practiceResult(result){
+  const {card,previousBest,won}=result||{}
+  if(!won||!card||!Number.isSafeInteger(previousBest)||previousBest<3)return ''
+  const visits=practiceForm([card],card.average,card.rival)?.best
+  if(!visits)return ''
+  if(visits===previousBest)return 'Matched your recent best of '+visits+' visits'
+  return (visits<previousBest?'Beat your recent best':'Leg won')+' · '+visits+' visits · Previous best '+previousBest
+}
+
+// Count the player's upcoming visit from the board so undo and resume stay in sync.
+export function practiceBenchmark(cards,m){
+  if(m.start!==501||m.goal!==1||m.board.left.includes(0)||m.board.visits.length%2!==m.human)return ''
+  const best=practiceForm(cards,m.average,m.rehearsal?m.name:undefined)?.best
+  if(!best)return ''
+  const visit=Math.floor(m.board.visits.length/2)+1
+  const summary='Visit '+visit+' · Best recent win in '+best+' visits'
+  if(visit>best||!finishDarts(m.board.left[m.human]))return summary
+  return summary+(visit<best?' · Check out now to beat it':' · Check out now to match it')
+}
+
+// Use all legal doubles, independent of the player's preferred route.
+export function finishDarts(points){
+  if(!Number.isInteger(points)||points<2||points>170)return null
+  for(let darts=1;darts<=3;darts++){
+    if(checkout(points,darts))return darts
+  }
+  return 0
+}
+
+export function finishWindow(points){
+  const darts=finishDarts(points)
+  if(darts===null)return ''
+  return darts?darts+'-dart finish':'No finish this visit'
+}
+
+// A summary may have points and visits even when its high or checkout is missing.
+function recordedScoring(start,leg){
+  if(!leg||![301,501].includes(start))return false
+  const {points,visits,trace}=leg
+  return Number.isSafeInteger(visits)&&visits>=0&&Number.isInteger(points)&&
+    points>=0&&points<=Math.min(start,180*visits)&&
+    (typeof leg.won!=='boolean'||leg.won===(points===start))&&
+    (trace==null||replayFrames(start,leg).length>0)
+}
+
+export function legSummary(start,leg,rival='CPU'){
+  const finish=typeof leg.won==='boolean'&&checkout(leg.finish)
+    ?(leg.won?'You':rival)+' checked out '+leg.finish:'Checkout unavailable'
+  const scoring=recordedScoring(start,leg)&&leg.visits>0
+    ?'Your scoring · '+leg.points+' points in '+leg.visits+(leg.visits===1?' visit':' visits')+
+      ' · '+(leg.points/leg.visits).toFixed(1)+' per visit':''
+  return {finish,scoring}
+}
+
+export function cardStats({start,legs,wins}){
+  if(!Array.isArray(legs)||!legs.length||legs.length!==wins[0]+wins[1])return null
+  let visits=0,points=0,high=0,finish=0,won=0
+  for(const leg of legs){
+    if(!recordedScoring(start,leg)||typeof leg.won!=='boolean'||
+      !Number.isInteger(leg.high)||leg.high<0||leg.high>Math.min(180,leg.points)||
+      leg.points>leg.high*leg.visits)return null
+    visits+=leg.visits
+    points+=leg.points
+    high=Math.max(high,leg.high)
+    if(leg.won){
+      won++
+      if(!checkout(leg.finish)||leg.finish>leg.high)finish=null
+      else if(finish!==null)finish=Math.max(finish,leg.finish)
+    }
+  }
+  if(won!==wins[0])return null
+  return {average:visits?(points/visits).toFixed(1):'—',high:visits?high:'—',finish}
 }

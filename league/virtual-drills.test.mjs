@@ -424,3 +424,22 @@ test("reject damaged or newer practice records before replacing any saved turns"
   assert.throws(() => practiceRecords(null), /Unsupported/);
   assert.deepEqual(practiceRecords({ data: [good] })[0], good);
 });
+
+import { practiceProgressKey, protectPracticeExit } from '../guided-drills.mjs'
+
+test('temporary practice protects corrections and completed sets until changes are gone',()=>{
+  const data=[{attempts:[],scores:[]},{attempts:[false],scores:[3]}]
+  const original=practiceProgressKey(data)
+  data[1].attempts[0]=true
+  assert.notEqual(practiceProgressKey(data),original)
+  data[1].attempts[0]=false
+  assert.equal(practiceProgressKey(data),original)
+  data[0].scores.push(0)
+  assert.notEqual(practiceProgressKey(data),original)
+  const browser=new EventTarget()
+  const remove=protectPracticeExit(browser)
+  const leave=()=>browser.dispatchEvent(new Event('beforeunload',{cancelable:true}))
+  assert.equal(leave(),false)
+  remove()
+  assert.equal(leave(),true)
+})

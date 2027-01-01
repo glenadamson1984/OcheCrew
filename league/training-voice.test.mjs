@@ -70,3 +70,16 @@ test("recovery speech follows the selected first dart and distinguishes a setup 
   assert.equal(recoveryCall(40, "S8 → D16"), "");
   assert.equal(recoveryCall(169, null), "");
 });
+
+test('Hear board calls the opposing checkout window from committed scores only',()=>{
+  for(const human of [0,1]){
+    for(const [rival,cue] of [[40,'One dart needed.'],[50,'One dart needed.'],
+      [100,'Two darts minimum.'],[170,'Three darts needed.'],[169,'No checkout this visit.'],[171,'']]){
+      const match={human,wins:[1,0],name:'Mia',draft:'24',board:{left:human?[rival,32]:[32,rival]}}
+      const line=boardCall(match,'D16')
+      assert.ok(line.includes('Mia has '+rival+' left.'+(cue?' '+cue:'')+' You have 32 left. Suggested finish. Double 16.'))
+      assert.equal(boardCall({...match,paused:true},'D16'),'')
+      assert.equal(boardCall({...match,board:{left:human?[rival,0]:[0,rival]}}),'You checked out. Review the leg before confirming.')
+    }
+  }
+})
