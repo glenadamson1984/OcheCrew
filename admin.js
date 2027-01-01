@@ -1,3 +1,4 @@
+import {directoryUpdate,updateListing} from './league/directory-update.mjs'
 import {welcomeReference,welcomeRoom} from './welcome-link.mjs'
 import {loadActivity} from './virtual-activity.mjs'
 import {signupReview} from './league/signup.mjs'
@@ -179,27 +180,9 @@ async function dashboard(user){
   if(missing.length){
     const panel=document.createElement('article')
     $('stats').after(panel)
-    const status=add(panel,'p',missing.length+(missing.length===1?' approved player needs':' approved players need')+' a directory update. This lists them in their county and any pool they joined. It does not approve new players.')
-    status.setAttribute('role','status')
-    const sync=add(panel,'button','Update approved player lists')
-    sync.type='button'
-    sync.onclick=async()=>{
-      sync.disabled=true
-      try{
-        for(const member of missing){
-          if(auth.currentUser?.uid!==user.uid)return
-          await runTransaction(db,async tx=>{
-            if(!(await tx.get(doc(db,'approvals',member.id))).exists())throw Error()
-            listApproved(tx,member)
-          })
-        }
-        status.textContent='Approved player lists updated.'
-        sync.hidden=true
-      }catch{
-        status.textContent='Directory update incomplete. Check the published Firestore rules and refresh before retrying.'
-        sync.disabled=false
-      }
-    }
+    directoryUpdate(panel,missing,id=>runTransaction(db,tx=>updateListing(tx,{
+      approval:doc(db,'approvals',id),member:doc(db,'members',id),pool:doc(db,'pool',id)
+    })),()=>auth.currentUser?.uid===user.uid)
   }
   let activityRecords,currentDraw,countyFilter='',stageFilter=''
   const loadFounders=$('loadFounders')
