@@ -49,6 +49,7 @@ export function unreadShortcut(main,button,reveal){
         expand(false)
         reveal?.(panel)
         for(let el=panel;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true
+        panel.dispatchEvent(new Event('open-unread'))
         panel.querySelector('summary').focus({preventScroll:true})
         panel.scrollIntoView({block:'start'})
       }
@@ -115,6 +116,7 @@ export function conversation(store,{title,uid,other,key,closes}){
     else draw()
   }
   const older=add(panel,'button','Show earlier messages')
+  list.before(older)
   older.type='button'
   older.hidden=true
   const field=add(panel,'label','')
@@ -144,6 +146,7 @@ export function conversation(store,{title,uid,other,key,closes}){
   window.addEventListener('offline',updateConnection)
   window.addEventListener('online',updateConnection)
   updateConnection()
+  let seekUnread=true
   const cache=new Map(),purging=new Set()
   // A chat can stay open inside a collapsed admin section or a hidden player card.
   let visibleLog=typeof IntersectionObserver==='undefined'
@@ -204,7 +207,7 @@ export function conversation(store,{title,uid,other,key,closes}){
     const waiting=panel.dataset.history==='waiting'
     summary.textContent=(waiting?'Checking message history… ':panel.dataset.history==='failed'?'Could not check history. Refresh to retry. ':'')+
       (mine?'Last sent by you · '+clock.format(mine.sent)+' Ireland':'')
-    if(!panel.open){latest.hidden=retry.hidden=true;list.replaceChildren();cache.clear();return}
+    if(!panel.open){seekUnread=true;latest.hidden=retry.hidden=true;list.replaceChildren();cache.clear();return}
     older.hidden=active.length<=count
     const earlier=earlierUnread(active,count,uid,seen)
     older.textContent=earlier?'Show earlier messages · '+earlier+' unread':'Show earlier messages'
@@ -214,6 +217,7 @@ export function conversation(store,{title,uid,other,key,closes}){
     for(const id of cache.keys())if(!displayed.has(id))cache.delete(id)
     for(const el of [...list.children])if(!displayed.has(el.dataset.id))el.remove()
     if(!visible.length){
+      seekUnread=true
       latest.hidden=retry.hidden=true
       list.replaceChildren()
       if(panel.dataset.history==='ready')add(list,'p','No messages in this chat in the last 14 days.')
@@ -227,6 +231,7 @@ export function conversation(store,{title,uid,other,key,closes}){
     // Recheck both expiry and weekly closure before displaying or marking anything read.
     if(Date.now()>=wake)return draw()
     if(!panel.open||document.hidden||!visibleLog)return
+    const firstUnread=visible.find(row=>row.sender!==uid&&row.sent>seen)
     const fragment=document.createDocumentFragment()
     let complete=true
     visible.forEach((row,i)=>{
@@ -235,6 +240,7 @@ export function conversation(store,{title,uid,other,key,closes}){
       item.dataset.id=row.id
       const mine=row.sender===uid
       if(mine)item.className='mine'
+      if(row===firstUnread)add(item,'strong',earlier?'Unread · More above':'First unread').className='unread-start'
       add(item,'small',(mine?'You':other)+' · '+clock.format(row.sent))
       const deadline=messageDeadline(row.sent,closes)
       if(deadline.at-Date.now()<=86400000)
@@ -252,7 +258,11 @@ export function conversation(store,{title,uid,other,key,closes}){
     list.replaceChildren(fragment)
     retry.disabled=false
     retry.hidden=complete
-    if(showEarlier){
+    const start=seekUnread&&list.querySelector('.unread-start')
+    seekUnread=false
+    if(start){
+      list.scrollTop+=start.parentElement.getBoundingClientRect().top-top
+    }else if(showEarlier){
       list.scrollTop=0
       showEarlier=false
     }else if(anchor){
@@ -264,9 +274,15 @@ export function conversation(store,{title,uid,other,key,closes}){
       seen=visible.at(-1).sent
       try{sessionStorage.setItem(key,String(seen))}catch{}
       unreadCount(0)
+      list.querySelector('.unread-start')?.remove()
     }
   }
   older.onclick=()=>{count+=20;showEarlier=true;draw()}
+  panel.addEventListener('open-unread',()=>{
+    seekUnread=true
+    showEarlier=false
+    draw()
+  })
   panel.ontoggle=()=>{count=20;showEarlier=false;draw()}
   send.onclick=async()=>{
     if(stopped||input.disabled)return

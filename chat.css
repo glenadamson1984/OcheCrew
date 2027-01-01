@@ -22,3 +22,4 @@ button.chat-bell[aria-expanded=true]{color:#082922;background:#c3fc83}
 .chat-inbox button small{color:#cbe0d7;font-size:.92rem;text-transform:none;letter-spacing:normal}
 .chat-inbox button:focus-visible,.chat-bell:focus-visible{outline:3px solid white;outline-offset:2px}
 .chat-inbox[hidden],button.chat-bell[hidden]{display:none}
+.private-chat .unread-start{display:block;color:#c3fc83;font-size:.95rem;margin-bottom:4px}
