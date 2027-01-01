@@ -8,7 +8,7 @@ import {fixtureCalendar,upcomingCalendar,fixtureFromHash,pairFromHash,fixtureUrl
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
-import {welcomeSlots,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,weeklyOffers,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
+import {sharedWelcomeTimes,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,weeklyOffers,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -35,23 +35,25 @@ const clock={format(at){
   const label=clockFormat.format(at)
   return label.replace(/\b00:00\b/,'00:00 (midnight)').replace(/\b12:00\b/,'12:00 (noon)')
 }}
-function fillTimes(select,ignoreId,weekOf){
+function fillTimes(select,ignoreId,weekOf,shared=null){
   const hour=3600000, now=Date.now()
   const [start,end]=weekOf?weekBounds(weekOf):[now,now+14*24*hour+60000]
   const first=Math.ceil(Math.max(now+60000,start)/hour)*hour
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
-  preferred.label='Your saved hours'
+  const both=document.createElement('optgroup')
+  both.label='Shared available hours'
+  preferred.label=shared?'Your saved hours only':'Your saved hours'
   other.label='Other times'
   const reserved=new Set(records.flatMap(r=>r.id===ignoreId?[]:reservedTimes(r.data(),Date.now(),uid)))
   for(let i=0;i<14*24;i++){
     const at=first+i*hour
     if(at>=end||at>=now+31*24*hour)break
     if(overlaps(reserved,at)||repeatedIrishHour(at))continue
-    const group=available(profile.hours,at)?preferred:other
+    const group=shared?.has(at)?both:available(profile.hours,at)?preferred:other
     group.append(new Option(clock.format(at),String(at)))
   }
-  select.replaceChildren(...[preferred,other].filter(g=>g.childElementCount))
-  return preferred.childElementCount
+  select.replaceChildren(...[both,preferred,other].filter(g=>g.childElementCount))
+  return preferred.childElementCount+both.childElementCount
 }
 function distinctTimes(fields){
   const chosen=new Set(fields.map(field=>field.value).filter(Boolean))
@@ -65,9 +67,12 @@ function updateInvitationTimes(){
   $('moreTimes').querySelector('summary').textContent=count?
     count+(count===1?' additional time selected':' additional times selected'):'Offer up to two other times'
 }
-function offerTimes(pair=null){
+function offerTimes(pair=null,welcome=null){
+  // Collapsing a welcome draft must not replace shared choices with host-only times.
+  $('book').toggleAttribute('data-welcome-draft',!!welcome)
+  const shared=welcome?.checked?new Set(welcome.slots):null
   const select=$('time')
-  const preferredCount=fillTimes(select,null,pair?.weekOf)
+  const preferredCount=fillTimes(select,null,pair?.weekOf,shared)
   $('soon').hidden=!!pair
   const welcomeOnly=$('opponent').selectedOptions[0]?.dataset.welcome==='true'
   $('format').disabled=!!pair||welcomeOnly
@@ -80,7 +85,7 @@ function offerTimes(pair=null){
   if(pair||welcomeOnly){$('format').value='one';$('formatHint').hidden=true}
   for(const id of ['second','third']){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
-    $(id).onchange=updateInvitationTimes
+    $(id).onchange=welcome?()=>select.onchange():updateInvitationTimes
   }
   if(!pair){
     select.prepend(new Option('Choose a start time',''))
@@ -102,20 +107,23 @@ function offerTimes(pair=null){
     select.onchange()
     notice('')
   }
+  $('suggest').textContent=shared?'Suggest shared hours':'Suggest from my saved hours'
+  $('suggest').hidden=!!welcome&&!shared
   $('suggest').onclick=()=>{
     if(!select.value)return notice('Choose your first start time before adding alternatives.')
     const now=Date.now()
     const reserved=new Set(records.flatMap(r=>reservedTimes(r.data(),now,uid)))
     const candidates=Array.from(select.options,o=>Number(o.value))
-      .filter(at=>at>now&&!overlaps(reserved,at)&&at%3600000===0&&available(profile.hours,at))
+      .filter(at=>at>now&&!overlaps(reserved,at)&&at%3600000===0&&(shared?shared.has(at):available(profile.hours,at)))
     const extras=suggestExtras(Number(select.value),candidates)
     if(!extras.length){
-      $('suggestion').textContent='No other saved hours are free. You can still pick a time below.'
+      $('suggestion').textContent=shared?'No other shared times are available. Agree any alternatives in chat.':'No other saved hours are free. You can still pick a time below.'
       return
     }
     $('second').value=String(extras[0])
     $('third').value=extras[1]?String(extras[1]):''
-    updateInvitationTimes()
+    if(welcome)select.onchange()
+    else updateInvitationTimes()
     $('suggestion').textContent='Review the suggested times below before sending your invitation.'
   }
   const normalHint=preferredCount
@@ -123,9 +131,20 @@ function offerTimes(pair=null){
     : 'No free slots in your saved hours over the next fortnight. Choose another time or edit your hours in the player area.'
   select.onchange=()=>{
     updateInvitationTimes()
+    $('suggestion').textContent=''
+    const fields=[select,$('second'),$('third')]
+    for(const field of fields){
+      if(welcome&&field.value&&!shared?.has(Number(field.value)))field.dataset.unmatched='true'
+      else delete field.dataset.unmatched
+    }
+    const hint=!welcome?normalHint:!shared?'Couldn’t check both calendars. Choose a time you’ve agreed with the player.':
+      !shared.size?'No shared hours in the next 14 days. Agree a time with the player before sending.':
+      fields.some(field=>field.dataset.unmatched)?'Some choices fall outside shared availability. Agree these times in chat before sending.':
+      !select.value?'Choose a start time. Shared available hours appear first.':
+      'Welcome leg · All selected times fit both calendars when checked. The player must accept one to book.'
     $('hoursHint').textContent=select.selectedOptions[0]?.hasAttribute('data-quick')
       ? 'Send the invitation now. Your opponent must accept in My Fixtures before '+clock.format(Number(select.value))+'.'
-      : normalHint
+      : hint
   }
   select.onchange()
 }
@@ -410,7 +429,8 @@ function showWeek(){
   for(const card of old.values())card.remove()
   if(Number.isFinite(deadline))weekTimer=setTimeout(render,Math.min(2147483647,deadline-now+50))
 }
-function draftWelcome({target,slots,checked}){
+function draftWelcome(welcome){
+  const {target,slots}=welcome
   const current=records.find(r=>{
     const m=r.data(),now=Date.now()
     return !m.weeklyId&&m.players.includes(target)&&times(m,now).some(at=>at+3600000>now)
@@ -426,18 +446,18 @@ function draftWelcome({target,slots,checked}){
   book.open=true
   $('opponent').value=target
   purposes()
-  offerTimes()
+  offerTimes(null,welcome)
   $('format').value='one'
   $('format').onchange()
   const allowed=new Set(Array.from($('time').options,o=>Number(o.value)))
-  const [first,second,third]=slots.filter(at=>allowed.has(at))
+  const choices=slots.filter(at=>allowed.has(at))
+  const first=choices[0]
+  const [second,third]=first?suggestExtras(first,choices):[]
   $('time').value=first?String(first):''
   $('second').value=second?String(second):''
   $('third').value=third?String(third):''
   $('moreTimes').open=!!second
-  updateInvitationTimes()
-  $('hoursHint').textContent=first?'Welcome leg · These times fit both saved calendars. Check them before sending. The player can accept or ask for another time in chat.':
-    checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
+  $('time').onchange()
   book.scrollIntoView()
 }
 function cameraShortcut(card,heading,live){
@@ -1009,7 +1029,11 @@ async function start(){
   if($('invite')){
     $('opponent').onchange=()=>{purposes();choosePurpose()}
     $('purpose').onchange=choosePurpose
-    $('book').ontoggle=()=>{if($('book').open&&!$('book').dataset.prefilled)choosePurpose();delete $('book').dataset.prefilled}
+    $('book').ontoggle=()=>{
+      const book=$('book')
+      if(book.open&&!book.dataset.prefilled&&!book.hasAttribute('data-welcome-draft'))choosePurpose()
+      delete book.dataset.prefilled
+    }
   }
   if($('format'))$('format').onchange=()=>{$('formatHint').hidden=$('format').value==='one'}
   let welcome=null
@@ -1025,7 +1049,7 @@ async function start(){
         ])
         const guestHours=guest.docs[0]?.data().hours
         if(guestHours){
-          welcome.slots=welcomeSlots(profile.hours,guestHours,bookings.docs.map(d=>d.data()),Date.now(),[uid,target])
+          welcome.slots=sharedWelcomeTimes(profile.hours,guestHours,bookings.docs.map(d=>d.data()),Date.now(),[uid,target])
           welcome.checked=true
         }
       }catch{ /* A failed check must not leave a default time selected. */ }
@@ -1078,7 +1102,8 @@ async function start(){
     const kind=pending?'Welcome match · One leg':pair?'Weekly fixture · Week of '+pair.weekOf+' · One leg':
       'Friendly or welcome · '+($('format').value==='one'?'One leg':$('format').selectedOptions[0].text)
     const warning=pair?'':(weeklyVerified?'':'Weekly pairings could not be verified. ')+'This invitation leaves any weekly fixture open.\n\n'
-    const options=proposed.map(t=>'• '+clock.format(t)).join('\n')
+    const options=[$('time'),$('second'),$('third')].filter(field=>field.value)
+      .map(field=>'• '+clock.format(Number(field.value))+(field.dataset.unmatched?' · Agree in chat first':'')).join('\n')
     if(!confirm(warning+kind+'\n\nSend invitation to '+opponent+'?\nIrish time\n'+options+'\n\nYour opponent must accept one time to book the match.'))return
     if(pair&&Date.now()>lastWeeklyOffer(pair.weekOf))return notice('No new start times remain for this weekly fixture.')
     if(proposed.some(t=>t<=Date.now()))return notice('A proposed time has passed. Choose future start times.')
@@ -1098,6 +1123,7 @@ async function start(){
       if(pair)await setDoc(doc(fixtures,'wk_'+pair.id),{...invitation,weeklyId:pair.id,weekOf:pair.weekOf})
       else if(bestOf)await setDoc(doc(fixtures,'bo'+bestOf+'_'+doc(fixtures).id+'_1'),invitation)
       else await addDoc(fixtures,invitation)
+      $('book').removeAttribute('data-welcome-draft')
       $('book').open=false
     })
   }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pairingCards} from '../availability.mjs'
-import {available,repeatedIrishHour,times,moveTimes,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
+import {available,repeatedIrishHour,times,moveTimes,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,sharedWelcomeTimes,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
@@ -197,4 +197,15 @@ test('only the chosen slot stays reserved and legacy invitations still work',()=
   assert.deepEqual(times({status:'invited',at:slot(monday)}),[monday])
   assert.deepEqual(times({...invite,status:'accepted',at:slot(later)}),[later])
   assert.deepEqual(times({...invite,status:'cancelled'}),[])
+})
+
+test('editing a welcome offer keeps all shared hours and excludes the guest’s other bookings',()=>{
+  const all='1'.repeat(168)
+  const evenings='0'.repeat(19)+'111'+'0'.repeat(146)
+  const week=7*24*3600000
+  const busy={players:['guest','other'],status:'accepted',at:slot(later)}
+  const choices=sharedWelcomeTimes(all,evenings,[busy],earlier,['host','guest'])
+  assert.deepEqual(choices,[monday,later+3600000,monday+week,later+week,later+3600000+week])
+  assert.deepEqual(suggestExtras(monday+week,choices),[monday,later+3600000])
+  assert.deepEqual(welcomeSlots(all,evenings,[busy],earlier,['host','guest']),[monday,monday+week,later+3600000])
 })

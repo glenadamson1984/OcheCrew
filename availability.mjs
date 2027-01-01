@@ -230,7 +230,7 @@ export function weeklyAction(m,uid,now){
   return m.at.toMillis()>now?'View booking':'Go to scoring'
 }
 // Draft only. Both players must still agree to the invitation.
-export function welcomeSlots(hostHours,guestHours,fixtures,now,participants=[]){
+export function sharedWelcomeTimes(hostHours,guestHours,fixtures,now,participants=[]){
   const hour=3600000,first=Math.ceil((now+60000)/hour)*hour
   const busy=fixtures.flatMap(m=>reservedTimes(m,now,participants.includes(m.move?.by)?m.move.by:null))
   const choices=[]
@@ -238,6 +238,11 @@ export function welcomeSlots(hostHours,guestHours,fixtures,now,participants=[]){
     const at=first+i*hour
     if(available(hostHours,at)&&available(guestHours,at)&&!overlaps(busy,at)&&!repeatedIrishHour(at))choices.push(at)
   }
+  return choices
+}
+
+export function welcomeSlots(...args){
+  const choices=sharedWelcomeTimes(...args)
   return choices.length?[choices[0],...suggestExtras(choices[0],choices)]:[]
 }
 
