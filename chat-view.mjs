@@ -223,8 +223,8 @@ export function conversation(store,{title,uid,other,key,closes}){
     send.disabled=input.disabled=true
     status.textContent='Sending…'
     try{
-      await store.send(input.value)
-      if(!stopped){input.value='';status.textContent='Sent.'}
+      const notice=await store.send(input.value)
+      if(!stopped){input.value='';status.textContent=notice||'Sent.'}
     }catch{
       if(!stopped)status.textContent='Could not send. Check your connection and whether this conversation is still open.'
     }finally{

@@ -59,11 +59,16 @@ export function signupReview({list,sort,status,loadDates,loadProfile,loadFixture
     }catch{status.textContent='Dates unavailable. Refresh the dashboard and try again.'}
     finally{sort.disabled=false}
   }
-  return (card,id,add)=>{
+  return (card,id,add,profile)=>{
     const date=add(card,'p','')
     cards.set(id,{card,date})
     const details=add(card,'details','')
-    add(details,'summary','Player details and first match')
+    const summary=add(details,'summary','Player details and first match')
+    profile.setAttribute('aria-expanded','false')
+    profile.onclick=()=>{
+      details.open=!details.open
+      if(details.open)summary.focus()
+    }
     add(details,'p','Times in Ireland · Welcome email delivery is not recorded.')
     const body=add(details,'div','')
     body.setAttribute('role','status')
@@ -81,6 +86,9 @@ export function signupReview({list,sort,status,loadDates,loadProfile,loadFixture
       for(const line of lines)add(body,'p',line)
       refresh.disabled=false
     }
-    details.ontoggle=()=>{if(details.open&&!refresh.disabled)refresh.click()}
+    details.ontoggle=()=>{
+      profile.setAttribute('aria-expanded',String(details.open))
+      if(details.open&&!refresh.disabled)refresh.click()
+    }
   }
 }

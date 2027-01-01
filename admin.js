@@ -457,11 +457,14 @@ async function dashboard(user){
     const card=add($('review'),'article','')
     card.dataset.state=ready.has(member.id)||member.id===user.uid?'done':
       reviewed.has(member.id)?'ready':openLegs.has(member.id)?'open':barrier?'access':'arrange'
-    add(card,'h3',alias+' · '+counties[county])
+    const heading=add(card,'h3','')
+    const profile=add(heading,'button',alias+' · '+counties[county])
+    profile.type='button'
+    profile.className='profileName'
     add(card,'p',opted.has(member.id)?'All-island pool':'County only')
-    showSignup(card,member.id,add)
+    showSignup(card,member.id,add,profile)
     if(card.dataset.state!=='done')
-      add(card,'p','Welcome chat appears in the Player area. Sending a message does not send an email or book a match.')
+      add(card,'p','Welcome chat appears in the Player area. Check the email alert status after sending. Chat does not book a match.')
     if(card.dataset.state!=='done')
       mountChat(card,db,auth,'welcome',member.id,'Welcome chat with '+alias,alias)
     // A confirmed leg can coexist with a newer invitation or unfinished result.

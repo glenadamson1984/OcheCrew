@@ -1,3 +1,4 @@
+import {notifyPlayer} from './admin-notice.mjs'
 import {collection,doc,getDocFromServer,getDocsFromServer,limit,onSnapshot,query,serverTimestamp,Timestamp,where,writeBatch} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {lifetime,messageBody} from './chat-model.mjs'
 
@@ -38,6 +39,8 @@ export function thread(db,auth,kind,room){
       batch.set(doc(db,'chatText',ref.id),{body:messageBody(value)})
       batch.set(doc(db,'chatExpiry',ref.id),{sent:serverTimestamp()})
       await batch.commit()
+      if(kind==='welcome'&&room!==uid&&auth.currentUser?.uid===uid)
+        return notifyPlayer(auth.currentUser,ref.id)
     },
     purge:id=>purge(db,id)
   }
