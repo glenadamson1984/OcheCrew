@@ -1,5 +1,5 @@
 import {readMarker} from './chat-seen.mjs'
-import {closedOffer,moveTimes,pairingLink,times,missedStart} from './availability.mjs'
+import {closedOffer,fixtureClock,invitationOptions,pairingLink,missedStart} from './availability.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {timeline,seenKey} from './chat-model.mjs'
 
@@ -16,19 +16,20 @@ export function playerAlerts(fixtures,pairs,uid,now){
     }
     const name=m.names[1-side],id=m.id
     const href=fixtureFromHash('#fixture='+id)?'matches.html#fixture='+id:'matches.html#active'
-    function action(title,at){
-      actions.push({title:title+' · '+name,detail:clock.format(at)+' Ireland',href})
+    function offer(title){
+      const {offered,options}=invitationOptions(m,uid,fixtures,now)
+      if(!offered.length)return
+      const lines=offered.map(at=>fixtureClock.format(at)+(options.includes(at)?'':' · Clashes with another fixture'))
+      if(m.status==='accepted')lines.unshift('Still booked for '+fixtureClock.format(m.at.toMillis()))
+      actions.push({title:title+' · '+name,detail:lines.join('\n'),href})
     }
-    if(m.status==='invited'&&side===1&&!closedOffer(m,now)){
-      const options=times(m,now)
-      if(options.length)action(options.length>1?'Invitation · '+options.length+' times':'Match invitation',options[0])
-    }
+    if(m.status==='invited'&&side===1&&!closedOffer(m,now))offer('Match invitation')
     if(m.status!=='accepted'||missedStart(m,now))continue
     if(!m.weeklyId)rooms.push({kind:'fixture',id,title:'Match chat · '+name,href})
-    if(m.left.includes(0)&&!m.confirmed.includes(uid))action('Confirm result',m.at.toMillis())
-    else if(!m.visits?.length&&m.move?.by===m.players[1-side]){
-      const options=moveTimes(m,now)
-      if(options.length)action('New time proposed',options[0])
+    if(m.left.includes(0)&&!m.confirmed.includes(uid)){
+      actions.push({title:'Confirm result · '+name,detail:fixtureClock.format(m.at.toMillis()),href})
+    }else if(!m.visits?.length&&m.move?.by===m.players[1-side]){
+      offer('Time change request')
     }
   }
   for(const pair of pairs){

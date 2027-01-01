@@ -12,7 +12,7 @@ import {invitationTimeIssue,sharedWelcomeTimes,weekBounds,inWeek,moveTimes,revie
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
-import {available,repeatedIrishHour,times,reservedTimes,blocksAcceptance,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
+import {fixtureClock as clock,available,repeatedIrishHour,times,reservedTimes,blocksAcceptance,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,noWeeklySlotsLeft,lastWeeklyOffer} from './availability.mjs'
 
 const counties='Antrim|Armagh|Carlow|Cavan|Clare|Cork|Derry/Londonderry|Donegal|Down|Dublin|Fermanagh|Galway|Kerry|Kildare|Kilkenny|Laois|Leitrim|Limerick|Longford|Louth|Mayo|Meath|Monaghan|Offaly|Roscommon|Sligo|Tipperary|Tyrone|Waterford|Westmeath|Wexford|Wicklow'.split('|')
 const app=initializeApp({
@@ -30,11 +30,6 @@ function setSyncWarning(message){
     form.dispatchEvent(new Event('scoreconnection'))
 }
 const notice=s=>$('notice').textContent=s||syncWarning
-const clockFormat=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
-const clock={format(at){
-  const label=clockFormat.format(at)
-  return label.replace(/\b00:00\b/,'00:00 (midnight)').replace(/\b12:00\b/,'12:00 (noon)')
-}}
 function fillTimes(select,ignoreId,weekOf,shared=null){
   const hour=3600000, now=Date.now()
   const [start,end]=weekOf?weekBounds(weekOf):[now,now+14*24*hour+60000]

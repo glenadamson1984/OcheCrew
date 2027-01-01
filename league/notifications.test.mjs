@@ -45,3 +45,31 @@ test('ignore expired and own messages, remove closed rooms and ignore late updat
   sources.weekly('failed')
   assert.equal(feed.failed,true)
 })
+
+test('one invitation shows every distinct future option in Irish time with conflicts marked',()=>{
+  const midnight=Date.UTC(2027,0,4),noon=midnight+12*3600000
+  const invite={...invitation,at:stamp(noon),alternatives:[stamp(midnight),stamp(noon)]}
+  const booked={...fixture,at:stamp(midnight+1800000)}
+  const alerts=now=>playerAlerts([invite,booked],[],'me',now).actions
+  assert.equal(alerts(midnight-1).length,1)
+  const lines=alerts(midnight-1)[0].detail.split('\n')
+  assert.equal(lines.length,2)
+  assert.match(lines[0],/00:00 \(midnight\).*Clashes/)
+  assert.match(lines[1],/12:00 \(noon\)/)
+  assert.doesNotMatch(lines[1],/Clashes/)
+  assert.equal(alerts(midnight)[0].detail,lines[1])
+  assert.equal(alerts(noon).length,0)
+})
+
+test('a time change keeps the original booking distinct and checks other reservations only',()=>{
+  const at=Date.UTC(2027,0,4,18)
+  const move={...fixture,at:stamp(at),move:{by:'host',options:[stamp(at+1800000),stamp(at+7200000)]}}
+  const outgoing={...invitation,players:['me','host'],at:stamp(at+7200000)}
+  const [action]=playerAlerts([move,outgoing],[],'me',at-1).actions
+  const lines=action.detail.split('\n')
+  assert.match(lines[0],/^Still booked for .*18:00/)
+  assert.match(lines[1],/18:30/)
+  assert.doesNotMatch(lines[1],/Clashes/)
+  assert.match(lines[2],/20:00.*Clashes/)
+  assert.equal(action.href,'matches.html#fixture=friendly')
+})

@@ -14,6 +14,10 @@ export function overlaps(reserved,at){
 }
 
 const startLabel=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+export const fixtureClock={format(at){
+  const label=startLabel.format(at)
+  return label.replace(/\b00:00\b/,'00:00 (midnight)').replace(/\b12:00\b/,'12:00 (noon)')
+}}
 export function closedOffer(m,now){
   return !!m.weeklyId&&!!m.weekOf&&m.status==='invited'&&now>=weekBounds(m.weekOf)[1]
 }
@@ -322,12 +326,12 @@ export function invitationOptions(match,uid,matches,now){
   const moving=match.status==='accepted'
   const offered=[...new Set(moving?moveTimes(match,now):times(match,now))].sort((a,b)=>a-b)
   const incoming=moving?match.move?.by!==uid:match.players[1]===uid
-  if(!incoming||!offered.length)return {options:offered,clashes:0}
+  if(!incoming||!offered.length)return {offered,options:offered,clashes:0}
   // The replacement can overlap the booking it would replace.
   const busy=matches.filter(m=>m!==match&&m.players?.includes(uid)&&blocksAcceptance(m,uid))
     .flatMap(m=>reservedTimes(m,now,uid))
   const options=offered.filter(at=>!overlaps(busy,at))
-  return {options,clashes:offered.length-options.length}
+  return {offered,options,clashes:offered.length-options.length}
 }
 
 export function rankTimes(match,hours,booked,now){
