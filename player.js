@@ -3,6 +3,7 @@ import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
 import {accountBilling,renderBilling} from './billing.mjs'
 import {fixtureFromHash,pairFromHash} from './calendar.mjs'
+import {unreadShortcut} from './chat-view.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {recordLine,recentForm} from './score.mjs'
@@ -564,6 +565,7 @@ function dashboard(){
   $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
   $('profile').hidden=true
   $('league').hidden=false
+  $('playerInbox').hidden=true
   $('welcomeStart').hidden=true
   $('welcomeRequest').hidden=true
   $('welcomeRequest').open=false
@@ -594,6 +596,7 @@ async function table(approval){
         if(request===summaryRequest&&auth.currentUser?.uid===uid)
           host.textContent='Chat unavailable. You can still arrange a welcome leg by email.'
       })
+    $('playerInbox').hidden=approved
     $('welcomeStart').hidden=approved
     $('welcomeTitle').textContent='Welcome, '+saved.alias
     $('welcomeRequest').hidden=approved
@@ -806,6 +809,7 @@ action('remove',async()=>{
   try{await deleteUser(user)}catch(error){exitPage='player.html';throw error}
   accountChanged()
 })
+unreadShortcut($('welcomeChat'),$('playerUnread'))
 await auth.authStateReady()
 onAuthStateChanged(auth,accountChanged)
 window.addEventListener('pageshow',accountChanged)

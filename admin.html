@@ -40,6 +40,7 @@ h3{margin:0}
 <h1>League dashboard</h1>
 <p id="status" role="status">Checking admin access…</p>
 <main hidden>
+<button type="button" id="welcomeUnread" data-scope="Welcome chats" hidden aria-live="polite"></button>
 <div id="stats"></div>
 <details id="proReport" hidden>
 <summary>Pro subscriptions and payments</summary>
@@ -64,7 +65,6 @@ h3{margin:0}
 <p>For anyone left waiting, ask for another available time or offer an extra welcome session.</p>
 </details>
 <details><summary id="reviewCount">Review players</summary>
-<button type="button" id="welcomeUnread" hidden aria-live="polite"></button>
 <button type="button" id="newestPlayers">Newest registrations first</button>
 <p id="signupStatus" role="status"></p>
 <label>Show players<select id="reviewFilter">

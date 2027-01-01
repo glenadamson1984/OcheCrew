@@ -19,26 +19,35 @@ export async function cleanExpired(db){
 export function thread(db,auth,kind,room){
   const uid=auth.currentUser.uid
   const index=collection(db,'chatIndex')
+  const history=query(index,where('kind','==',kind),where('room','==',room))
+  function entries(snap){
+    if(auth.currentUser?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)throw Error()
+    return snap.docs.map(d=>({id:d.id,sender:d.data().sender,sent:d.data().sent.toMillis()}))
+  }
   return {
-    watch(update,fail){
-      return onSnapshot(query(index,where('kind','==',kind),where('room','==',room)),{includeMetadataChanges:true},snap=>{
-        if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return
+    watch(update,fail,waiting){
+      return onSnapshot(history,{includeMetadataChanges:true},snap=>{
         if(auth.currentUser?.uid!==uid)return fail()
-        update(snap.docs.map(d=>({id:d.id,sender:d.data().sender,sent:d.data().sent.toMillis()})))
+        if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return waiting()
+        update(entries(snap))
       },fail)
+    },
+    async refresh(){
+      return entries(await getDocsFromServer(history))
     },
     async read(id){
       const row=await getDocFromServer(doc(db,'chatText',id))
       if(auth.currentUser?.uid!==uid||!row.exists())throw Error()
       return row.data().body
     },
-    async send(value){
+    async send(value,committed){
       if(auth.currentUser?.uid!==uid)throw Error()
       const ref=doc(index),batch=writeBatch(db)
       batch.set(ref,{kind,room,sender:uid,sent:serverTimestamp()})
       batch.set(doc(db,'chatText',ref.id),{body:messageBody(value)})
       batch.set(doc(db,'chatExpiry',ref.id),{sent:serverTimestamp()})
       await batch.commit()
+      if(auth.currentUser?.uid===uid)committed?.(ref.id)
       if(kind==='welcome'&&auth.currentUser?.uid===uid)
         return notifyWelcomeChat(auth.currentUser,ref.id)
     },

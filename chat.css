@@ -12,3 +12,13 @@ details.private-chat{width:100%;min-width:0;box-sizing:border-box;margin:12px 0;
 .private-chat .chat-log p{white-space:pre-wrap;margin:4px 0}
 .private-chat .chat-log small{margin:0}
 .private-chat .chat-log a{font-size:.85rem;color:#ffcca7}
+.private-chat .chat-log{min-height:2rem}
+button.chat-bell,.chat-inbox button{display:flex;align-items:center;gap:10px;min-height:48px;max-width:100%;margin:10px 0;padding:10px 15px;background:#103c33;color:#c3fc83;border:1px solid #689982;border-radius:14px;font:inherit;font-weight:700;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+button.chat-bell[aria-expanded=true]{color:#082922;background:#c3fc83}
+.chat-bell svg{flex:none}
+.chat-inbox{box-sizing:border-box;width:100%;padding:15px;background:#082922;border-radius:16px;border:1px solid #497768;margin-bottom:14px;max-height:55vh;overflow:auto}
+.chat-inbox h3{font-size:1.1rem;color:#f4f6eb;margin:0 0 8px}
+.chat-inbox button{width:100%;flex-direction:column;align-items:flex-start;gap:3px}
+.chat-inbox button small{color:#cbe0d7;font-size:.92rem;text-transform:none;letter-spacing:normal}
+.chat-inbox button:focus-visible,.chat-bell:focus-visible{outline:3px solid white;outline-offset:2px}
+.chat-inbox[hidden],button.chat-bell[hidden]{display:none}

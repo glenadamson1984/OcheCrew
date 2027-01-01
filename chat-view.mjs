@@ -9,29 +9,59 @@ function add(parent,tag,text=''){
 // Reuse the existing conversation counters without fetching any message bodies.
 export function unreadShortcut(main,button,reveal){
   if(!button)return
-  let last=null
-  const panels=()=>Array.from(main.querySelectorAll('.private-chat[data-unread]'))
-    .filter(panel=>Number(panel.dataset.unread)>0)
+  const tray=add(document.createDocumentFragment(),'section')
+  tray.className='chat-inbox'
+  tray.id=button.id+'List'
+  tray.hidden=true
+  button.after(tray)
+  button.hidden=false
+  button.classList.add('chat-bell')
+  button.setAttribute('aria-controls',tray.id)
+  button.setAttribute('aria-expanded','false')
+  button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0M12 2v1"/></svg>'
+  const badge=add(button,'span')
+  const scope=button.dataset.scope
+  function expand(open){
+    tray.hidden=!open
+    button.setAttribute('aria-expanded',String(open))
+  }
   function refresh(){
-    const pending=panels()
-    if(!pending.includes(last))last=null
-    const count=pending.reduce((n,panel)=>n+Number(panel.dataset.unread),0)
-    button.hidden=!count
-    const label=count===1?'1 new message · Open chat':count+' new messages · Open next chat'
-    if(button.textContent!==label)button.textContent=label
+    const all=Array.from(main.querySelectorAll('.private-chat'))
+    const pending=all.filter(p=>Number(p.dataset.unread)>0)
+      .sort((a,b)=>Number(b.dataset.recent)-Number(a.dataset.recent))
+    const count=pending.reduce((n,p)=>n+Number(p.dataset.unread),0)
+    const checking=all.some(p=>p.dataset.history==='waiting')
+    const failed=all.some(p=>p.dataset.history==='failed')
+    const text=scope+' · '+(count?count+' unread':checking?'Checking…':failed?'Check chats':'0 unread')
+    if(badge.textContent!==text)badge.textContent=text
+    if(tray.hidden)return
+    tray.replaceChildren()
+    add(tray,'h3','Unread conversations')
+    if(!count&&!checking&&!failed)add(tray,'p','No unread messages here.')
+    if(checking)add(tray,'p','Checking for messages…')
+    if(failed)add(tray,'p','Some chats are unavailable. Reload to check access.')
+    for(const panel of pending){
+      const item=add(tray,'button')
+      item.type='button'
+      add(item,'span',panel.querySelector('[data-recipient]').textContent)
+      add(item,'small',panel.dataset.unread+' unread · '+clock.format(Number(panel.dataset.recent))+' Ireland')
+      item.onclick=()=>{
+        expand(false)
+        reveal?.(panel)
+        for(let el=panel;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true
+        panel.querySelector('summary').focus({preventScroll:true})
+        panel.scrollIntoView({block:'start'})
+      }
+    }
   }
-  button.onclick=()=>{
-    const pending=panels()
-    if(!pending.length)return refresh()
-    last=pending[(pending.indexOf(last)+1)%pending.length]
-    reveal?.(last)
-    last.open=true
-    last.querySelector('summary').focus({preventScroll:true})
-    last.scrollIntoView({block:'start'})
-  }
+  button.onclick=()=>{expand(tray.hidden);refresh()}
+  tray.onkeydown=e=>{if(e.key==='Escape'){expand(false);button.focus()}}
   main.addEventListener('chat-count',refresh)
-  const observer=new MutationObserver(refresh)
-  for(const section of main.querySelectorAll('#weekly,#active'))observer.observe(section,{childList:true})
+  const observer=new MutationObserver(changes=>{
+    if(changes.some(c=>[...c.addedNodes,...c.removedNodes].some(n=>
+      n.matches?.('.private-chat')||n.querySelector?.('.private-chat'))))refresh()
+  })
+  observer.observe(main,{childList:true,subtree:true})
   refresh()
 }
 
@@ -39,14 +69,25 @@ export function conversation(store,{title,uid,other,key,closes}){
   const panel=document.createElement('details')
   panel.className='private-chat'
   const label=add(panel,'summary',title)
-  function unreadCount(n){
+  panel.dataset.history='waiting'
+  function historyState(state){
+    if(panel.dataset.history===state)return
+    panel.dataset.history=state
+    panel.dispatchEvent(new Event('chat-count',{bubbles:true}))
+  }
+  function unreadCount(n,recent=0){
     label.textContent=title+(n?' · '+n+' new':'')
-    if(panel.dataset.unread===String(n))return
+    if(panel.dataset.unread===String(n)&&panel.dataset.recent===String(recent))return
+    panel.dataset.recent=String(recent)
     panel.dataset.unread=String(n)
     panel.dispatchEvent(new Event('chat-count',{bubbles:true}))
   }
   add(panel,'p','Private · Messages expire after 14 days. Agree times using the booking buttons. Chat alone does not change a fixture.')
   if(closes)add(panel,'small','Weekly chat closes '+clock.format(closes)+' (Irish time).')
+  const summary=add(panel,'p')
+  summary.setAttribute('role','status')
+  const refresh=add(panel,'button','Refresh messages')
+  refresh.type='button'
   const list=add(panel,'div')
   list.className='chat-log'
   list.setAttribute('role','log')
@@ -125,6 +166,9 @@ export function conversation(store,{title,uid,other,key,closes}){
     observer?.disconnect()
     cache.clear()
     rows=[]
+    summary.textContent=''
+    refresh.hidden=true
+    historyState(reason.startsWith('Conversation')?'failed':'closed')
     input.value=''
     list.replaceChildren()
     input.disabled=send.disabled=true
@@ -155,7 +199,11 @@ export function conversation(store,{title,uid,other,key,closes}){
       purging.add(id)
       store.purge(id).catch(()=>purging.delete(id))
     }
-    unreadCount(unread)
+    unreadCount(unread,unread?active.findLast(row=>row.sender!==uid).sent:0)
+    const mine=active.findLast(row=>row.sender===uid)
+    const waiting=panel.dataset.history==='waiting'
+    summary.textContent=(waiting?'Checking message history… ':panel.dataset.history==='failed'?'Could not check history. Refresh to retry. ':'')+
+      (mine?'Last sent by you · '+clock.format(mine.sent)+' Ireland':'')
     if(!panel.open){latest.hidden=retry.hidden=true;list.replaceChildren();cache.clear();return}
     older.hidden=active.length<=count
     const earlier=earlierUnread(active,count,uid,seen)
@@ -165,8 +213,13 @@ export function conversation(store,{title,uid,other,key,closes}){
     const displayed=new Set(visible.map(row=>row.id))
     for(const id of cache.keys())if(!displayed.has(id))cache.delete(id)
     for(const el of [...list.children])if(!displayed.has(el.dataset.id))el.remove()
+    if(!visible.length){
+      latest.hidden=retry.hidden=true
+      list.replaceChildren()
+      if(panel.dataset.history==='ready')add(list,'p','No messages in this chat in the last 14 days.')
+      return
+    }
     if(!visibleLog||document.hidden)return
-    if(!visible.length){latest.hidden=retry.hidden=true;add(list,'p','No messages yet.');return}
     retry.disabled=true
     const results=await Promise.allSettled(visible.map(row=>cache.get(row.id)??store.read(row.id)))
     if(rev!==revision||stopped)return
@@ -223,7 +276,9 @@ export function conversation(store,{title,uid,other,key,closes}){
     send.disabled=input.disabled=true
     status.textContent='Sending…'
     try{
-      const notice=await store.send(input.value)
+      const notice=await store.send(input.value,id=>{
+        if(!stopped&&!rows.some(row=>row.id===id))void reload(id)
+      })
       if(!stopped){input.value='';status.textContent=notice||'Sent.'}
     }catch{
       if(!stopped)status.textContent='Could not send. Check your connection and whether this conversation is still open.'
@@ -234,6 +289,33 @@ export function conversation(store,{title,uid,other,key,closes}){
       }
     }
   }
-  unsubscribe=store.watch(data=>{rows=data;draw()},()=>stop('Conversation closed or unavailable. Refresh to check your access.'))
+  let version=0
+  function receive(data){
+    if(stopped)return
+    version++
+    rows=data
+    historyState('ready')
+    draw()
+  }
+  async function reload(expected){
+    if(stopped||!store.refresh)return
+    const ticket=++version
+    refresh.disabled=true
+    historyState('waiting')
+    draw()
+    try{
+      const data=await store.refresh()
+      if(stopped||ticket!==version)return
+      if(expected&&!data.some(row=>row.id===expected))throw Error()
+      cache.clear()
+      receive(data)
+    }catch{
+      if(!stopped&&ticket===version){historyState('failed');draw()}
+    }finally{refresh.disabled=false}
+  }
+  refresh.onclick=()=>reload()
+  unsubscribe=store.watch(receive,()=>stop('Conversation closed or unavailable. Refresh to check your access.'),()=>{
+    if(!stopped){version++;historyState('waiting');draw()}
+  })
   return {panel,stop,draw}
 }
