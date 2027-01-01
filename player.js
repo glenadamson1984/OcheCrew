@@ -228,7 +228,21 @@ function poolStatus(){
   }
   $('poolStatus').textContent=pooled?'All-island pool · Find opponents across Ireland in My fixtures.':'County only · You can play local friendlies. Join the optional all-island pool for cross-county welcome legs and weekly pairings.'
 }
-window.addEventListener('online',()=>{if(saved)void notifyJoin(auth)})
+async function syncAddress(user,action='sync'){
+  try{
+    const token=await user.getIdToken()
+    if(auth.currentUser!==user)return false
+    const response=await fetch('/api/alert-address',{method:'POST',keepalive:true,
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action})})
+    return response.status===204
+  }catch{return false}
+}
+window.addEventListener('online',()=>{
+  if(saved){
+    void notifyJoin(auth)
+    void syncAddress(auth.currentUser)
+  }
+})
 function showForm(legs){
   const strip=$('formLegs')
   strip.replaceChildren()
@@ -663,6 +677,7 @@ async function start(){
     return
   }
   if(saved){
+    void syncAddress(user)
     if(fixtureFromHash(location.hash)||pairFromHash(location.hash)){
       location.replace('matches.html'+location.hash)
       return
@@ -741,6 +756,7 @@ action('profile',async()=>{
   $('profile').inert=true
   try{await batch.commit()}finally{$('profile').inert=false}
   if(accountChanged())return
+  void syncAddress(auth.currentUser)
   if(!saved)void notifyJoin(auth,true)
   pooled=optedIn
   saved=data
@@ -781,6 +797,8 @@ action('remove',async()=>{
     if(!response.ok)return notice('Could not remove your Virtual data. Retry account deletion before signing out.')
     if(accountChanged())return
   }
+  if(!await syncAddress(user,'remove'))return notice('Could not clear your email alerts. Retry account deletion before signing out.')
+  if(accountChanged())return
   exitPage='./'
   try{await deleteUser(user)}catch(error){exitPage='player.html';throw error}
   accountChanged()

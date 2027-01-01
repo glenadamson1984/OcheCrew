@@ -448,7 +448,7 @@ async function dashboard(user){
     current:()=>auth.currentUser?.uid===user.uid,
     loadDates:async()=>registrationOrder(await user.getIdToken(),new Set(members.map(m=>m.id))),
     loadProfile:async id=>(await getDocs(query(collection(db,'players'),where(documentId(),'==',id)))).docs[0]?.data(),
-    loadFixtures:async id=>(await getDocs(query(collection(db,'fixtures'),where('players','array-contains',id)))).docs.map(d=>d.data())
+    loadFixtures:async id=>(await getDocs(query(collection(db,'fixtures'),where('players','array-contains',id)))).docs.map(d=>({...d.data(),fixtureId:d.id}))
   })
   const hostCounty=members.find(member=>member.id===user.uid)?.data().county
   for(const member of [...members].sort((a,b)=>Number(reviewed.has(b.id))-Number(reviewed.has(a.id)))){

@@ -6,7 +6,7 @@ import {notifyPlayer} from '../admin-notice.mjs'
 
 const messageId='abcdef0123456789abcd'
 test('only a fresh committed admin welcome message can alert its verified recipient once',async t=>{
-  let kind='welcome',admin=true,verified=true,enabled=true,stale=false
+  let linked=false,kind='welcome',admin=true,verified=true,enabled=true,stale=false
   const claimed=new Set(),outbox=[]
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     assert.equal(options.headers.authorization,'Bearer mock')
@@ -23,6 +23,7 @@ test('only a fresh committed admin welcome message can alert its verified recipi
     configured:()=>enabled,
     lookup:async uid=>{
       assert.equal(uid,'player')
+      if(!linked)return
       return {localId:uid,emailVerified:verified,email:'player@example.test'}
     },
     reserve:async id=>{
@@ -36,6 +37,7 @@ test('only a fresh committed admin welcome message can alert its verified recipi
   assert.equal(await run(''),401)
   kind='fixture';assert.equal(await run(),403);kind='welcome'
   admin=false;assert.equal(await run(),403);admin=true
+  assert.equal(await run(),424);linked=true
   verified=false;assert.equal(await run(),403);verified=true
   stale=true;assert.equal(await run(),403);stale=false
   enabled=false;assert.equal(await run(),503);enabled=true
@@ -64,4 +66,52 @@ test('notify by message reference only and never turn mail failure into a failed
   status=0
   assert.match(await notifyPlayer(user,messageId),/Do not resend/)
   assert.deepEqual(requests,Array(3).fill(['/api/admin-message',{messageId}]))
+})
+
+import {addressBook} from '../alert-address.mjs'
+test('a player binds only their own verified address, with private reads, expiry and deletion',async t=>{
+  let verified=true,profile=true
+  const data=new Map()
+  const book=addressBook({
+    async put(key,value,options){
+      assert.equal(options.access,'private')
+      data.set(key,value)
+    },
+    async get(key,options){
+      assert.deepEqual(options,{access:'private',useCache:false})
+      if(data.has(key))return {stream:data.get(key),statusCode:200}
+    },
+    async del(key){data.delete(key)}
+  })
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.includes('accounts:lookup')){
+      assert.deepEqual(JSON.parse(options.body),{idToken:'mock'})
+      return Response.json({users:[{localId:'real',email:'verified@example.test',emailVerified:verified}]})
+    }
+    assert.match(url,/players\/real\?/)
+    assert.equal(options.headers.authorization,'Bearer mock')
+    return new Response(null,{status:profile?200:404})
+  })
+  const sync=(action='sync',authorization='Bearer mock')=>book.sync({method:'POST',headers:{authorization},
+    body:{action,uid:'other',email:'fake@example.test'}},{setHeader(){},status:code=>({end:()=>code})})
+  assert.equal(await sync('sync',''),401)
+  profile=false
+  assert.equal(await sync(),403)
+  profile=true
+  assert.equal(await sync(),204)
+  assert.equal((await book.lookup('real')).email,'verified@example.test')
+  assert.equal(await book.lookup('other'),undefined)
+  const key=[...data.keys()][0]
+  assert.doesNotMatch(data.get(key),/mock|fake/)
+  data.set(key,JSON.stringify({email:'old@example.test',checked:0}))
+  assert.equal(await book.lookup('real'),undefined)
+  assert.equal(await sync(),204)
+  verified=false
+  assert.equal(await sync(),403)
+  assert.equal(data.size,0)
+  verified=true
+  assert.equal(await sync(),204)
+  profile=false
+  assert.equal(await sync('remove'),204)
+  assert.equal(data.size,0)
 })
