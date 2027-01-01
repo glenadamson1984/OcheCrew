@@ -1,3 +1,4 @@
+import {signupReview} from './league/signup.mjs'
 import {welcomeCandidate,approveReviewedLeg,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
 import {replayLeg,confirmedLeg,invalidConfirmations,visitStats} from './score.mjs'
 import {mountChat} from './chat.mjs'
@@ -442,6 +443,13 @@ async function dashboard(user){
     $('reviewFound').textContent=words.length?(shown?shown+(shown===1?' player matches':' players match'):'No matches. Clear your search or change the player filter.'):''
     $('reviewEmpty').hidden=shown>0||words.length>0
   }
+  const showSignup=signupReview({
+    list:$('review'),sort:$('newestPlayers'),status:$('signupStatus'),
+    current:()=>auth.currentUser?.uid===user.uid,
+    loadDates:async()=>registrationOrder(await user.getIdToken(),new Set(members.map(m=>m.id))),
+    loadProfile:async id=>(await getDocs(query(collection(db,'players'),where(documentId(),'==',id)))).docs[0]?.data(),
+    loadFixtures:async id=>(await getDocs(query(collection(db,'fixtures'),where('players','array-contains',id)))).docs.map(d=>d.data())
+  })
   const hostCounty=members.find(member=>member.id===user.uid)?.data().county
   for(const member of [...members].sort((a,b)=>Number(reviewed.has(b.id))-Number(reviewed.has(a.id)))){
     const {alias,county}=member.data()
@@ -451,6 +459,9 @@ async function dashboard(user){
       reviewed.has(member.id)?'ready':openLegs.has(member.id)?'open':barrier?'access':'arrange'
     add(card,'h3',alias+' · '+counties[county])
     add(card,'p',opted.has(member.id)?'All-island pool':'County only')
+    showSignup(card,member.id,add)
+    if(card.dataset.state!=='done')
+      add(card,'p','Welcome chat appears in the Player area. Sending a message does not send an email or book a match.')
     if(card.dataset.state!=='done')
       mountChat(card,db,auth,'welcome',member.id,'Welcome chat with '+alias,alias)
     // A confirmed leg can coexist with a newer invitation or unfinished result.

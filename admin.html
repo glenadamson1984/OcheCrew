@@ -22,6 +22,7 @@ strong{color:#c3fc83;display:block;font-size:1.75rem}
 article{margin:10px 0}
 article p{margin:4px 0}
 h3{margin:0}
+#review article>details>summary{cursor:pointer;padding:12px 0;color:#c3fc83;font-weight:bold}
 :is(#season,#demoCycle) details{margin:14px 0}
 :is(#season,#demoCycle) summary{cursor:pointer;color:#c3fc83;font-weight:700}
 :is(#season,#demoCycle,#countyRecords) table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
@@ -63,6 +64,8 @@ h3{margin:0}
 </details>
 <details><summary id="reviewCount">Review players</summary>
 <button type="button" id="welcomeUnread" hidden aria-live="polite"></button>
+<button type="button" id="newestPlayers">Newest registrations first</button>
+<p id="signupStatus" role="status"></p>
 <label>Show players<select id="reviewFilter">
 <option value="pending">Awaiting approval</option>
 <option value="arrange">Needs an invitation</option>
