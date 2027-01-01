@@ -60,3 +60,16 @@ test('guest play, account changes and repeated completions do not leak activity'
   await pending
   assert.deepEqual(calls,[{action:'record',kind:'drill'}])
 })
+
+test('county and pool discovery require approved listings except for admins',async()=>{
+  const {directoryFilters,directoryPeople}=await import('./invitations.mjs')
+  const where=(...args)=>args
+  const county=['county','==',0],listed=['listed','==',true]
+  assert.deepEqual(directoryFilters(where,0),[county,listed])
+  assert.deepEqual(directoryFilters(where,null),[listed])
+  assert.deepEqual(directoryFilters(where,0,true),[county])
+  assert.deepEqual(directoryFilters(where,null,true),[])
+  const entries=[true,false,undefined,'true'].map((listed,id)=>({id,data:()=>({listed})}))
+  assert.deepEqual([...directoryPeople(entries).keys()],[0])
+  assert.equal(directoryPeople(entries,true).size,4)
+})

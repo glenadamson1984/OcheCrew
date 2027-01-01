@@ -73,11 +73,24 @@ service cloud.firestore {
     function pooled(uid) {
       return exists(/databases/$(db)/documents/pool/$(uid));
     }
+    // Only reviewed members can carry the queryable directory flag.
+    function validListing(uid) {
+      return request.resource.data.get('listed',false) == false
+        || (request.resource.data.listed == true && existsAfter(/databases/$(db)/documents/approvals/$(uid)));
+    }
+    function publishListing(uid) {
+      return admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['listed'])
+        && request.resource.data.listed == true && validListing(uid);
+    }
+    function visibleListing() {
+      return verified() && resource.data.listed == true;
+    }
     match /pool/{uid} {
-      allow get: if verified() && (owner(uid) || admin() || pooled(request.auth.uid));
-      allow list: if verified() && (admin() || pooled(request.auth.uid));
+      allow get: if verified() && (owner(uid) || admin() || (visibleListing() && pooled(request.auth.uid)));
+      allow list: if verified() && (admin() || (visibleListing() && pooled(request.auth.uid)));
+      allow update: if publishListing(uid);
       allow create, update: if verified() && owner(uid)
-        && request.resource.data == getAfter(/databases/$(db)/documents/members/$(uid)).data;
+        && validListing(uid) && request.resource.data == getAfter(/databases/$(db)/documents/members/$(uid)).data;
       allow delete: if owner(uid);
     }
     match /founders/{uid} {
@@ -110,7 +123,9 @@ service cloud.firestore {
       allow get: if owner(uid) || admin();
       allow list: if admin();
       allow create: if admin() && reviewed(request.resource.data);
-      allow delete: if admin() || owner(uid);
+      allow delete: if (admin() || owner(uid))
+        && (!existsAfter(/databases/$(db)/documents/members/$(uid)) || getAfter(/databases/$(db)/documents/members/$(uid)).data.get('listed',false) == false)
+        && (!existsAfter(/databases/$(db)/documents/pool/$(uid)) || getAfter(/databases/$(db)/documents/pool/$(uid)).data.get('listed',false) == false);
     }
     match /joinAlerts/{uid} {
       allow create: if verified() && owner(uid) && exists(/databases/$(db)/documents/members/$(uid))
@@ -263,8 +278,10 @@ service cloud.firestore {
         || replaceWeekly(resource.data, request.resource.data));
     }
     match /members/{uid} {
-      allow read: if verified() && get(profile(request.auth.uid)).data.county == resource.data.county;
-      allow create, update: if verified() && owner(uid) && request.resource.data.keys().hasOnly(['county','alias']) && request.resource.data.county == getAfter(profile(uid)).data.county && request.resource.data.alias == getAfter(profile(uid)).data.alias;
+      allow get: if verified() && (owner(uid) || admin());
+      allow read: if visibleListing() && get(profile(request.auth.uid)).data.county == resource.data.county;
+      allow update: if publishListing(uid);
+      allow create, update: if verified() && owner(uid) && validListing(uid) && request.resource.data.keys().hasOnly(['county','alias','listed']) && request.resource.data.county == getAfter(profile(uid)).data.county && request.resource.data.alias == getAfter(profile(uid)).data.alias;
       allow delete: if owner(uid);
     }
   }

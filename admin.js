@@ -160,6 +160,39 @@ async function dashboard(user){
   ])
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
+  // Older approvals predate the directory flag. Only publish on an explicit admin action.
+  const poolById=new Map(pool.docs.map(d=>[d.id,d]))
+  const missing=members.filter(m=>ready.has(m.id)&&
+    (m.data().listed!==true||(opted.has(m.id)&&poolById.get(m.id).data().listed!==true)))
+  function listApproved(tx,member){
+    tx.update(member.ref,{listed:true})
+    if(opted.has(member.id))tx.update(poolById.get(member.id).ref,{listed:true})
+  }
+  if(missing.length){
+    const panel=document.createElement('article')
+    $('stats').after(panel)
+    const status=add(panel,'p',missing.length+(missing.length===1?' approved player needs':' approved players need')+' a directory update. This lists them in their county and any pool they joined. It does not approve new players.')
+    status.setAttribute('role','status')
+    const sync=add(panel,'button','Update approved player lists')
+    sync.type='button'
+    sync.onclick=async()=>{
+      sync.disabled=true
+      try{
+        for(const member of missing){
+          if(auth.currentUser?.uid!==user.uid)return
+          await runTransaction(db,async tx=>{
+            if(!(await tx.get(doc(db,'approvals',member.id))).exists())throw Error()
+            listApproved(tx,member)
+          })
+        }
+        status.textContent='Approved player lists updated.'
+        sync.hidden=true
+      }catch{
+        status.textContent='Directory update incomplete. Check the published Firestore rules and refresh before retrying.'
+        sync.disabled=false
+      }
+    }
+  }
   let activityRecords,currentDraw,countyFilter='',stageFilter=''
   const loadFounders=$('loadFounders')
   if($('testCheckout'))setupTestCheckout(user)
@@ -534,7 +567,18 @@ async function dashboard(user){
         try{
           const selected=legs.find(leg=>leg.id===choice.value)
           const approval=doc(db,'approvals',member.id)
-          await runTransaction(db,tx=>approveReviewedLeg(tx,approval,selected,user.uid,member.id,Date.now()))
+          const review=tx=>approveReviewedLeg(tx,approval,selected,user.uid,member.id,Date.now())
+          try{
+            await runTransaction(db,async tx=>{
+              await review(tx)
+              listApproved(tx,member)
+            })
+          }catch(error){
+            // During rollout older rules allow the reviewed approval only.
+            // Recheck the leg in a fresh transaction. The directory stays private.
+            if(error.code!=='permission-denied'||auth.currentUser?.uid!==user.uid)throw error
+            await runTransaction(db,review)
+          }
           location.reload()
         }catch(error){
           lock(error.message==='Already approved'||error.message==='Welcome leg changed')

@@ -1,3 +1,4 @@
+import {directoryPeople,directoryFilters} from './league/invitations.mjs'
 import {fixtureActions,pairingCards,welcomeSlots} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
@@ -608,7 +609,13 @@ async function table(approval){
   const county=saved.county
   let list
   try{
-    list=await getDocs(query(collection(db,'members'),where('county','==',county)))
+    const [approved,self]=await Promise.all([
+      getDocs(query(collection(db,'members'),...directoryFilters(where,county))),
+      getDoc(member())
+    ])
+    const people=directoryPeople(approved.docs)
+    if(self.exists())people.set(self.id,self.data())
+    list={docs:Array.from(people,([id,data])=>({id,data:()=>data})),metadata:approved.metadata}
   }catch{
     if(request===summaryRequest&&!accountChanged())
       $('count').textContent='Couldn’t load the county list. Use Refresh player area to try again.'
@@ -633,7 +640,7 @@ async function table(approval){
   }
   $('identity').textContent=saved.alias+' · Registered in '+counties[county]
   const total=list.docs.length
-  $('count').textContent=counties[county]+' · '+total+(total===1?' registered player':' registered players')
+  $('count').textContent=counties[county]+' · '+total+(total===1?' player shown':' players shown')+' · You and approved county players'
 }
 let profileRequest=0
 async function start(){
@@ -755,9 +762,15 @@ action('profile',async()=>{
   }
   const batch=writeBatch(db)
   batch.set(player(),data)
-  batch.set(member(),{county:data.county,alias:data.alias})
+  const entry={county:data.county,alias:data.alias}
+  if(saved){
+    const previous=await getDoc(member())
+    if(accountChanged())return
+    if(previous.data()?.listed===true)entry.listed=true
+  }
+  batch.set(member(),entry)
   const optedIn=$('pool').checked
-  if(optedIn)batch.set(poolRef(),{county:data.county,alias:data.alias})
+  if(optedIn)batch.set(poolRef(),entry)
   else if(pooled)batch.delete(poolRef())
   $('profile').inert=true
   try{await batch.commit()}finally{$('profile').inert=false}

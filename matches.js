@@ -1,4 +1,4 @@
-import {invitationAccess} from './league/invitations.mjs'
+import {invitationAccess,directoryFilters,directoryPeople} from './league/invitations.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -69,10 +69,15 @@ function offerTimes(pair=null){
   const select=$('time')
   const preferredCount=fillTimes(select,null,pair?.weekOf)
   $('soon').hidden=!!pair
-  $('format').disabled=!!pair
+  const welcomeOnly=$('opponent').selectedOptions[0]?.dataset.welcome==='true'
+  $('format').disabled=!!pair||welcomeOnly
   $('format').options[0].text=pair?'One leg · Weekly fixture':'One leg · Friendly or welcome'
   $('purposeHint').textContent=pair?'Weekly pre-season · One leg. Start before '+clock.format(pair.closes.toMillis())+' (Ireland). No league points.':'A friendly leaves any weekly pairing open.'
-  if(pair){$('format').value='one';$('formatHint').hidden=true}
+  if(welcomeOnly){
+    $('format').options[0].text='One leg · Welcome match'
+    $('purposeHint').textContent='Awaiting approval. Only an admin can invite this player for a welcome leg.'
+  }
+  if(pair||welcomeOnly){$('format').value='one';$('formatHint').hidden=true}
   for(const id of ['second','third']){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
     $(id).onchange=updateInvitationTimes
@@ -277,6 +282,7 @@ function purposes(selected=''){
   select.replaceChildren(new Option('Friendly or welcome',''))
   let newPair=false
   for(const pair of weekly){
+    if($('opponent').selectedOptions[0]?.dataset.welcome)break
     if(pair.players.includes($('opponent').value)&&pair.opens&&pair.closes?.toMillis()>Date.now()&&Date.now()<=lastWeeklyOffer(pair.weekOf)){
       const linked=hasWeeklyFixture(pair.id)
       const option=new Option('Weekly · '+pair.weekOf+(linked?' · Existing fixture':''),pair.id)
@@ -418,9 +424,9 @@ function draftWelcome({target,slots,checked}){
   const book=$('book')
   book.dataset.prefilled='true'
   book.open=true
-  offerTimes()
   $('opponent').value=target
   purposes()
+  offerTimes()
   $('format').value='one'
   $('format').onchange()
   const allowed=new Set(Array.from($('time').options,o=>Number(o.value)))
@@ -901,15 +907,21 @@ function render(){
 function checkAccess(){
   return invitationAccess(async group=>(await getDoc(doc(db,group,uid))).exists())
 }
-async function loadOpponents(){
-  const roster=await getDocs(query(collection(db,'members'),where('county','==',profile.county)))
-  const people=new Map(roster.docs.map(p=>[p.id,p.data()]))
+async function loadOpponents(admin){
+  const roster=await getDocs(query(collection(db,'members'),...directoryFilters(where,profile.county,admin)))
   const inPool=(await getDoc(doc(db,'pool',uid))).exists()
+  const entries=[...roster.docs]
   if(inPool){
-    const pool=await getDocs(collection(db,'pool'))
-    for(const entry of pool.docs)people.set(entry.id,entry.data())
+    const pool=await getDocs(query(collection(db,'pool'),...directoryFilters(where,null,admin)))
+    entries.push(...pool.docs)
   }
-  return {people,inPool}
+  const people=directoryPeople(entries,admin)
+  const pending=new Set()
+  if(admin){
+    const approved=new Set((await getDocs(collection(db,'approvals'))).docs.map(d=>d.id))
+    for(const id of people.keys())if(!approved.has(id))pending.add(id)
+  }
+  return {people,inPool,pending}
 }
 async function start(){
   await auth.authStateReady()
@@ -943,7 +955,7 @@ async function start(){
   // A failed directory lookup must not block a booked match or consume a welcome link.
   const access=await checkAccess()
   canInvite=access==='admin'||access==='approved'
-  const directory=canInvite?await loadOpponents().catch(()=>null):null
+  const directory=canInvite?await loadOpponents(access==='admin').catch(()=>null):null
   if(sessionEnded||auth.currentUser?.uid!==uid)return
   if(!canInvite){
     const card=document.createElement('article')
@@ -961,6 +973,10 @@ async function start(){
   }else $('opponent').add(new Option('Choose a player',''))
   for(const [id,p] of directory?.people??[])if(id!==uid){
     const option=new Option(p.alias+' · '+counties[p.county],id)
+    if(directory.pending.has(id)){
+      option.dataset.welcome='true'
+      option.text+=' · Welcome leg only'
+    }
     option.dataset.alias=p.alias
     $('opponent').add(option)
   }
@@ -971,7 +987,7 @@ async function start(){
     const card=document.createElement('article')
     $('book').replaceWith(card)
     node(card,'h3','Find your first opponent')
-    node(card,'p',inPool?'You’re in the all-island pool. No other opponents are listed yet.':'No other players are listed in '+name+' yet. Choose Edit profile & hours in the player area to join the all-island pool.')
+    node(card,'p',inPool?'You’re in the all-island pool. No approved opponents are listed yet.':'No approved opponents are listed in '+name+' yet. Choose Edit profile & hours in the player area to join the all-island pool.')
     if(!inPool)node(card,'a','Open player area').href='player.html'
     const copy=node(card,'button','Copy '+name+' invite link')
     copy.className='primary'
@@ -1040,6 +1056,9 @@ async function start(){
     const extras=[$('second').value,$('third').value].filter(Boolean).map(Number)
     const proposed=[at,...extras]
     const pair=weekly.find(p=>p.id===$('purpose').value)
+    const pending=directory.pending.has(other)
+    if(!directory.people.has(other)||other===uid)return notice('Reload to check this opponent.')
+    if(pending&&(pair||$('format').value!=='one'))return notice('Only a one-leg welcome match is available before approval.')
     if(!canInvite)return notice('Admin approval is required before sending invitations.')
     if(needsPurpose())return notice('Choose a match type again.')
     if($('purpose').value&&(!pair||!weeklyVerified))return notice('Waiting for the latest weekly pairing. Check your connection and try again.')
@@ -1051,7 +1070,7 @@ async function start(){
     if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
     if(records.some(r=>proposed.some(t=>overlaps(reservedTimes(r.data(),Date.now(),uid),t))))return notice('Another match, invitation or time change overlaps one of these times.')
     const opponent=$('opponent').selectedOptions[0].dataset.alias
-    const kind=pair?'Weekly fixture · Week of '+pair.weekOf+' · One leg':
+    const kind=pending?'Welcome match · One leg':pair?'Weekly fixture · Week of '+pair.weekOf+' · One leg':
       'Friendly or welcome · '+($('format').value==='one'?'One leg':$('format').selectedOptions[0].text)
     const warning=pair?'':(weeklyVerified?'':'Weekly pairings could not be verified. ')+'This invitation leaves any weekly fixture open.\n\n'
     const options=proposed.map(t=>'• '+clock.format(t)).join('\n')
@@ -1062,6 +1081,12 @@ async function start(){
       const latest=await checkAccess()
       if(!['approved','admin'].includes(latest)||auth.currentUser?.uid!==uid)
         throw Error('Could not verify approval. Reload before sending an invitation.')
+      if(pending&&latest!=='admin')throw Error('Only an admin can arrange a welcome match.')
+      if(latest!=='admin'){
+        const eligible=await loadOpponents(false)
+        if(!eligible.people.has(other)||auth.currentUser?.uid!==uid)
+          throw Error('This opponent is no longer listed. Reload before inviting.')
+      }
       const invitation={players:[uid,other],names:[profile.alias,opponent],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]}
       const bestOf=formats[$('format').value]
