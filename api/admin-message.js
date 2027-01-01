@@ -14,14 +14,16 @@ async function claim(id){
   })
 }
 
-async function deliver(to){
+async function deliver(to,toAdmin){
   const from='info@ochecrew.com'
   const mail=nodemailer.createTransport({host:'smtp.ionos.co.uk',port:465,secure:true,
     auth:{user:from,pass:process.env.MEMBER_SMTP_PASSWORD},connectionTimeout:8000,socketTimeout:10000})
   const result=await mail.sendMail({
     from:'OcheCrew <'+from+'>',to,
-    subject:'You have unread messages in OcheCrew',
-    text:'You have unread messages in OcheCrew.\n\nSign in to your Player area to read them and reply under “Message the league admin”.\nhttps://ochecrew.com/player.html\n\nMessages expire after 14 days. Please reply in OcheCrew to keep the conversation together.'
+    subject:toAdmin?'New player message in OcheCrew admin chat':'You have unread messages in OcheCrew',
+    text:toAdmin?
+      'A player sent a message in welcome chat. Sign in and open Review players to read it and reply.\n\nhttps://ochecrew.com/admin.html\n\nMessages expire after 14 days.':
+      'You have unread messages in OcheCrew.\n\nSign in to your Player area to read them and reply under “Message the league admin”.\nhttps://ochecrew.com/player.html\n\nMessages expire after 14 days. Please reply in OcheCrew to keep the conversation together.'
   })
   return result.accepted?.length===1
 }
@@ -45,15 +47,26 @@ export function notificationHandler({lookup=addressBook().lookup,reserve=claim,s
       const {fields}=await entry.json()
       const sender=fields?.sender?.stringValue,room=fields?.room?.stringValue
       const age=Date.now()-Date.parse(fields?.sent?.timestampValue)
-      if(fields?.kind?.stringValue!=='welcome'||!validId(sender)||!validId(room)||sender===room||
+      if(fields?.kind?.stringValue!=='welcome'||!validId(sender)||!validId(room)||
         !Number.isFinite(age)||age < -30000||age>300000)return end(403)
-      if(!(await read('admins/'+sender)).ok)return end(403)
+      // The room owner writes as the player. Direct profile reads are owner-only,
+      // even though admins may list profiles. Mask out the profile contents.
+      const toAdmin=sender===room
+      const identity=toAdmin?'players/'+sender+'?mask.fieldPaths=county':'admins/'+sender
+      if(!(await read(identity)).ok)return end(403)
       if(!configured())return end(503)
-      const user=await lookup(room)
-      if(!user)return end(424)
-      if(user?.localId!==room||user.disabled||user.emailVerified!==true||!validRecipient(user.email))return end(403)
+      let to
+      if(toAdmin){
+        to=process.env.MEMBER_ALERT_TO
+        if(!validRecipient(to))return end(503)
+      }else{
+        const user=await lookup(room)
+        if(!user)return end(424)
+        if(user.localId!==room||user.disabled||user.emailVerified!==true||!validRecipient(user.email))return end(403)
+        to=user.email
+      }
       await reserve(id)
-      return end(await send(user.email)?204:502)
+      return end(await send(to,toAdmin)?204:502)
     }catch{return end(502)}
   }
 }

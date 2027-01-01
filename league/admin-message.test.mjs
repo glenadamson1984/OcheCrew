@@ -115,3 +115,50 @@ test('a player binds only their own verified address, with private reads, expiry
   assert.equal(await sync('remove'),204)
   assert.equal(data.size,0)
 })
+
+test('player messages notify only the configured admin without using the player email or chat text',async t=>{
+  const before=process.env
+  process.env={...before,MEMBER_ALERT_TO:'admin@example.test'}
+  t.after(()=>{process.env=before})
+  let owner=false,kind='welcome',age=0
+  const outbox=[],claimed=new Set()
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(options.headers.authorization,'Bearer mock')
+    if(url.endsWith('/players/player?mask.fieldPaths=county'))
+      return new Response(null,{status:owner?200:403})
+    assert.ok(url.endsWith('/chatIndex/'+messageId))
+    return Response.json({fields:{sender:{stringValue:'player'},room:{stringValue:'player'},
+      kind:{stringValue:kind},sent:{timestampValue:new Date(Date.now()-age).toISOString()}}})
+  })
+  t.mock.method(nodemailer,'createTransport',()=>({sendMail:async mail=>{
+    outbox.push(mail)
+    return {accepted:[mail.to]}
+  }}))
+  const handler=notificationHandler({
+    configured:()=>true,lookup:()=>assert.fail('No player address needed'),
+    reserve:async id=>{
+      if(claimed.has(id))throw Error('Already claimed')
+      claimed.add(id)
+    }
+  })
+  const run=()=>handler({method:'POST',headers:{authorization:'Bearer mock'},
+    body:{messageId,to:'wrong@example.test',text:'private reply',sender:'host'}},
+    {setHeader(){},status:code=>({end:()=>code})})
+  assert.equal(await run(),403)
+  owner=true
+  for(kind of ['fixture','weekly'])assert.equal(await run(),403)
+  kind='welcome'
+  age=600000
+  assert.equal(await run(),403)
+  age=0
+  delete process.env.MEMBER_ALERT_TO
+  assert.equal(await run(),503)
+  assert.equal(claimed.size,0)
+  process.env.MEMBER_ALERT_TO='admin@example.test'
+  assert.equal(await run(),204)
+  assert.equal(await run(),502)
+  assert.equal(outbox.length,1)
+  assert.equal(outbox[0].to,'admin@example.test')
+  assert.match(outbox[0].text,/https:\/\/ochecrew.com\/admin.html/)
+  assert.doesNotMatch(JSON.stringify(outbox),/wrong@example|private reply|player.html/)
+})
