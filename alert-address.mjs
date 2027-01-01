@@ -36,6 +36,7 @@ export function addressBook(store={get,put,del}){
         const uid=user?.localId
         if(!uid||!/^[-\w]{1,128}$/.test(uid)||user.disabled)return end(403)
         if(req.body?.action==='remove'||!user.emailVerified||!validRecipient(user.email)){
+          if(req.body?.action==='remove')await store.del('virtual-activity/'+uid+'.json')
           await store.del(path(uid))
           return end(req.body?.action==='remove'?204:403)
         }

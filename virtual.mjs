@@ -1,3 +1,4 @@
+import {completed} from './report-play.mjs'
 import { setupHint, practiceHistory, singleFallback,visitShortcuts,repeatTotal,finishPractice,practiseTurn,practiceLine,finishOptions,selectedFinish,chooseFinish,clearFinish} from './checkout-choice.mjs'
 import {pausedPreview,isBustBalance,bustPrompt,balanceShortcuts,balanceConversion,balanceDraft,readVisitDraft,writeVisitDraft,clearVisitDraft,pauseWithDraft,resumeParked} from './visit-draft.mjs'
 import {protectPracticeExit,checkoutPracticeCall,practiceDetailCall,recoveryCall,boardCall,scoringReminder,careerCheckout,pendingTraining,trainingJournal,guide,guardNextTap,careerTargets,targetAdvice} from './guided-drills.mjs'
@@ -796,6 +797,7 @@ function practiseFinish(target,action,touch){
     if(!set)return
     practiceSets.set(root,set)
     const done=set.attempts.length===3
+    if(done&&previous?.attempts.length===2)completed('checkout')
     const fallback=singleFallback(points,set.routes[set.index])
     root.innerHTML=`<small>Checkout practice · Unsaved</small>
       <p role="status">${practiceLine(set)}</p>
@@ -1003,7 +1005,7 @@ function home(){
   const complete=event===tour.length
   const next=fixture(event,round,tourPace(state))
   const exhibition=state.inbox?.find(m=>m.exhibition&&m.fixtureKey===[season,event,round].join('-'))
-  return `<div class="hero"><small>${careerMode?'Career Mode':'Guest play · Quick Match'}</small>
+  return `<div class="hero"><small>${careerMode?'Career Mode':'Standalone · Quick Match'}</small>
     <h1>OcheCrew <span>Virtual</span></h1>
     <h2>Real darts. Virtual opponents. Your career.</h2>
     <p>Throw at your own board. Enter each visit and your rival throws back.</p></div>
@@ -1495,6 +1497,7 @@ function saveDecision(next){
 function advance(el,choice,score,guided=false){
   const next=reviewTraining(state,Number(el.closest('[data-day]').dataset.day),choice,score,guided)
   if(next!==state){
+    if(choice==='log'||choice==='done')completed(guided?'training':'reported')
     saveDecision(next)
     if(choice==='log'||choice==='done'){
       const mail=game.querySelector('.mail')
@@ -1727,14 +1730,14 @@ game.onclick=e=>{
       return
     }
     case 'accept':{
-      if(m?.pro){save(settlePro(state));break}
-      if(leagueMode){save(confirmWeek(state));break}
-      if(cupMode){save(confirmTie(state));break}
-      const next=careerMode?settleBudget(state):practice501?confirmPractice(state):confirmQuick(state)
-      if(next.result?.event!==undefined){
+      const next=m?.pro?settlePro(state):leagueMode?confirmWeek(state):cupMode?confirmTie(state):
+        careerMode?settleBudget(state):practice501?confirmPractice(state):confirmQuick(state)
+      if(!m?.pro&&!leagueMode&&!cupMode&&next.result?.event!==undefined){
         next.result.unlocks=newlyEarned(state,next)
       }
       save(next)
+      if(m&&state===next&&!next.match&&!temporary&&!loadFailed)
+        completed(careerMode?'career':leagueMode?'league':cupMode?'cup':practice501?'practice501':'quick')
       break
     }
     case 'leave':

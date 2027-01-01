@@ -1,3 +1,4 @@
+import {loadActivity} from './virtual-activity.mjs'
 import {signupReview} from './league/signup.mjs'
 import {welcomeCandidate,approveReviewedLeg,welcomeBarrier,divisionMoves,nextDivisions,divisionThreshold,introduction} from './league/pool.mjs'
 import {replayLeg,confirmedLeg,invalidConfirmations,visitStats} from './score.mjs'
@@ -447,6 +448,7 @@ async function dashboard(user){
     list:$('review'),sort:$('newestPlayers'),status:$('signupStatus'),
     current:()=>auth.currentUser?.uid===user.uid,
     loadDates:async()=>registrationOrder(await user.getIdToken(),new Set(members.map(m=>m.id))),
+    loadActivity:id=>loadActivity(user,id),
     loadProfile:async id=>(await getDocs(query(collection(db,'players'),where(documentId(),'==',id)))).docs[0]?.data(),
     loadFixtures:async id=>(await getDocs(query(collection(db,'fixtures'),where('players','array-contains',id)))).docs.map(d=>({...d.data(),fixtureId:d.id}))
   })
@@ -549,7 +551,7 @@ async function dashboard(user){
       if((!opted.has(user.uid)&&opted.has(member.id))||!Number.isInteger(hostCounty))
         add(card,'a','Open my player profile ↗').href='player.html'
     }else{
-      add(card,'p','Check both players’ saved hours and review up to three times before sending. Players can suggest another time in My Fixtures or use the welcome chat.')
+      add(card,'p','Check both players’ saved hours and review up to three times before sending. Players can request another time in the welcome chat.')
       const arrange=add(card,'button','Arrange welcome leg')
       arrange.type='button'
       arrange.onclick=()=>{

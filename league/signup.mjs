@@ -69,7 +69,7 @@ export function playerHistory(uid,fixtures,now){
   return {summary,entries}
 }
 
-export function signupReview({list,sort,status,loadDates,loadProfile,loadFixtures,current}){
+export function signupReview({list,sort,status,loadDates,loadProfile,loadFixtures,loadActivity,current}){
   const cards=new Map()
   let dates
   async function registrations(){
@@ -110,6 +110,7 @@ export function signupReview({list,sort,status,loadDates,loadProfile,loadFixture
     refresh.onclick=async()=>{
       refresh.disabled=true
       body.textContent='Checking profile and fixtures…'
+      const activity=loadActivity?.(id).catch(()=>null)
       const [joined,profile,fixtures]=await Promise.allSettled([registrations(),loadProfile(id),loadFixtures(id)])
       if(!current())return
       body.replaceChildren()
@@ -128,6 +129,20 @@ export function signupReview({list,sort,status,loadDates,loadProfile,loadFixture
           const items=add(log,'ol','')
           for(const entry of entries)add(items,'li',entry)
         }else add(body,'p','No fixtures on record.')
+      }
+      if(activity){
+        add(body,'h4','Virtual activity')
+        const panel=add(body,'div','Checking activity…')
+        activity.then(lines=>{
+          if(!current()||!panel.isConnected)return
+          panel.replaceChildren()
+          if(!lines)add(panel,'p','Virtual activity unavailable. Refresh to retry.')
+          else{
+            add(panel,'p',lines.length?'Last reported completion by mode · Ireland':'No signed-in completions recorded yet.')
+            for(const line of lines)add(panel,'p',line)
+            add(panel,'small','Website only. Earlier, guest and offline play may be missing.')
+          }
+        })
       }
       refresh.disabled=false
     }

@@ -1,3 +1,4 @@
+import {completed} from './report-play.mjs'
 import {practiceProgressKey,protectPracticeExit,practiceHistory,guardNextTap,guide,savePractice,targetProgress,practiceRecords,practiceDrills as drills} from './guided-drills.mjs'
 
 const key='ochecrew.practice.drills.v1'
@@ -117,6 +118,7 @@ function show(){
     persist()
   },()=>{
     data[active]=savePractice(record)
+    if(data[active]!==record&&!temporary)completed('drill')
     persist()
     show()
     picker.focus({preventScroll:true})

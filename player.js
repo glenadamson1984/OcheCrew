@@ -129,7 +129,7 @@ function paint(){
       if(slots[h]!=='1'){h++;continue}
       const start=h
       while(slots[h]==='1')h++
-      ranges.push(clock(start)+'–'+(h===24?'midnight':clock(h)))
+      ranges.push((start===0?'00:00 (midnight)':start===12?'12:00 (noon)':clock(start))+'–'+(h===24?'midnight':clock(h)))
     }
     if(!ranges.length)return
     const row=document.createElement('div')
@@ -226,7 +226,7 @@ function poolStatus(){
     $('retryProfile').hidden=false
     return
   }
-  $('poolStatus').textContent=pooled?'All-island pool · Find opponents across Ireland in My fixtures.':'County only · You can play local friendlies. Join the optional all-island pool for cross-county welcome legs and weekly pairings.'
+  $('poolStatus').textContent=pooled?'All-island pool · Find opponents across Ireland in My fixtures.':'County only · Local friendlies unlock after approval. Join the optional all-island pool for cross-county welcome legs and weekly pairings.'
 }
 async function syncAddress(user,action='sync'){
   try{
@@ -564,6 +564,7 @@ function dashboard(){
   $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
   $('profile').hidden=true
   $('league').hidden=false
+  $('welcomeStart').hidden=true
   $('welcomeRequest').hidden=true
   $('welcomeRequest').open=false
   if($('welcomePreview'))$('welcomePreview').open=false
@@ -593,8 +594,10 @@ async function table(approval){
         if(request===summaryRequest&&auth.currentUser?.uid===uid)
           host.textContent='Chat unavailable. You can still arrange a welcome leg by email.'
       })
+    $('welcomeStart').hidden=approved
+    $('welcomeTitle').textContent='Welcome, '+saved.alias
     $('welcomeRequest').hidden=approved
-    $('welcomeStatus').textContent=approved?'Welcome match approved.':'You can play friendlies now. Arrange your welcome leg by private message or email.'
+    $('welcomeStatus').textContent=approved?'Welcome match approved.':'Send a few times that suit you. Accept the invitation in My fixtures to book your welcome leg.'
   }).catch(()=>{
     if(request===summaryRequest&&!accountChanged())
       $('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'

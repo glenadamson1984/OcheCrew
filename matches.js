@@ -1,3 +1,4 @@
+import {invitationAccess} from './league/invitations.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 import {getFirestore,collection,doc,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,addDoc,onSnapshot,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -21,7 +22,7 @@ const app=initializeApp({
 })
 const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures')
 const $=id=>document.getElementById(id)
-let syncWarning=''
+let syncWarning='',canInvite=false
 function setSyncWarning(message){
   if(message===syncWarning)return
   syncWarning=message
@@ -29,7 +30,11 @@ function setSyncWarning(message){
     form.dispatchEvent(new Event('scoreconnection'))
 }
 const notice=s=>$('notice').textContent=s||syncWarning
-const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+const clockFormat=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+const clock={format(at){
+  const label=clockFormat.format(at)
+  return label.replace(/\b00:00\b/,'00:00 (midnight)').replace(/\b12:00\b/,'12:00 (noon)')
+}}
 function fillTimes(select,ignoreId,weekOf){
   const hour=3600000, now=Date.now()
   const [start,end]=weekOf?weekBounds(weekOf):[now,now+14*24*hour+60000]
@@ -72,6 +77,10 @@ function offerTimes(pair=null){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
     $(id).onchange=updateInvitationTimes
   }
+  if(!pair){
+    select.prepend(new Option('Choose a start time',''))
+    select.value=''
+  }
   $('moreTimes').open=false
   $('suggestion').textContent=''
   $('soon').onclick=()=>{
@@ -89,6 +98,7 @@ function offerTimes(pair=null){
     notice('')
   }
   $('suggest').onclick=()=>{
+    if(!select.value)return notice('Choose your first start time before adding alternatives.')
     const now=Date.now()
     const reserved=new Set(records.flatMap(r=>reservedTimes(r.data(),now,uid)))
     const candidates=Array.from(select.options,o=>Number(o.value))
@@ -198,6 +208,7 @@ function movePanel(card,record,m,change,now,confirmFixture){
   }
 }
 function timeChoices(panel,form,record,m,selected=[]){
+  node(panel,'p','Your saved hours appear first. Scroll to Other times for more options. Times already offered are excluded.')
   const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
   fields[0].required=true
   const updateOptions=()=>distinctTimes(fields)
@@ -231,7 +242,7 @@ function counterOffer(card,record,match){
   const panel=node(card,'details','')
   node(panel,'summary','Suggest a different time')
   const form=node(panel,'form','')
-  node(form,'p','Offer up to three new times in Ireland. This replaces the invitation. Your opponent must accept one time and you will throw first.')
+  node(form,'p','Offer up to three new times in Ireland. This replaces the invitation in My Fixtures. No email is sent. Your opponent must accept one time and you will throw first.')
   const choices=timeChoices(panel,form,record,match)
   node(form,'button','Send new times').className='primary'
   form.onsubmit=e=>{
@@ -419,7 +430,7 @@ function draftWelcome({target,slots,checked}){
   $('third').value=third?String(third):''
   $('moreTimes').open=!!second
   updateInvitationTimes()
-  $('hoursHint').textContent=first?'Welcome leg · These times fit both saved calendars. Check them before sending. The player can accept or suggest a different time.':
+  $('hoursHint').textContent=first?'Welcome leg · These times fit both saved calendars. Check them before sending. The player can accept or ask for another time in chat.':
     checked?'No shared hours in the next 14 days. Agree a time with the player before sending.':'Couldn’t check both calendars. Choose a time you’ve agreed with the player.'
   book.scrollIntoView()
 }
@@ -699,7 +710,7 @@ function render(){
     if(round){
       const line='Best of '+round.bestOf+' · Leg '+round.number+' · '+round.names[0]+' '+round.score+' '+round.names[1]
       node(card,'p',line+(round.champion?' · '+round.champion+' won the match':''))
-      if(round.next){
+      if(round.next&&canInvite){
         const panel=node($('series'),'article','')
         node(panel,'h3',line)
         if(!me)node(panel,'p','Waiting for '+name(1)+' to invite you to the next leg.')
@@ -725,7 +736,7 @@ function render(){
     }
     if(cancelled){node(card,'p','Cancelled');continue}
     if(m.status==='invited'){
-      if(!choices.length&&round?.retry){
+      if(canInvite&&!choices.length&&round?.retry){
         node(card,'p',me?'This invitation expired. '+name(0)+' can resend it and keep the series score.':'This invitation expired. Send another to keep the series score.')
         if(!me)button(card,'Retry leg '+round.number+' in 90 seconds',async()=>{
           const start=Date.now()+90000
@@ -742,7 +753,7 @@ function render(){
         },true)
       }else if(!choices.length&&noWeeklySlotsLeft(m,now)){
         node(card,'p','The offered times have passed and no new start times remain this week. No automatic forfeit applies.')
-      }else node(card,'p',!choices.length?(me?'All offered times have passed. Suggest another time below or decline the invitation.':'All offered times have passed. Withdraw this invitation before proposing a new time.'):
+      }else node(card,'p',!choices.length?(me?'All offered times have passed. Contact the sender or decline the invitation.':'All offered times have passed. Withdraw this invitation before proposing a new time.'):
         me?'Choose a start time · Ireland':'Waiting for your opponent to choose a time · Ireland')
       for(const choice of choices){
         const label=clock.format(choice.at)
@@ -755,7 +766,7 @@ function render(){
           return change({status:'accepted',at:Timestamp.fromMillis(choice.at)})
         },choice.fits)
       }
-      if(me&&!round)counterOffer(card,record,m)
+      if(me&&!round&&canInvite)counterOffer(card,record,m)
       if(round)node(card,'p','Declining or cancelling ends this series. Send a new invitation to start over.')
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
       continue
@@ -887,6 +898,9 @@ function render(){
   if(!$('active').childElementCount)node($('active'),'p',$('invite')?'No upcoming matches. Propose a time above or invite someone from your player area.':'No upcoming matches yet.')
   if(Number.isFinite(next))timer=setTimeout(render,Math.max(100,Math.min(2147483647,next-Date.now()+100)))
 }
+function checkAccess(){
+  return invitationAccess(async group=>(await getDoc(doc(db,group,uid))).exists())
+}
 async function loadOpponents(){
   const roster=await getDocs(query(collection(db,'members'),where('county','==',profile.county)))
   const people=new Map(roster.docs.map(p=>[p.id,p.data()]))
@@ -927,9 +941,17 @@ async function start(){
   profile=(await getDoc(doc(db,'players',uid))).data()
   if(!profile)return notice('Join your county in the player area first.')
   // A failed directory lookup must not block a booked match or consume a welcome link.
-  const directory=await loadOpponents().catch(()=>null)
+  const access=await checkAccess()
+  canInvite=access==='admin'||access==='approved'
+  const directory=canInvite?await loadOpponents().catch(()=>null):null
   if(sessionEnded||auth.currentUser?.uid!==uid)return
-  if(!directory){
+  if(!canInvite){
+    const card=document.createElement('article')
+    $('book').replaceWith(card)
+    node(card,'h3',access==='pending'?'Welcome match first':'Approval check unavailable')
+    node(card,'p',access==='pending'?'An admin needs to approve your welcome match before you can arrange friendlies. You can still accept an admin invitation below.':'Reconnect and reload to check approval before inviting players.')
+    node(card,'a','Message the league admin in your Player area').href='player.html'
+  }else if(!directory){
     const card=document.createElement('article')
     $('book').replaceWith(card)
     node(card,'p','Couldn’t load opponents for new invitations. You can still open existing fixtures. Reload before arranging a new match or after your call ends.')
@@ -1013,10 +1035,12 @@ async function start(){
   })
   if($('invite'))$('invite').onsubmit=e=>{
     e.preventDefault()
+    if(!$('time').value)return notice('Choose a start time.')
     const other=$('opponent').value, at=Number($('time').value)
     const extras=[$('second').value,$('third').value].filter(Boolean).map(Number)
     const proposed=[at,...extras]
     const pair=weekly.find(p=>p.id===$('purpose').value)
+    if(!canInvite)return notice('Admin approval is required before sending invitations.')
     if(needsPurpose())return notice('Choose a match type again.')
     if($('purpose').value&&(!pair||!weeklyVerified))return notice('Waiting for the latest weekly pairing. Check your connection and try again.')
     if(pair){
@@ -1035,6 +1059,9 @@ async function start(){
     if(pair&&Date.now()>lastWeeklyOffer(pair.weekOf))return notice('No new start times remain for this weekly fixture.')
     if(proposed.some(t=>t<=Date.now()))return notice('A proposed time has passed. Choose future start times.')
     act(async()=>{
+      const latest=await checkAccess()
+      if(!['approved','admin'].includes(latest)||auth.currentUser?.uid!==uid)
+        throw Error('Could not verify approval. Reload before sending an invitation.')
       const invitation={players:[uid,other],names:[profile.alias,opponent],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]}
       const bestOf=formats[$('format').value]

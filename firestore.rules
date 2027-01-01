@@ -181,11 +181,21 @@ service cloud.firestore {
           && (a.status == 'cancelled' || (a.status == 'invited' && request.auth.uid == a.players[1]))
           && validInvite(b);
       }
+      function eligible(uid) {
+        return exists(/databases/$(db)/documents/approvals/$(uid))
+          || exists(/databases/$(db)/documents/admins/$(uid));
+      }
+      function permittedPair(p) {
+        // Only an admin can initiate a one-leg welcome invitation.
+        return (!id.matches('(wk_|bo[357]_).*') && exists(/databases/$(db)/documents/admins/$(p[0])))
+          || (eligible(p[0]) && eligible(p[1]));
+      }
       function validInvite(d) {
         let p = d.players;
         let options = d.get('alternatives', []);
         return d.keys().hasOnly(['players','names','at','status','visits','confirmed','left','alternatives','weeklyId','weekOf']) && linked(d,options) && d.left == [501,501]
           && p is list && p.size() == 2 && p[0] == request.auth.uid && p[1] is string && p[1] != p[0]
+          && permittedPair(p)
           && (member(p[0]).county == member(p[1]).county || (pooled(p[0]) && pooled(p[1])))
           && d.names == [member(p[0]).alias, member(p[1]).alias]
           && validTime(d.at) && options is list && options.size() <= 2
@@ -228,7 +238,7 @@ service cloud.firestore {
         let n = a.visits.size();
         let i = n % 2;
         return (diff.hasOnly(['status','at']) && n == 0 && a.status == 'invited'
-          && b.status == 'accepted' && uid == a.players[1] && b.at > request.time
+          && b.status == 'accepted' && (permittedPair(a.players) || (admin() && !id.matches('(wk_|bo[357]_).*'))) && uid == a.players[1] && b.at > request.time
           && (b.at == a.at || b.at in a.get('alternatives', [])))
           || (diff.hasOnly(['status']) && n == 0 && a.status in ['invited','accepted'] && b.status == 'cancelled')
           || (a.status == 'accepted' && request.time >= a.at && a.confirmed.size() < 2 && (
