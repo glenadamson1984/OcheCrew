@@ -8,7 +8,7 @@ import {fixtureCalendar,upcomingCalendar,fixtureFromHash,pairFromHash,fixtureUrl
 import {bookingKey,rearrange,counterTimes,checkBookingUpdate} from './rearrange.mjs'
 import {mountChat} from './chat.mjs'
 import {unreadShortcut} from './chat-view.mjs'
-import {sharedWelcomeTimes,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,weeklyOffers,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
+import {invitationTimeIssue,sharedWelcomeTimes,weekBounds,inWeek,moveTimes,reviewAfter,weeklyAction,weeklyOffers,missedStart,closedOffer,protectsOpeningVisit} from './availability.mjs'
 import {documentId} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {attachRoom,closeRoom,updateRoom} from './room.mjs'
 import {setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
@@ -1080,6 +1080,7 @@ async function start(){
   })
   if($('invite'))$('invite').onsubmit=e=>{
     e.preventDefault()
+    if(busy)return
     if(!$('time').value)return notice('Choose a start time.')
     const other=$('opponent').value, at=Number($('time').value)
     const extras=[$('second').value,$('third').value].filter(Boolean).map(Number)
@@ -1095,9 +1096,14 @@ async function start(){
       if(!pair.players.includes(other)||!proposed.every(t=>inWeek(pair.weekOf,t)))return notice('Choose times within your assigned week.')
       if(hasWeeklyFixture(pair.id))return notice('This weekly fixture already exists. Review it below or close an expired invitation first.')
     }
-    if(proposed.some(t=>t<=Date.now()))return notice('Choose future start times.')
-    if(new Set(proposed).size!==proposed.length)return notice('Choose a different time for each option.')
-    if(records.some(r=>proposed.some(t=>overlaps(reservedTimes(r.data(),Date.now(),uid),t))))return notice('Another match, invitation or time change overlaps one of these times.')
+    const timeIssue=()=>invitationTimeIssue(proposed,records.map(r=>r.data()),uid,Date.now())
+    const issue=timeIssue()
+    if(issue)return notice(issue)
+    const book=$('book')
+    const format=$('format').value
+    const bestOf=formats[format]
+    const selections=()=>['opponent','purpose','format','time','second','third'].map(id=>$(id).value)
+    const confirmed=selections()
     const opponent=$('opponent').selectedOptions[0].dataset.alias
     const kind=pending?'Welcome match · One leg':pair?'Weekly fixture · Week of '+pair.weekOf+' · One leg':
       'Friendly or welcome · '+($('format').value==='one'?'One leg':$('format').selectedOptions[0].text)
@@ -1108,6 +1114,8 @@ async function start(){
     if(pair&&Date.now()>lastWeeklyOffer(pair.weekOf))return notice('No new start times remain for this weekly fixture.')
     if(proposed.some(t=>t<=Date.now()))return notice('A proposed time has passed. Choose future start times.')
     act(async()=>{
+      book.inert=true
+      book.setAttribute('aria-busy','true')
       const latest=await checkAccess()
       if(!['approved','admin'].includes(latest)||auth.currentUser?.uid!==uid)
         throw Error('Could not verify approval. Reload before sending an invitation.')
@@ -1117,14 +1125,25 @@ async function start(){
         if(!eligible.people.has(other)||auth.currentUser?.uid!==uid)
           throw Error('This opponent is no longer listed. Reload before inviting.')
       }
+      if(sessionEnded||auth.currentUser?.uid!==uid||syncWarning||!navigator.onLine)
+        throw Error('Connection or account changed. Review the invitation before sending.')
+      if(selections().some((value,i)=>value!==confirmed[i])||needsPurpose())
+        throw Error('The invitation changed. Review the details and confirm again.')
+      if(pair&&(!weeklyVerified||!weekly.some(p=>p.id===pair.id&&p.weekOf===pair.weekOf&&p.players.includes(other))||
+        hasWeeklyFixture(pair.id)||Date.now()>lastWeeklyOffer(pair.weekOf)))
+        throw Error('Weekly fixture changed or closed. Review your fixtures before inviting.')
+      const conflict=timeIssue()
+      if(conflict)throw Error(conflict)
       const invitation={players:[uid,other],names:[profile.alias,opponent],
         at:Timestamp.fromMillis(at),alternatives:extras.map(t=>Timestamp.fromMillis(t)),status:'invited',visits:[],left:[501,501],confirmed:[]}
-      const bestOf=formats[$('format').value]
       if(pair)await setDoc(doc(fixtures,'wk_'+pair.id),{...invitation,weeklyId:pair.id,weekOf:pair.weekOf})
       else if(bestOf)await setDoc(doc(fixtures,'bo'+bestOf+'_'+doc(fixtures).id+'_1'),invitation)
       else await addDoc(fixtures,invitation)
-      $('book').removeAttribute('data-welcome-draft')
-      $('book').open=false
+      book.removeAttribute('data-welcome-draft')
+      book.open=false
+    }).finally(()=>{
+      book.inert=false
+      book.removeAttribute('aria-busy')
     })
   }
   let requested=fixtureFromHash(location.hash)

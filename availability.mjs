@@ -300,6 +300,18 @@ export function reservedTimes(match,now,uid){
   return starts.concat(moveTimes(match,now))
 }
 
+// Re-run against the newest fixture snapshot after asynchronous access checks.
+export function invitationTimeIssue(proposed,matches,uid,now){
+  if(proposed.some(at=>!Number.isFinite(at)||at<=now))return 'A proposed time has passed. Choose future start times.'
+  if(new Set(proposed).size!==proposed.length)return 'Choose a different time for each option.'
+  for(const match of matches){
+    const reserved=reservedTimes(match,now,uid)
+    if(proposed.some(at=>overlaps(reserved,at)))
+      return 'Another match, invitation or time change overlaps one of these times.'
+  }
+  return ''
+}
+
 // Two opponents can invite the same player for the same time. The recipient
 // chooses one, then that accepted booking blocks the overlapping invitation.
 export function blocksAcceptance(match,uid){

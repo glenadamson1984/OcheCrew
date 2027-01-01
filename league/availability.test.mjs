@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pairingCards} from '../availability.mjs'
-import {available,repeatedIrishHour,times,moveTimes,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,sharedWelcomeTimes,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
+import {invitationTimeIssue,available,repeatedIrishHour,times,moveTimes,reservedTimes,rankTimes,suggestExtras,quickStart,overlaps,weeklyBooked,weeklySlots,pairingPrompts,sharedWelcomeTimes,welcomeSlots,lastWeeklyOffer} from '../availability.mjs'
 
 const hours='0'.repeat(19)+'1'+'0'.repeat(148)
 const slot=value=>({toMillis:()=>value})
@@ -208,4 +208,14 @@ test('editing a welcome offer keeps all shared hours and excludes the guest’s 
   assert.deepEqual(choices,[monday,later+3600000,monday+week,later+week,later+3600000+week])
   assert.deepEqual(suggestExtras(monday+week,choices),[monday,later+3600000])
   assert.deepEqual(welcomeSlots(all,evenings,[busy],earlier,['host','guest']),[monday,monday+week,later+3600000])
+})
+
+test('rechecking a confirmed offer catches elapsed times and newly reserved alternatives',()=>{
+  const choices=[monday,later]
+  const booking={status:'accepted',at:slot(later+60000)}
+  assert.equal(invitationTimeIssue(choices,[],'host',earlier),'')
+  assert.match(invitationTimeIssue(choices,[],'host',monday),/passed/)
+  assert.match(invitationTimeIssue(choices,[booking],'host',earlier),/overlaps/)
+  assert.equal(invitationTimeIssue(choices,[{...booking,status:'cancelled'}],'host',earlier),'')
+  assert.match(invitationTimeIssue([monday,monday],[],'host',earlier),/different/)
 })
