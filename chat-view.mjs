@@ -23,6 +23,14 @@ export function unreadShortcut(main,button,reveal,feed){
   button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0M12 2v1"/></svg>'
   const badge=add(button,'span')
   const scope=button.dataset.scope
+  tray.setAttribute('aria-label',scope)
+  tray.tabIndex=-1
+  // Use the conversation element itself, never the player's display name.
+  const targets=new WeakMap()
+  function focusItem(item){
+    item.focus({preventScroll:true})
+    item.scrollIntoView({block:'nearest'})
+  }
   function expand(open){
     tray.hidden=!open
     button.setAttribute('aria-expanded',String(open))
@@ -30,7 +38,7 @@ export function unreadShortcut(main,button,reveal,feed){
   function openPanel(panel){
     expand(false)
     reveal?.(panel)
-    if(panel.closest("[hidden]"))return
+    if(panel.closest('[hidden]'))return button.focus()
     for(let el=panel;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true
     panel.dispatchEvent(new Event('open-unread'))
     panel.querySelector('summary').focus({preventScroll:true})
@@ -50,6 +58,9 @@ export function unreadShortcut(main,button,reveal,feed){
     if(feed)button.setAttribute('aria-label',label)
     if(badge.textContent!==value)badge.textContent=value
     if(tray.hidden)return
+    const active=document.activeElement
+    const focused=targets.get(active)
+    const scroll=tray.scrollTop
     tray.replaceChildren()
     if(feed){
       if(actions.length)add(tray,'h3','Needs your reply')
@@ -57,6 +68,7 @@ export function unreadShortcut(main,button,reveal,feed){
         if(alert===messages[0])add(tray,'h3','Unread messages')
         const link=add(tray,'a')
         link.href=alert.href
+        targets.set(link,alert.href)
         add(link,'span',alert.title)
         add(link,'small',alert.detail)
       }
@@ -68,6 +80,7 @@ export function unreadShortcut(main,button,reveal,feed){
     for(const panel of pending){
       const item=add(tray,'button')
       item.type='button'
+      targets.set(item,panel)
       add(item,'span',panel.querySelector('[data-recipient]').textContent)
       add(item,'small',panel.dataset.unread+' unread · '+clock.format(Number(panel.dataset.recent))+' Ireland')
       if(panel.dataset.breakdown)add(item,'small',panel.dataset.breakdown)
@@ -75,9 +88,21 @@ export function unreadShortcut(main,button,reveal,feed){
         openPanel(panel)
       }
     }
+    tray.scrollTop=scroll
+    if(focused){
+      const same=Array.from(tray.children).find(item=>targets.get(item)===focused)
+      // Never put a different invitation under the user's next Enter press.
+      focusItem(same||tray)
+    }
   }
   if(feed)feed.refresh=refresh
-  button.onclick=()=>{expand(tray.hidden);refresh()}
+  button.onclick=event=>{
+    expand(tray.hidden)
+    if(tray.hidden)return
+    refresh()
+    tray.scrollTop=0
+    if(event.detail===0)focusItem(tray.querySelector('a,button')||tray)
+  }
   button.onkeydown=e=>{if(e.key==='Escape')expand(false)}
   tray.onkeydown=e=>{if(e.key==='Escape'){expand(false);button.focus()}}
   main.addEventListener('chat-count',refresh)

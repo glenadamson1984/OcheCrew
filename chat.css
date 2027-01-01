@@ -20,6 +20,6 @@ button.chat-bell[aria-expanded=true]{color:#082922;background:#c3fc83}
 .chat-inbox h3{font-size:1.1rem;color:#f4f6eb;margin:0 0 8px}
 .chat-inbox :is(button,a){box-sizing:border-box;text-decoration:none;width:100%;flex-direction:column;align-items:flex-start;gap:3px}
 .chat-inbox :is(button,a) small{color:#cbe0d7;font-size:.92rem;text-transform:none;letter-spacing:normal}
-.chat-inbox :is(button,a):focus-visible,.chat-bell:focus-visible{outline:3px solid white;outline-offset:2px}
+.chat-inbox:focus-visible,.chat-inbox :is(button,a):focus-visible,.chat-bell:focus-visible{outline:3px solid white;outline-offset:2px}
 .chat-inbox[hidden],button.chat-bell[hidden]{display:none}
 .private-chat .unread-start{display:block;color:#c3fc83;font-size:.95rem;margin-bottom:4px}
