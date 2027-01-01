@@ -5,6 +5,7 @@ import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
 import {accountBilling,renderBilling} from './billing.mjs'
 import {fixtureFromHash,pairFromHash} from './calendar.mjs'
+import {watchAlerts} from './notifications.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -209,6 +210,7 @@ function accountChanged(){
   if(leaving)return true
   if(!profileOwner||auth.currentUser?.uid===profileOwner)return false
   leaving=true
+  stopAlerts?.()
   window.removeEventListener('beforeunload',warnBeforeLeaving)
   document.body.inert=true
   document.body.hidden=true
@@ -585,7 +587,7 @@ function dashboard(){
   $('inviteDescription').textContent='Share this free sign-up link with another player. It preselects '+counties[county]+' and contains no player details.'
   $('profile').hidden=true
   $('league').hidden=false
-  $('playerInbox').hidden=true
+  startAlerts()
   $('welcomeStart').hidden=true
   $('welcomeRequest').hidden=true
   $('welcomeRequest').open=false
@@ -602,6 +604,9 @@ async function table(approval){
   $('count').textContent='Loading county players…'
   approval.then(approved=>{
     if(request!==summaryRequest||accountChanged())return
+    alerts.adminFailed=approved===null
+    alerts.adminWaiting=approved===false
+    alerts.refresh()
     if(approved===null){
       $('welcomeStatus').textContent='Welcome match status unavailable. Reconnect and choose Refresh player area.'
       return
@@ -611,16 +616,19 @@ async function table(approval){
     else Promise.all([import('./chat.mjs'),import('https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js')])
       .then(([chat,sdk])=>{
         if(request===summaryRequest&&auth.currentUser?.uid===uid&&!$('welcomeRequest').hidden){
+          alerts.adminWaiting=false
           chat.mountChat(host,sdk.getFirestore(app),auth,'welcome',uid,'Message the league admin','League admin')
           openWelcomeLink()
         }
       }).catch(()=>{
         if(request===summaryRequest&&auth.currentUser?.uid===uid){
+          alerts.adminWaiting=false
+          alerts.adminFailed=true
+          alerts.refresh()
           host.textContent='Chat unavailable. You can still arrange a welcome leg by email.'
           openWelcomeLink(host)
         }
       })
-    $('playerInbox').hidden=approved
     $('welcomeStart').hidden=approved
     $('welcomeTitle').textContent='Welcome, '+saved.alias
     $('welcomeRequest').hidden=approved
@@ -850,7 +858,42 @@ action('remove',async()=>{
   try{await deleteUser(user)}catch(error){exitPage='player.html';throw error}
   accountChanged()
 })
-unreadShortcut($('welcomeChat'),$('playerUnread'))
+const alerts={checking:true,adminWaiting:true}
+let stopAlerts,alertsStarted=false
+unreadShortcut($('welcomeChat'),$('playerUnread'),()=>{
+  if($('league').hidden){
+    $('cancel').click()
+  }
+},alerts)
+async function startAlerts(){
+  if(alertsStarted)return
+  alertsStarted=true
+  $('playerUnread').hidden=false
+  const uid=auth.currentUser.uid
+  const update=feed=>{
+    if(accountChanged())return
+    Object.assign(alerts,feed)
+    alerts.refresh()
+  }
+  try{
+    const [sdk,{thread}]=await Promise.all([import('https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'),import('./chat-store.mjs')])
+    if(accountChanged())return
+    const live=sdk.getFirestore(app)
+    function listen(source,receive){
+      const q=sdk.query(sdk.collection(live,source),sdk.where('players','array-contains',uid))
+      return sdk.onSnapshot(q,{includeMetadataChanges:true},snapshot=>{
+        if(accountChanged())return
+        if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return receive('waiting')
+        receive('ready',snapshot.docs.map(doc=>({...doc.data(),id:doc.id})))
+      },()=>receive('failed'))
+    }
+    function watch(room,receive){
+      return thread(live,auth,room.kind,room.id).watch(rows=>receive('ready',rows),
+        ()=>receive('failed'),()=>receive('waiting'))
+    }
+    stopAlerts=watchAlerts(uid,listen,watch,update)
+  }catch{update({checking:false,failed:true})}
+}
 await auth.authStateReady()
 onAuthStateChanged(auth,accountChanged)
 window.addEventListener('pageshow',accountChanged)

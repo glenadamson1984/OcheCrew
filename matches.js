@@ -357,10 +357,21 @@ function choosePurpose(){
   $('moreTimes').open=!!second
   $('hoursHint').textContent=first?'These times matched both players when paired. Check them before sending.':'Choose an available time in this week. If none remain, play a separate friendly.'
 }
-function focusFixture(id){
+function focusChat(card){
+  if(new URLSearchParams(location.search).get('chat')!=='1')return false
+  const panel=card.querySelector('.private-chat')
+  if(!panel)return false
+  panel.open=true
+  panel.dispatchEvent(new Event('open-unread'))
+  panel.querySelector('summary').focus({preventScroll:true})
+  panel.scrollIntoView({block:'start'})
+  return true
+}
+function focusFixture(id,chat=false){
   const target=Array.from(document.querySelectorAll('article[data-fixture]')).find(el=>el.dataset.fixture===id)
   if(!target)return false
   if(target.parentElement===$('history'))$('history').closest('details').open=true
+  if(chat&&focusChat(target))return true
   target.tabIndex=-1
   target.focus({preventScroll:true})
   target.scrollIntoView({block:'start'})
@@ -1091,6 +1102,7 @@ async function start(){
     requestedPair=''
     const card=Array.from($('weekly').children).find(el=>el.dataset.pair===id)
     if(!card)return notice('This pairing is unavailable. Check the week and your player account.')
+    if(focusChat(card))return
     card.tabIndex=-1
     card.focus({preventScroll:true})
     card.scrollIntoView({block:'start'})
@@ -1182,7 +1194,7 @@ async function start(){
     if(!requested||syncWarning||document.querySelector('main').hidden)return
     const id=requested
     requested=null
-    if(!focusFixture(id))notice('This booking is unavailable. Check that you’re signed in with the right player account.')
+    if(!focusFixture(id,true))notice('This booking is unavailable. Check that you’re signed in with the right player account.')
     else if(!busy)notice('')
   }
   // Calendar and phone links can reuse an open tab without reloading the page.

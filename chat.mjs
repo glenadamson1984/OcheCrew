@@ -1,3 +1,4 @@
+import {seenKey} from './chat-model.mjs'
 import {thread} from './chat-store.mjs'
 import {conversation} from './chat-view.mjs'
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
@@ -24,7 +25,7 @@ export function mountChat(host,db,auth,kind,room,title,other,closes,context=''){
       }
     }).observe(document.body,{childList:true,subtree:true})
   }
-  const key=['ochecrew-seen',uid,kind,room].join(':')
+  const key=seenKey(uid,kind,room)
   if(!chats.has(key))chats.set(key,{owner:uid,...conversation(thread(db,auth,kind,room),{title,uid,other,key,closes,welcomePlayer:kind==='welcome'?room:null})})
   const {panel}=chats.get(key)
   const destination=panel.querySelector('[data-recipient]')

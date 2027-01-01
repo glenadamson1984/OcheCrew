@@ -1014,6 +1014,8 @@ onAuthStateChanged(auth,user=>{
   const uid=user?.uid??null
   if(sessionUid!==undefined&&sessionUid!==uid){
     main.hidden=true
+    $('welcomeUnread').hidden=true
+    $('welcomeUnreadList')?.replaceChildren()
     if(switchingAccount&&!user)return
     location.reload()
     return

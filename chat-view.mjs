@@ -7,14 +7,15 @@ function add(parent,tag,text=''){
   return el
 }
 // Reuse the existing conversation counters without fetching any message bodies.
-export function unreadShortcut(main,button,reveal){
+export function unreadShortcut(main,button,reveal,feed){
   if(!button)return
   const tray=add(document.createDocumentFragment(),'section')
   tray.className='chat-inbox'
   tray.id=button.id+'List'
   tray.hidden=true
-  button.after(tray)
-  button.hidden=false
+  const anchor=button.closest('header')||button
+  anchor.after(tray)
+  if(!feed)button.hidden=false
   button.classList.add('chat-bell')
   button.setAttribute('aria-controls',tray.id)
   button.setAttribute('aria-expanded','false')
@@ -28,6 +29,7 @@ export function unreadShortcut(main,button,reveal){
   function openPanel(panel){
     expand(false)
     reveal?.(panel)
+    if(panel.closest("[hidden]"))return
     for(let el=panel;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true
     panel.dispatchEvent(new Event('open-unread'))
     panel.querySelector('summary').focus({preventScroll:true})
@@ -37,17 +39,31 @@ export function unreadShortcut(main,button,reveal){
     const all=Array.from(main.querySelectorAll('.private-chat'))
     const pending=all.filter(p=>Number(p.dataset.unread)>0)
       .sort((a,b)=>Number(b.dataset.recent)-Number(a.dataset.recent))
-    const count=pending.reduce((n,p)=>n+Number(p.dataset.unread),0)
-    const checking=all.some(p=>p.dataset.history==='waiting')
-    const failed=all.some(p=>p.dataset.history==='failed')
+    const {actions=[],messages=[]}=feed||{}
+    const count=actions.length+messages.reduce((n,m)=>n+m.unread,0)+pending.reduce((n,p)=>n+Number(p.dataset.unread),0)
+    const checking=feed?.checking||feed?.adminWaiting||all.some(p=>p.dataset.history==='waiting')
+    const failed=feed?.failed||feed?.adminFailed||all.some(p=>p.dataset.history==='failed')
     const text=scope+' · '+(count?count+' unread':checking?'Checking…':failed?'Check chats':'0 unread')
-    if(badge.textContent!==text)badge.textContent=text
+    const label=feed?scope+' · '+count+' pending'+(failed?' · Some unavailable':checking?' · Checking…':''):text
+    const value=feed?(count?String(count):failed?'!':checking?'…':''):text
+    if(feed)button.setAttribute('aria-label',label)
+    if(badge.textContent!==value)badge.textContent=value
     if(tray.hidden)return
     tray.replaceChildren()
-    add(tray,'h3','Unread conversations')
-    if(!count&&!checking&&!failed)add(tray,'p','No unread messages here.')
-    if(checking)add(tray,'p','Checking for messages…')
-    if(failed)add(tray,'p','Some chats are unavailable. Reload to check access.')
+    if(feed){
+      if(actions.length)add(tray,'h3','Needs your reply')
+      for(const alert of [...actions,...messages]){
+        if(alert===messages[0])add(tray,'h3','Unread messages')
+        const link=add(tray,'a')
+        link.href=alert.href
+        add(link,'span',alert.title)
+        add(link,'small',alert.detail)
+      }
+    }
+    if(!feed||pending.length)add(tray,'h3',feed?'Admin messages':'Unread conversations')
+    if(!count&&!checking&&!failed)add(tray,'p',feed?'You’re all caught up.':'No unread messages here.')
+    if(checking)add(tray,'p',feed?'Checking notifications…':'Checking for messages…')
+    if(failed)add(tray,'p',feed?'Some notifications are unavailable. Reload to try again.':'Some chats are unavailable. Reload to check access.')
     for(const panel of pending){
       const item=add(tray,'button')
       item.type='button'
@@ -59,7 +75,9 @@ export function unreadShortcut(main,button,reveal){
       }
     }
   }
+  if(feed)feed.refresh=refresh
   button.onclick=()=>{expand(tray.hidden);refresh()}
+  button.onkeydown=e=>{if(e.key==='Escape')expand(false)}
   tray.onkeydown=e=>{if(e.key==='Escape'){expand(false);button.focus()}}
   main.addEventListener('chat-count',refresh)
   const observer=new MutationObserver(changes=>{
