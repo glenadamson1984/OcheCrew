@@ -1,4 +1,4 @@
-import {directoryUpdate,updateListing} from './league/directory-update.mjs'
+import {approveAndList,missingListings} from './league/directory-update.mjs'
 import {welcomeReference,welcomeRoom} from './welcome-link.mjs'
 import {loadActivity} from './virtual-activity.mjs'
 import {signupReview} from './league/signup.mjs'
@@ -169,20 +169,12 @@ async function dashboard(user){
   ])
   const ready=new Set(approvals.docs.map(d=>d.id))
   const opted=new Set(pool.docs.map(d=>d.id))
-  // Older approvals predate the directory flag. Only publish on an explicit admin action.
-  const poolById=new Map(pool.docs.map(d=>[d.id,d]))
-  const missing=members.filter(m=>ready.has(m.id)&&
-    (m.data().listed!==true||(opted.has(m.id)&&poolById.get(m.id).data().listed!==true)))
-  function listApproved(tx,member){
-    tx.update(member.ref,{listed:true})
-    if(opted.has(member.id))tx.update(poolById.get(member.id).ref,{listed:true})
-  }
+  const missing=missingListings(members,ready,pool.docs)
   if(missing.length){
-    const panel=document.createElement('article')
-    $('stats').after(panel)
-    directoryUpdate(panel,missing,id=>runTransaction(db,tx=>updateListing(tx,{
-      approval:doc(db,'approvals',id),member:doc(db,'members',id),pool:doc(db,'pool',id)
-    })),()=>auth.currentUser?.uid===user.uid)
+    const warning=document.createElement('p')
+    warning.setAttribute('role','status')
+    warning.textContent='Missing from a player directory: '+missing.map(m=>m.data().alias).join(', ')+'. Refresh to check the latest listings.'
+    $('stats').after(warning)
   }
   let activityRecords,currentDraw,countyFilter='',stageFilter=''
   const loadFounders=$('loadFounders')
@@ -562,17 +554,7 @@ async function dashboard(user){
           const selected=legs.find(leg=>leg.id===choice.value)
           const approval=doc(db,'approvals',member.id)
           const review=tx=>approveReviewedLeg(tx,approval,selected,user.uid,member.id,Date.now())
-          try{
-            await runTransaction(db,async tx=>{
-              await review(tx)
-              listApproved(tx,member)
-            })
-          }catch(error){
-            // During rollout older rules allow the reviewed approval only.
-            // Recheck the leg in a fresh transaction. The directory stays private.
-            if(error.code!=='permission-denied'||auth.currentUser?.uid!==user.uid)throw error
-            await runTransaction(db,review)
-          }
+          await runTransaction(db,tx=>approveAndList(tx,member.ref,doc(db,'pool',member.id),review))
           location.reload()
         }catch(error){
           lock(error.message==='Already approved'||error.message==='Welcome leg changed')
