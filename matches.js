@@ -218,7 +218,10 @@ function movePanel(card,record,m,change,now,confirmFixture){
         },fits)
       }
     }
-    button(box,mine?'Withdraw request':'Keep original time',()=>save('dismiss'))
+    button(box,mine?'Withdraw request':'Keep original time',()=>{
+      const question=mine?'Withdraw your proposed times?':'Decline the proposed times?'
+      if(confirmFixture(question+' The original booking will stay in place.'))return save('dismiss')
+    })
   }
   const panel=node(card,'details','')
   node(panel,'summary',m.move?(mine?'Edit proposed times':'Suggest other times'):'Rearrange match')
@@ -228,11 +231,20 @@ function movePanel(card,record,m,change,now,confirmFixture){
   node(form,'button','Send request').className='primary'
   form.onsubmit=e=>{
     e.preventDefault()
-    act(()=>save('propose',choices()))
+    const values=choices()
+    act(()=>{
+      const patch=rearrange(m,uid,'propose',values,others(),Date.now(),t=>Timestamp.fromMillis(t))
+      const question=m.move?'Replace the current request with these times?':'Request a new start time?'
+      const lines=values.map(at=>'• '+clock.format(at)).join('\n')
+      if(confirmFixture(question+'\n'+lines+'\n\nThe original booking stays in place until your opponent accepts.'))
+        return change(patch)
+    })
   }
 }
 function timeChoices(panel,form,record,m,selected=[]){
-  node(panel,'p','Your saved hours appear first. Scroll to Other times for more options. Times already offered are excluded.')
+  node(panel,'p','Your saved hours appear first. Scroll to Other times for more options.')
+  if(m.move&&m.move.by!==uid&&moveTimes(m,Date.now()).length)
+    node(panel,'p','To use a time your opponent suggested, choose Accept above. Only new times are listed here.')
   const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
   fields[0].required=true
   const updateOptions=()=>distinctTimes(fields)
@@ -247,6 +259,7 @@ function timeChoices(panel,form,record,m,selected=[]){
     firstOpen=false
     fillTimes(fields[0],record.id,m.weekOf)
     const excluded=times(m)
+    if(m.move&&m.move.by!==uid)excluded.push(...moveTimes(m,Date.now()))
     for(const o of Array.from(fields[0].options))if(excluded.includes(Number(o.value)))o.remove()
     empty.hidden=fields[0].options.length>0
     form.querySelector('button').disabled=!empty.hidden

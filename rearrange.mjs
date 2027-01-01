@@ -1,4 +1,4 @@
-import {overlaps,times,inWeek,reservedTimes,blocksAcceptance} from './availability.mjs'
+import {overlaps,times,moveTimes,inWeek,reservedTimes,blocksAcceptance} from './availability.mjs'
 
 // Patch only an existing booking. Requests never become standalone invitations.
 export function rearrange(m,uid,action,values,records,now,stamp){
@@ -7,7 +7,16 @@ export function rearrange(m,uid,action,values,records,now,stamp){
   if(action==='dismiss'&&m.move)return {move:null}
   if(!['propose','accept'].includes(action))throw Error('Unknown booking change.')
   validateTimes(m,values,records,now,[m.at.toMillis()],uid,action==='accept')
-  if(action==='propose')return {move:{by:uid,options:values.map(t=>stamp(t))}}
+  if(action==='propose'){
+    const offered=moveTimes(m,now)
+    if(m.move?.by===uid){
+      if(values.length===offered.length&&values.every(at=>offered.includes(at)))
+        throw Error('These times are already proposed. Change a time before sending.')
+    }else if(values.some(at=>offered.includes(at))){
+      throw Error('Your opponent offered this time. Use Accept to move the booking.')
+    }
+    return {move:{by:uid,options:values.map(t=>stamp(t))}}
+  }
   if(values.length!==1||!m.move||m.move.by===uid||
     !m.move.options.some(t=>t.toMillis()===values[0]))
     throw Error('Only the other player can accept an offered time.')

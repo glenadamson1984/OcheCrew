@@ -108,3 +108,12 @@ test('reject stale, self-approved, clashing, unauthorised and invalid changes',(
   assert.throws(()=>change(proposed,'b','accept',[4*hour]))
   assert.throws(()=>change(proposed,'b','accept',[2*hour],[{...m,at:stamp(2*hour+1)}]))
 })
+
+test('a proposal cannot echo incoming times or resend the same active options',()=>{
+  assert.throws(()=>change(proposed,'b','propose',[4*hour,2*hour]),/Use Accept/)
+  assert.throws(()=>change(proposed,'a','propose',[3*hour,2*hour]),/already proposed/)
+  assert.throws(()=>rearrange(proposed,'a','propose',[3*hour],[],2*hour,stamp),/already proposed/)
+  const edit=change(proposed,'a','propose',[2*hour,4*hour])
+  assert.deepEqual(edit.move.options.map(t=>t.toMillis()),[2*hour,4*hour])
+  assert.equal(change(proposed,'b','accept',[2*hour]).at.toMillis(),2*hour)
+})
