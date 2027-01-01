@@ -22,7 +22,7 @@ const app=initializeApp({
 })
 const auth=getAuth(app), db=getFirestore(app), fixtures=collection(db,'fixtures')
 const $=id=>document.getElementById(id)
-let syncWarning='',canInvite=false
+let syncWarning='',canInvite=false,awaitingApproval=false
 function setSyncWarning(message){
   if(message===syncWarning)return
   syncWarning=message
@@ -772,6 +772,10 @@ function render(){
           return change({status:'accepted',at:Timestamp.fromMillis(choice.at)})
         },choice.fits)
       }
+      if(me&&awaitingApproval&&!round&&!m.weeklyId){
+        node(card,'a','Ask the admin for another time').href='player.html#welcomeChat'
+        node(card,'p','This opens welcome chat. Your invitation stays unchanged.')
+      }
       if(me&&!round&&canInvite)counterOffer(card,record,m)
       if(round)node(card,'p','Declining or cancelling ends this series. Send a new invitation to start over.')
       button(card,me?'Decline':'Withdraw invitation',()=>change({status:'cancelled'}))
@@ -954,6 +958,7 @@ async function start(){
   if(!profile)return notice('Join your county in the player area first.')
   // A failed directory lookup must not block a booked match or consume a welcome link.
   const access=await checkAccess()
+  awaitingApproval=access==='pending'
   canInvite=access==='admin'||access==='approved'
   const directory=canInvite?await loadOpponents(access==='admin').catch(()=>null):null
   if(sessionEnded||auth.currentUser?.uid!==uid)return
@@ -962,7 +967,7 @@ async function start(){
     $('book').replaceWith(card)
     node(card,'h3',access==='pending'?'Welcome match first':'Approval check unavailable')
     node(card,'p',access==='pending'?'An admin needs to approve your welcome match before you can arrange friendlies. You can still accept an admin invitation below.':'Reconnect and reload to check approval before inviting players.')
-    node(card,'a','Message the league admin in your Player area').href='player.html'
+    node(card,'a','Message the league admin in your Player area').href='player.html#welcomeChat'
   }else if(!directory){
     const card=document.createElement('article')
     $('book').replaceWith(card)

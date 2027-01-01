@@ -23,7 +23,7 @@ async function deliver(to,toAdmin){
     subject:toAdmin?'New player message in OcheCrew admin chat':'You have unread messages in OcheCrew',
     text:toAdmin?
       'A player sent a message in welcome chat. Sign in and open Review players to read it and reply.\n\nhttps://ochecrew.com/admin.html\n\nMessages expire after 14 days.':
-      'You have unread messages in OcheCrew.\n\nSign in to your Player area to read them and reply under “Message the league admin”.\nhttps://ochecrew.com/player.html\n\nMessages expire after 14 days. Please reply in OcheCrew to keep the conversation together.'
+      'You have unread messages in OcheCrew.\n\nSign in to your Player area to read them and reply under “Message the league admin”.\nhttps://ochecrew.com/player.html#welcomeChat\n\nMessages expire after 14 days. Please reply in OcheCrew to keep the conversation together.'
   })
   return result.accepted?.length===1
 }

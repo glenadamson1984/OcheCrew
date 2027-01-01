@@ -160,6 +160,7 @@ function mode(){
   $('intro').textContent=registering?'Verify your email after signup, then choose your county and playing hours.':'Sign in to manage your county entry and playing hours.'
   if(registering&&invited)$('intro').textContent=invited+' is preselected. After email verification, check your county before saving. The Introduction League matches players across Ireland.'
   if(virtualReturn)$('intro').textContent='Use one OcheCrew account for Live and Virtual. Verify your email to return to Career Mode. No county entry required.'
+  if(location.hash==='#welcomeChat')$('intro').textContent='Sign in with your league account to read and reply to the admin in your welcome chat.'
   if(fixtureFromHash(location.hash))$('intro').textContent='Sign in with the account you used to book this match. You’ll return to the fixture after signing in.'
   if(pairFromHash(location.hash))$('intro').textContent='Sign in with your league account to open your weekly pairing and agree a time.'
   $('enter').textContent=registering?'Create free account':'Sign in'
@@ -170,7 +171,23 @@ function mode(){
   $('hint').hidden=!registering
   $('reset').hidden=registering
 }
-window.addEventListener('hashchange',mode)
+// A link may arrive before sign-in, the approval check or the chat module.
+function openWelcomeLink(fallback=null){
+  if(location.hash!=='#welcomeChat'||$('league').hidden||accountChanged())return
+  const chat=$('welcomeChat').querySelector('details.private-chat')
+  if(!fallback&&!chat)return
+  const target=fallback||chat.querySelector('summary')
+  if(fallback)target.tabIndex=-1
+  else chat.open=true
+  history.replaceState(history.state,'',location.pathname+location.search)
+  target.focus({preventScroll:true})
+  const section=fallback||chat
+  section.scrollIntoView({block:'start'})
+}
+window.addEventListener('hashchange',()=>{
+  mode()
+  openWelcomeLink()
+})
 mode()
 function report(e){
   const messages={
@@ -591,17 +608,22 @@ async function table(approval){
     if(approved)host.replaceChildren()
     else Promise.all([import('./chat.mjs'),import('https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js')])
       .then(([chat,sdk])=>{
-        if(request===summaryRequest&&auth.currentUser?.uid===uid&&!$('welcomeRequest').hidden)
+        if(request===summaryRequest&&auth.currentUser?.uid===uid&&!$('welcomeRequest').hidden){
           chat.mountChat(host,sdk.getFirestore(app),auth,'welcome',uid,'Message the league admin','League admin')
+          openWelcomeLink()
+        }
       }).catch(()=>{
-        if(request===summaryRequest&&auth.currentUser?.uid===uid)
+        if(request===summaryRequest&&auth.currentUser?.uid===uid){
           host.textContent='Chat unavailable. You can still arrange a welcome leg by email.'
+          openWelcomeLink(host)
+        }
       })
     $('playerInbox').hidden=approved
     $('welcomeStart').hidden=approved
     $('welcomeTitle').textContent='Welcome, '+saved.alias
     $('welcomeRequest').hidden=approved
-    $('welcomeStatus').textContent=approved?'Welcome match approved.':'Send a few times that suit you. Accept the invitation in My fixtures to book your welcome leg.'
+    $('welcomeStatus').textContent=approved?'Welcome match approved. Welcome chat is now closed.':'Send a few times that suit you. Accept the invitation in My fixtures to book your welcome leg.'
+    if(approved)openWelcomeLink($('welcomeStatus'))
   }).catch(()=>{
     if(request===summaryRequest&&!accountChanged())
       $('welcomeStatus').textContent='Welcome match status unavailable. Refresh to try again.'

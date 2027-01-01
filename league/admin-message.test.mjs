@@ -47,7 +47,7 @@ test('only a fresh committed admin welcome message can alert its verified recipi
   assert.equal(outbox.length,1)
   assert.equal(outbox[0].to,'player@example.test')
   assert.equal(outbox[0].subject,'You have unread messages in OcheCrew')
-  assert.match(outbox[0].text,/https:\/\/ochecrew.com\/player.html/)
+  assert.match(outbox[0].text,/https:\/\/ochecrew\.com\/player\.html#welcomeChat\n/)
   assert.doesNotMatch(JSON.stringify(outbox),/intruder|private chat content/)
 })
 
