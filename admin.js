@@ -17,7 +17,7 @@ import {setupTestCheckout} from './stripe-rehearsal.mjs'
 import {serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 import {weekOffset,seedGroups,cycle,schedule,weeklyPlacement,projection,reviewOpening,introductionDraw,recentPairings} from './league/season.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
-import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
+import {getAuth,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'
 // A partial offline roster can look like an empty approval queue or a valid draw.
 import {getFirestore,collection,doc,documentId,getDocFromServer as getDoc,getDocsFromServer as getDocs,query,where,runTransaction,Timestamp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js'
 const app=initializeApp({
@@ -53,7 +53,14 @@ function lock(value){
   $('publish').disabled=value
 }
 async function dashboard(user){
-  if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists())throw Error()
+  if(!user?.emailVerified||!(await getDoc(doc(db,'admins',user.uid))).exists()){
+    const prompt=()=>{
+      if(!switchingAccount&&auth.currentUser?.uid===user?.uid)showAdminSignIn(user)
+    }
+    window.addEventListener('hashchange',prompt)
+    prompt()
+    return
+  }
   cleanExpired(db).catch(()=>add(main,'p','Expired chat cleanup could not finish. Reopen the dashboard to retry.'))
   const bookingInput=$('bookingRef')
   bookingInput.oninput=()=>{$('bookingResult').replaceChildren()}
@@ -974,11 +981,40 @@ form.onsubmit=async e=>{
   }catch(error){describe(error)}
   finally{lock(false)}
 }
-let sessionUid
+let sessionUid,switchingAccount=false
+function showAdminSignIn(user){
+  const status=$('status')
+  status.textContent='Sign in with a verified league admin account in the player area. '
+  if(!welcomeReference(location.hash))return
+  if(!user){
+    add(status,'a','Sign in to open welcome chat').href='player.html'+location.hash
+    return
+  }
+  const change=add(status,'button','Switch account to open chat')
+  change.type='button'
+  change.onclick=async()=>{
+    if(switchingAccount||auth.currentUser?.uid!==user.uid)return
+    const id=welcomeReference(location.hash)
+    if(!id||!confirm('Sign out of OcheCrew in this browser? This can close games and discard unsaved edits in other tabs. Sign in with your admin account to continue to the chat.'))return
+    switchingAccount=true
+    change.disabled=true
+    try{
+      await signOut(auth)
+    }catch{
+      switchingAccount=false
+      if(auth.currentUser?.uid!==user.uid)return location.reload()
+      status.firstChild.textContent='Could not sign out. Check your connection and try again. '
+      change.disabled=false
+      return
+    }
+    location.replace('player.html#welcome-'+id)
+  }
+}
 onAuthStateChanged(auth,user=>{
   const uid=user?.uid??null
   if(sessionUid!==undefined&&sessionUid!==uid){
     main.hidden=true
+    if(switchingAccount&&!user)return
     location.reload()
     return
   }
@@ -990,8 +1026,8 @@ onAuthStateChanged(auth,user=>{
       status.textContent='Couldn’t load current league data. Check your connection and try again. '
       add(status,'button','Retry dashboard').onclick=()=>location.reload()
     }else{
-      status.textContent='Sign in with a verified league admin account in the player area. '
-      if(!user&&welcomeReference(location.hash))add(status,'a','Sign in to open welcome chat').href='player.html'+location.hash
+      status.textContent='Could not load the admin dashboard. Check your access and try again. '
+      add(status,'button','Retry dashboard').onclick=()=>location.reload()
     }
   })
 })
