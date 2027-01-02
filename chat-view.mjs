@@ -194,8 +194,16 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   }
   const help=add(panel,'small','Report opens an email draft. Include the relevant text if you want it reviewed. Avoid sharing personal contact details.')
   let rows=[],timer,revision=0,count=20,stopped=false,unsubscribe,showEarlier=false
+  let retryOnReconnect=false
+  function reconnect(){
+    updateConnection()
+    if(stopped||!navigator.onLine||!panel.open||document.hidden||!visibleLog)return
+    // An offline read can reject just after the browser reports it is online.
+    if(retry.disabled)retryOnReconnect=true
+    else if(!retry.hidden)draw()
+  }
   window.addEventListener('offline',updateConnection)
-  window.addEventListener('online',updateConnection)
+  window.addEventListener('online',reconnect)
   updateConnection()
   let seekUnread=true,pendingFirstId
   const cache=new Map(),purging=new Set()
@@ -218,7 +226,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     stopped=true
     marker.close()
     window.removeEventListener('offline',updateConnection)
-    window.removeEventListener('online',updateConnection)
+    window.removeEventListener('online',reconnect)
     connection.hidden=true
     clearTimeout(timer)
     revision++
@@ -273,7 +281,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     const waiting=panel.dataset.history==='waiting'
     summary.textContent=(waiting?'Checking message history… ':panel.dataset.history==='failed'?'Could not check history. Refresh to retry. ':'')+
       (mine?'Last sent by you · '+clock.format(mine.sent)+' Ireland':'')
-    if(!panel.open){seekUnread=true;latest.hidden=retry.hidden=true;list.replaceChildren();cache.clear();return}
+    if(!panel.open){retryOnReconnect=false;seekUnread=true;latest.hidden=retry.hidden=true;list.replaceChildren();cache.clear();return}
     older.hidden=active.length<=count
     const earlier=earlierUnread(active,count,uid,seen)
     const page=historyPage(active,count,uid,seen)
@@ -308,6 +316,10 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     // Recheck both expiry and weekly closure before displaying or marking anything read.
     if(Date.now()>=wake)return draw()
     if(!panel.open||document.hidden||!visibleLog)return
+    if(retryOnReconnect){
+      retryOnReconnect=false
+      if(navigator.onLine&&results.some(result=>result.status==='rejected'))return draw()
+    }
     const firstUnread=visible.find(row=>row.sender!==uid&&row.sent>seen)
     const fragment=document.createDocumentFragment()
     let complete=true
