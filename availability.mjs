@@ -250,18 +250,20 @@ export function welcomeSlots(...args){
   return choices.length?[choices[0],...suggestExtras(choices[0],choices)]:[]
 }
 
-export function suggestExtras(first,candidates){
-  const days=new Set([irishDate.format(first)])
+export function suggestExtras(first,candidates,existing=[]){
+  const remaining=2-existing.length
+  if(remaining<=0)return []
+  const days=new Set([first,...existing].map(at=>irishDate.format(at)))
   const preferred=[],fallback=[]
   for(const time of new Set(candidates)){
-    if(time===first)continue
+    if(time===first||existing.includes(time))continue
     const day=irishDate.format(time)
     if(days.has(day))fallback.push(time)
     else preferred.push(time)
     days.add(day)
-    if(preferred.length===2)break
+    if(preferred.length===remaining)break
   }
-  return preferred.concat(fallback).slice(0,2)
+  return preferred.concat(fallback).slice(0,remaining)
 }
 
 const localSlot=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',weekday:'short',hour:'2-digit',hourCycle:'h23'})

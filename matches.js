@@ -59,6 +59,7 @@ function updateInvitationTimes(){
   const extras=[$('second'),$('third')]
   distinctTimes([$('time'),...extras])
   const count=extras.filter(field=>field.value).length
+  $('suggest').disabled=count===extras.length
   $('moreTimes').querySelector('summary').textContent=count?
     count+(count===1?' additional time selected':' additional times selected'):'Offer up to two other times'
 }
@@ -80,7 +81,10 @@ function offerTimes(pair=null,welcome=null){
   if(pair||welcomeOnly){$('format').value='one';$('formatHint').hidden=true}
   for(const id of ['second','third']){
     $(id).replaceChildren(new Option('No extra time',''),...Array.from(select.children,g=>g.cloneNode(true)))
-    $(id).onchange=welcome?()=>select.onchange():updateInvitationTimes
+    $(id).onchange=()=>{
+      if(welcome)select.onchange()
+      else{updateInvitationTimes();$('suggestion').textContent=''}
+    }
   }
   if(!pair){
     select.prepend(new Option('Choose a start time',''))
@@ -89,6 +93,8 @@ function offerTimes(pair=null,welcome=null){
   $('moreTimes').open=false
   $('suggestion').textContent=''
   $('soon').onclick=()=>{
+    const draft=[select,$('second'),$('third')].filter(field=>field.value&&!field.selectedOptions[0].hasAttribute('data-quick'))
+    if(draft.length&&!confirm('Replace these times with a quick start?\n'+draft.map(field=>'• '+clock.format(Number(field.value))).join('\n')))return
     const at=quickStart(Date.now())
     if(records.some(r=>overlaps(reservedTimes(r.data(),Date.now(),uid),at)))
       return notice('Another match or invitation overlaps the next hour. Choose a later time.')
@@ -110,13 +116,15 @@ function offerTimes(pair=null,welcome=null){
     const reserved=new Set(records.flatMap(r=>reservedTimes(r.data(),now,uid)))
     const candidates=Array.from(select.options,o=>Number(o.value))
       .filter(at=>at>now&&!overlaps(reserved,at)&&at%3600000===0&&(shared?shared.has(at):available(profile.hours,at)))
-    const extras=suggestExtras(Number(select.value),candidates)
+    const fields=[$('second'),$('third')]
+    const existing=fields.filter(field=>field.value).map(field=>Number(field.value))
+    const extras=suggestExtras(Number(select.value),candidates,existing)
     if(!extras.length){
       $('suggestion').textContent=shared?'No other shared times are available. Agree any alternatives in chat.':'No other saved hours are free. You can still pick a time below.'
       return
     }
-    $('second').value=String(extras[0])
-    $('third').value=extras[1]?String(extras[1]):''
+    const empty=fields.filter(field=>!field.value)
+    extras.forEach((at,i)=>empty[i].value=String(at))
     if(welcome)select.onchange()
     else updateInvitationTimes()
     $('suggestion').textContent='Review the suggested times below before sending your invitation.'

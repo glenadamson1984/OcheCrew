@@ -170,6 +170,9 @@ test('alternative suggestions favour distinct Irish dates and never duplicate th
   assert.deepEqual(suggestExtras(monday,[monday,later,midnight,next]),[midnight,next])
   assert.deepEqual(suggestExtras(monday,[later,later,midnight]),[midnight,later])
   assert.deepEqual(suggestExtras(monday,[monday]),[])
+  assert.deepEqual(suggestExtras(monday,[midnight,midnight+3600000,next],[midnight]),[next])
+  assert.deepEqual(suggestExtras(monday,[midnight,later],[midnight]),[later])
+  assert.deepEqual(suggestExtras(monday,[next],[midnight,later]),[])
 })
 test('new hourly offers skip both repeated Irish hours while existing bookings keep their instant',()=>{
   const first=Date.parse('2027-10-31T00:00Z'),hour=3600000,now=first-hour
