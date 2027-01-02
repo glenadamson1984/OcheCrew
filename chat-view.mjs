@@ -208,6 +208,11 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     draw()
   })
   observer?.observe(list)
+  let readObserver
+  function stopReadObserver(){
+    readObserver?.disconnect()
+    readObserver=null
+  }
   const marker=readMarker(key,draw)
   function stop(reason){
     stopped=true
@@ -219,6 +224,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     revision++
     unsubscribe?.()
     observer?.disconnect()
+    stopReadObserver()
     cache.clear()
     rows=[]
     summary.textContent=''
@@ -235,6 +241,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   async function draw(){
     const seen=marker.value
     if(stopped)return
+    stopReadObserver()
     const rev=++revision,now=Date.now()
     clearTimeout(timer)
     if(closes&&now>=closes)return stop('This fixture week has ended.')
@@ -306,6 +313,11 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       }else{complete=false;add(item,'p','Message unavailable. Check your connection and retry below.')}
       if(!mine)add(item,'a','Report').href=reportLink(row.id)
     })
+    if(Date.now()>=wake)return draw()
+    // The log can intersect the screen while its newest text is still below it.
+    const end=complete&&!earlier&&unread&&observer
+      ?add(fragment.lastElementChild.querySelector('p'),'span'):null
+    if(end)end.style.cssText='display:inline-block;width:1px;height:1px;vertical-align:middle'
     // Keep the same message in view while reading back through a busy chat.
     const top=list.getBoundingClientRect().top
     const anchor=atBottom()?null:[...list.children].find(el=>el.getBoundingClientRect().bottom>top)
@@ -325,11 +337,20 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       if(current)list.scrollTop+=current.getBoundingClientRect().top-offset
     }else list.scrollTop=list.scrollHeight
     latest.hidden=atBottom()
-    if(complete&&!earlier&&latest.hidden&&list.getClientRects().length){
+    if(!complete||earlier||!latest.hidden||!list.getClientRects().length)return
+    function markRead(){
+      if(rev!==revision||stopped||document.hidden||!panel.open||!atBottom())return
+      if(Date.now()>=wake)return draw()
+      stopReadObserver()
       marker.mark(visible.at(-1).sent)
       unreadCount(0)
       list.querySelector('.unread-start')?.remove()
     }
+    if(!end)return markRead()
+    readObserver=new IntersectionObserver(entries=>{
+      if(entries.at(-1).intersectionRatio===1)markRead()
+    },{threshold:1})
+    readObserver.observe(end)
   }
   older.onclick=()=>{count+=20;showEarlier=true;draw()}
   panel.addEventListener('open-unread',()=>{
