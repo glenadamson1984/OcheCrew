@@ -5,7 +5,7 @@ import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
 import {accountBilling,renderBilling} from './billing.mjs'
 import {fixtureFromHash,pairFromHash} from './calendar.mjs'
-import {watchAlerts} from './notifications.mjs'
+import {alertFailure,watchAlerts} from './notifications.mjs'
 import {unreadShortcut} from './chat-view.mjs'
 import {notifyJoin} from './member-alert.mjs'
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'
@@ -1007,6 +1007,7 @@ async function startAlerts(){
   const update=feed=>{
     if(accountChanged())return
     Object.assign(alerts,feed)
+    if(feed.retry)alerts.retry=()=>{if(!accountChanged())feed.retry()}
     alerts.refresh()
   }
   try{
@@ -1019,11 +1020,11 @@ async function startAlerts(){
         if(accountChanged())return
         if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return receive('waiting')
         receive('ready',snapshot.docs.map(doc=>({...doc.data(),id:doc.id})))
-      },()=>receive('failed'))
+      },error=>receive(alertFailure(error)))
     }
     function watch(room,receive){
       return thread(live,auth,room.kind,room.id).watch(rows=>receive('ready',rows),
-        ()=>receive('failed'),()=>receive('waiting'))
+        error=>receive(alertFailure(error)),()=>receive('waiting'))
     }
     stopAlerts=watchAlerts(uid,listen,watch,update)
   }catch{update({checking:false,failed:true})}

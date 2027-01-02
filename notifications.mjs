@@ -91,6 +91,10 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesRead
   return {actions:[...starts.map(item=>item.action),...offers.map(offer=>offer.action),...results,...arrange.map(item=>item.action)],rooms}
 }
 
+export function alertFailure(error){
+  return ['unavailable','deadline-exceeded','aborted','internal'].includes(error?.code)?'retryable':'failed'
+}
+
 // Only subscribe to message indexes for conversations this player can open.
 export function watchAlerts(uid,listen,watch,update){
   const subscriptions=new Map(),data={fixtures:[],weekly:[]}
@@ -134,17 +138,38 @@ export function watchAlerts(uid,listen,watch,update){
       item.stop()
     }
     const feed={actions,messages:messages.sort((a,b)=>b.recent-a.recent),
-      checking:states.includes('waiting'),failed:states.includes('failed')}
+      checking:states.includes('waiting'),failed:states.includes('failed'),retryable:states.includes('retryable')}
     clearTimeout(timer)
     timer=setTimeout(refresh,Math.max(1,wake-Date.now()))
     const signature=JSON.stringify(feed)
-    if(signature!==previous){previous=signature;update(feed)}
+    if(signature!==previous){previous=signature;update({...feed,retry:feed.retryable?retry:null})}
   }
-  const stops=Object.keys(data).map(source=>listen(source,(state,rows=[])=>{
-    status[source]=state
-    data[source]=rows
+  const sources=new Map()
+  function connect(source){
+    const item={}
+    sources.set(source,item)
+    status[source]='waiting'
+    item.stop=listen(source,(state,rows=[])=>{
+      if(stopped||sources.get(source)!==item)return
+      status[source]=state
+      data[source]=rows
+      refresh()
+    })
+  }
+  function retry(){
+    if(stopped)return
+    for(const [key,item] of subscriptions)if(item.state==='retryable'){
+      subscriptions.delete(key)
+      item.marker.close()
+      item.stop()
+    }
+    for(const source of Object.keys(data))if(status[source]==='retryable'){
+      sources.get(source).stop()
+      connect(source)
+    }
     refresh()
-  }))
+  }
+  Object.keys(data).forEach(connect)
   function resume(){
     if(!window.document.hidden)refresh()
   }
@@ -155,7 +180,7 @@ export function watchAlerts(uid,listen,watch,update){
     clearTimeout(timer)
     window.document?.removeEventListener('visibilitychange',resume)
     window.removeEventListener('pageshow',refresh)
-    for(const stop of stops)stop()
+    for(const item of sources.values())item.stop()
     for(const item of subscriptions.values()){
       item.marker.close()
       item.stop()

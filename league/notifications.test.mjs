@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {playerAlerts,watchAlerts} from '../notifications.mjs'
+import {alertFailure,playerAlerts,watchAlerts} from '../notifications.mjs'
 import {lifetime} from '../chat-model.mjs'
 
 const stamp=n=>({toMillis:()=>n})
@@ -231,4 +231,46 @@ test('weekly start reminders track the agreed time and stop after scoring or wee
   const move={by:'host',options:[stamp(at+3600000)]}
   assert.deepEqual(actions(at,{move}).map(a=>a.title),['Time change request · Host'])
   assert.match(actions(at+3600000,{move})[0].title,/No score recorded/)
+})
+
+test('retry reconnects only failed transient sources and ignores replaced listeners',async t=>{
+  globalThis.window=new EventTarget()
+  const inputs={fixtures:[],weekly:[],friendly:[],other:[]}
+  const closed=[]
+  function listen(name,cb){
+    inputs[name].push(cb)
+    return ()=>closed.push(name)
+  }
+  let feed
+  const stop=watchAlerts('me',listen,(room,cb)=>listen(room.id,cb),value=>feed=value)
+  t.after(()=>{delete globalThis.window})
+  inputs.fixtures[0]('ready',[fixture,{...fixture,id:'other'}])
+  inputs.weekly[0](alertFailure({code:'deadline-exceeded'}))
+  inputs.friendly[0](alertFailure({code:'unavailable'}))
+  inputs.other[0]('ready',[{sender:'host',sent:Date.now()-1}])
+  await Promise.resolve()
+  const retry=feed.retry
+  retry()
+  assert.deepEqual(closed,['friendly','weekly'])
+  assert.equal(feed.retry,null)
+  assert.equal(feed.checking,true)
+  assert.equal(feed.messages.length,1)
+  inputs.weekly[1]('ready')
+  inputs.friendly[1]('ready',[{sender:'host',sent:Date.now()-1}])
+  inputs.weekly[0]('retryable')
+  inputs.friendly[0]('failed')
+  await Promise.resolve()
+  assert.equal(feed.messages.length,2)
+  assert.equal(feed.checking||feed.failed||feed.retryable,false)
+  inputs.weekly[1](alertFailure({code:'permission-denied'}))
+  assert.equal(feed.failed,true)
+  assert.equal(feed.retry,null)
+  assert.equal(alertFailure({code:'unauthenticated'}),'failed')
+  assert.equal(alertFailure(),'failed')
+  retry()
+  assert.equal(inputs.weekly.length,2)
+  inputs.fixtures[0]('retryable')
+  stop()
+  retry()
+  assert.equal(inputs.fixtures.length,1)
 })

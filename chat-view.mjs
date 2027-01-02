@@ -55,7 +55,7 @@ export function unreadShortcut(main,button,reveal,feed){
     const count=actions.length+messages.reduce((n,m)=>n+m.unread,0)+pending.reduce((n,p)=>n+Number(p.dataset.unread),0)
     const checking=feed?.checking||feed?.adminWaiting||all.some(p=>p.dataset.history==='waiting')
     const unavailable=feed?.failed||feed?.adminFailed||all.some(p=>p.dataset.history==='failed'&&!historyRetries.has(p))
-    const failed=unavailable||all.some(p=>p.dataset.history==='failed')
+    const failed=unavailable||feed?.retryable||all.some(p=>p.dataset.history==='failed')
     const text=scope+' · '+(count?count+' unread':checking?'Checking…':failed?'Check chats':'0 unread')
     const label=feed?scope+' · '+count+' pending'+(failed?' · Some unavailable':checking?' · Checking…':''):text
     const value=feed?(count?String(count):failed?'!':checking?'…':''):text
@@ -79,6 +79,13 @@ export function unreadShortcut(main,button,reveal,feed){
     }
     if(!count&&!checking&&!failed)add(tray,'p',feed?'You’re all caught up.':'No unread messages here.')
     if(checking)add(tray,'p',feed?'Checking notifications…':'Checking for messages…')
+    if(feed?.retry){
+      add(tray,'p','Some match notifications could not load.')
+      const retry=add(tray,'button','Retry match notifications')
+      retry.type='button'
+      targets.set(retry,'retry-notifications')
+      retry.onclick=feed.retry
+    }
     if(unavailable)add(tray,'p','Some notifications are unavailable. Save any drafts before reloading to check access.')
     const retryable=all.filter(p=>p.dataset.history==='failed'&&historyRetries.has(p))
     const otherFailures=retryable.filter(p=>!pending.includes(p))
