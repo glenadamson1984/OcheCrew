@@ -1,15 +1,17 @@
 import {readMarker} from './chat-seen.mjs'
-import {closedOffer,fixtureClock,invitationOptions,pairingLink,missedStart,moveTimes,times} from './availability.mjs'
+import {closedOffer,fixtureClock,invitationOptions,lastWeeklyOffer,pairingLink,missedStart,moveTimes,times} from './availability.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {timeline,seenKey} from './chat-model.mjs'
 
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
-export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
-  const offers=[],results=[],rooms=[],finished=new Set()
+export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesReady=true){
+  const offers=[],results=[],arrange=[],rooms=[],linked=new Set(),finished=new Set()
   for(const m of fixtures){
     const side=m.players.indexOf(uid)
     if(side<0)continue
+    // Even an expired offer occupies the pairing until it is cancelled.
+    if(m.weeklyId&&m.status!=='cancelled')linked.add(m.weeklyId)
     if(m.confirmed?.length===2){
       if(m.weeklyId)finished.add(m.weeklyId)
       continue
@@ -46,11 +48,20 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
     const side=pair.players.indexOf(uid),href=pairingLink(pair.id)
     if(side<0||!href||finished.has(pair.id)||!(pair.closes?.toMillis()>now))continue
     expireAt(pair.closes.toMillis())
-    rooms.push({kind:'weekly',id:pair.id,title:'Weekly chat · '+pair.names[1-side],href})
+    const opponent=pair.names[1-side]
+    rooms.push({kind:'weekly',id:pair.id,title:'Weekly chat · '+opponent,href})
+    if(!fixturesReady||!pair.opens||linked.has(pair.id))continue
+    let deadline
+    try{deadline=lastWeeklyOffer(pair.weekOf)}catch{continue}
+    if(now>deadline)continue
+    expireAt(deadline+1)
+    arrange.push({deadline,action:{title:'Arrange weekly match · '+opponent,
+      detail:'Week of '+pair.weekOf+' · Offer a time by '+fixtureClock.format(deadline),href}})
   }
   // A clashing first choice must not hide an earlier usable time in another offer.
   offers.sort((a,b)=>Number(b.free)-Number(a.free)||a.at-b.at||a.action.href.localeCompare(b.action.href))
-  return {actions:[...offers.map(offer=>offer.action),...results],rooms}
+  arrange.sort((a,b)=>a.deadline-b.deadline)
+  return {actions:[...offers.map(offer=>offer.action),...results,...arrange.map(item=>item.action)],rooms}
 }
 
 // Only subscribe to message indexes for conversations this player can open.
@@ -66,7 +77,7 @@ export function watchAlerts(uid,listen,watch,update){
     function expireAt(at){
       if(at>now&&at<wake)wake=at
     }
-    const {actions,rooms}=playerAlerts(data.fixtures,data.weekly,uid,now,expireAt)
+    const {actions,rooms}=playerAlerts(data.fixtures,data.weekly,uid,now,expireAt,status.fixtures==='ready')
     const keys=new Set(),messages=[],states=Object.values(status)
     for(const room of rooms){
       const key=seenKey(uid,room.kind,room.id)

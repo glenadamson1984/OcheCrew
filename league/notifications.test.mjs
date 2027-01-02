@@ -143,3 +143,43 @@ test('prioritise the earliest free start across invitations and moves, then full
   assert.deepEqual(order([...rows].reverse(),0),order(rows,0))
   assert.deepEqual(order(rows,3*hour),['change','mixed','early'])
 })
+
+test('weekly reminders follow booking availability and expire after the final Irish offer deadline',()=>{
+  const start=Date.UTC(2027,0,4),end=start+7*86400000,deadline=end-3660000
+  const pair={...weekly,opens:stamp(start),closes:stamp(end),weekOf:'2027-01-04'}
+  const later={...pair,id:'next',weekOf:'2027-01-11',opens:stamp(end),closes:stamp(end+7*86400000)}
+  const wakes=[]
+  const feed=playerAlerts([], [later,pair],'me',start,at=>wakes.push(at))
+  assert.deepEqual(feed.actions.map(a=>a.href),['matches.html#pair=pair','matches.html#pair=next'])
+  assert.equal(feed.actions[0].title,'Arrange weekly match · Host')
+  assert.match(feed.actions[0].detail,/10 Jan.*22:59/)
+  assert.ok(wakes.includes(deadline+1))
+  assert.equal(playerAlerts([],[pair],'me',deadline).actions.length,1)
+  const late=playerAlerts([],[pair],'me',deadline+1)
+  assert.equal(late.actions.length,0)
+  assert.equal(late.rooms.length,1)
+  const linked={...fixture,weeklyId:pair.id,weekOf:pair.weekOf,at:stamp(start+3600000)}
+  const actions=m=>playerAlerts([m],[pair],'me',start).actions
+  assert.deepEqual(actions(linked),[])
+  assert.equal(actions({...linked,status:'cancelled'}).length,1)
+  const offer={...linked,status:'invited'}
+  assert.deepEqual(actions(offer).map(a=>a.href),['matches.html#fixture=friendly'])
+  assert.deepEqual(actions({...offer,at:stamp(start-1)}),[])
+  assert.deepEqual(playerAlerts([offer],[pair],'host',start).actions,[])
+})
+
+test('weekly chat remains available while the bell waits for a verified fixture list',t=>{
+  globalThis.window=new EventTarget()
+  const sources={}
+  let feed,room
+  const stop=watchAlerts('me',(name,cb)=>{sources[name]=cb;return ()=>{}},
+    value=>{room=value;return ()=>{}},value=>feed=value)
+  t.after(()=>{stop();delete globalThis.window})
+  sources.weekly('ready',[{...weekly,weekOf:'2099-01-05',opens:stamp(Date.UTC(2099,0,5)),closes:stamp(Date.UTC(2099,0,12))}])
+  assert.equal(room.kind,'weekly')
+  assert.deepEqual(feed.actions,[])
+  sources.fixtures('ready',[])
+  assert.equal(feed.actions.length,1)
+  sources.fixtures('failed')
+  assert.deepEqual(feed.actions,[])
+})

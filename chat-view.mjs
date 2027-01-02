@@ -67,7 +67,7 @@ export function unreadShortcut(main,button,reveal,feed){
     const scroll=tray.scrollTop
     tray.replaceChildren()
     if(feed){
-      if(actions.length)add(tray,'h3','Needs your reply')
+      if(actions.length)add(tray,'h3','Needs your attention')
       for(const alert of [...actions,...messages]){
         if(alert===messages[0])add(tray,'h3','Unread messages')
         const link=add(tray,'a')
