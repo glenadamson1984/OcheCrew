@@ -245,7 +245,7 @@ function showClashes(parent,at,conflicts){
     }
   }
 }
-function movePanel(card,record,m,change,now,confirmFixture,clashes){
+function movePanel(card,record,m,change,now,confirmFixture,clashes,draft){
   const others=()=>records.filter(r=>r.id!==record.id).map(r=>r.data())
   const save=(action,values=[])=>change(rearrange(m,uid,action,values,others(),Date.now(),t=>Timestamp.fromMillis(t)))
   const mine=m.move?.by===uid
@@ -283,7 +283,7 @@ function movePanel(card,record,m,change,now,confirmFixture,clashes){
   node(panel,'summary',m.move?(mine?'Edit proposed times':'Suggest other times'):'Rearrange match')
   node(panel,'p','Choose up to three times in Ireland. This replaces any earlier request. Your booking stays in place until the other player accepts.')
   const form=node(panel,'form','')
-  const choices=timeChoices(panel,form,record,m,mine?m.move.options:[])
+  const choices=timeChoices(panel,form,record,m,draft,mine?m.move.options:[])
   node(form,'button','Send request').className='primary'
   form.onsubmit=e=>{
     e.preventDefault()
@@ -297,7 +297,9 @@ function movePanel(card,record,m,change,now,confirmFixture,clashes){
     })
   }
 }
-function timeChoices(panel,form,record,m,selected=[]){
+// A clash can change while the player is editing a different fixture.
+const timeEditors=new WeakMap()
+function timeChoices(panel,form,record,m,restored,selected=[]){
   node(panel,'p','Your saved hours appear first. Scroll to Other times for more options.')
   if(m.move&&m.move.by!==uid&&moveTimes(m,Date.now()).length)
     node(panel,'p','To use a time your opponent suggested, choose Accept above. Only new times are listed here.')
@@ -305,14 +307,22 @@ function timeChoices(panel,form,record,m,selected=[]){
   fields[0].required=true
   const updateOptions=()=>distinctTimes(fields)
   for(const field of fields)field.onchange=updateOptions
-  let firstOpen=true
+  const controls=()=>[panel.querySelector('summary'),...fields,form.querySelector('button')]
+  let initial=restored?.values??selected.map(t=>String(t.toMillis()))
+  timeEditors.set(panel.closest('article'),()=>({
+    key:bookingKey(m),status:m.status,open:panel.open,
+    values:initial??fields.map(field=>field.value),
+    focus:controls().indexOf(document.activeElement)
+  }))
+  if(restored?.open)panel.open=true
   const empty=node(form,'p',m.weeklyId?'No other free start times remain in this week. Contact the league admin for help.':'No other times are available in the next fortnight.')
   const warning=node(form,'small','')
   warning.setAttribute('role','status')
   panel.ontoggle=()=>{
     if(!panel.open)return
-    const draft=firstOpen?selected.map(t=>String(t.toMillis())):fields.map(field=>field.value)
-    firstOpen=false
+    const draft=initial??fields.map(field=>field.value)
+    const focus=initial?restored?.focus:-1
+    initial=null
     fillTimes(fields[0],record.id,m.weekOf)
     const excluded=times(m)
     if(m.move&&m.move.by!==uid)excluded.push(...moveTimes(m,Date.now()))
@@ -328,15 +338,17 @@ function timeChoices(panel,form,record,m,selected=[]){
     warning.textContent=draft.some((value,i)=>value&&value!==fields[i]?.value)?
       'A previous choice is no longer available. Check your remaining times before sending.':''
     updateOptions()
+    if(focus>=0&&document.activeElement===document.body)
+      controls()[focus].focus({preventScroll:true})
   }
   return ()=>fields.map(f=>f.value).filter(Boolean).map(Number)
 }
-function counterOffer(card,record,match,review){
+function counterOffer(card,record,match,review,draft){
   const panel=node(card,'details','')
   node(panel,'summary','Suggest a different time')
   const form=node(panel,'form','')
   node(form,'p','Offer up to three new times in Ireland. This replaces the invitation in My Fixtures. No email is sent. Your opponent must accept one time and you will throw first.')
-  const choices=timeChoices(panel,form,record,match)
+  const choices=timeChoices(panel,form,record,match,draft)
   node(form,'button','Send new times').className='primary'
   form.onsubmit=e=>{
     e.preventDefault()
@@ -789,6 +801,8 @@ function render(){
       position++
       continue
     }
+    const saved=timeEditors.get(previous)?.()
+    const draft=saved?.status===m.status&&saved.key===bookingKey(m)?saved:null
     previous?.remove()
     const card=document.createElement('article')
     card.dataset.fixture=record.id
@@ -931,7 +945,7 @@ function render(){
         node(card,'a','Ask the admin for another time').href='player.html#welcomeChat'
         node(card,'p','This opens welcome chat. Your invitation stays unchanged.')
       }
-      if(me&&!round&&canInvite)counterOffer(card,record,m,review)
+      if(me&&!round&&canInvite)counterOffer(card,record,m,review,draft)
       if(round)node(card,'p','Declining or cancelling ends this series. Send a new invitation to start over.')
       button(card,me?'Decline':'Withdraw invitation',()=>{
         const starts=choices.length?choices.map(choice=>choice.at):[at]
@@ -941,7 +955,7 @@ function render(){
       })
       continue
     }
-    if(!m.visits.length&&!finished)movePanel(card,record,m,change,now,confirmFixture,clashes)
+    if(!m.visits.length&&!finished)movePanel(card,record,m,change,now,confirmFixture,clashes,draft)
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
       if(m.status==='accepted'&&!finished&&!over)phoneCamera(card,record.id,previous,cameraBooking)
