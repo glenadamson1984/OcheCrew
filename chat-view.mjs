@@ -197,7 +197,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   window.addEventListener('offline',updateConnection)
   window.addEventListener('online',updateConnection)
   updateConnection()
-  let seekUnread=true
+  let seekUnread=true,pendingFirstId
   const cache=new Map(),purging=new Set()
   // A chat can stay open inside a collapsed admin section or a hidden player card.
   let visibleLog=typeof IntersectionObserver==='undefined'
@@ -227,6 +227,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     stopReadObserver()
     cache.clear()
     rows=[]
+    pendingFirstId=undefined
     summary.textContent=''
     refresh.hidden=true
     historyState(reason.startsWith('Conversation')?'failed':'closed')
@@ -246,7 +247,10 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     clearTimeout(timer)
     if(closes&&now>=closes)return stop('This fixture week has ended.')
     const {active,expired,unread,next}=timeline(rows,uid,seen,now)
-    if(panel.open&&visibleLog&&!document.hidden&&!atBottom())
+    // While older messages load, the DOM still starts at the previous page.
+    // Preserve the requested row if a live reply shifts the end of the window.
+    if(pendingFirstId)count=readingWindow(active,count,pendingFirstId)
+    else if(panel.open&&visibleLog&&!document.hidden&&!atBottom())
       count=readingWindow(active,count,list.firstElementChild?.dataset.id)
     let wake=Math.min(next??Infinity,closes??Infinity)
     if(panel.open&&visibleLog&&!document.hidden){
@@ -275,6 +279,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     const page=historyPage(active,count,uid,seen)
     older.onclick=()=>{
       count=page.count
+      pendingFirstId=active.at(-count)?.id
       seekUnread=page.firstUnread
       showEarlier=!seekUnread
       list.focus({preventScroll:true})
@@ -288,6 +293,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     for(const id of cache.keys())if(!displayed.has(id))cache.delete(id)
     for(const el of [...list.children])if(!displayed.has(el.dataset.id))el.remove()
     if(!visible.length){
+      pendingFirstId=undefined
       seekUnread=true
       latest.hidden=retry.hidden=true
       list.replaceChildren()
@@ -332,6 +338,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     const anchor=atBottom()?null:[...list.children].find(el=>el.getBoundingClientRect().bottom>top)
     const offset=anchor?.getBoundingClientRect().top
     list.replaceChildren(fragment)
+    pendingFirstId=undefined
     retry.disabled=false
     retry.hidden=complete
     const start=seekUnread&&list.querySelector('.unread-start')
@@ -366,7 +373,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     showEarlier=false
     draw()
   })
-  panel.ontoggle=()=>{count=20;showEarlier=false;draw()}
+  panel.ontoggle=()=>{pendingFirstId=undefined;count=20;showEarlier=false;draw()}
   send.onclick=async()=>{
     if(stopped||input.disabled)return
     if(!navigator.onLine)return updateConnection()
