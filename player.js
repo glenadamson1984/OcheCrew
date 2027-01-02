@@ -1,6 +1,6 @@
 import {welcomeReference} from './welcome-link.mjs'
 import {directoryPeople,directoryFilters} from './league/invitations.mjs'
-import {fixtureActions,pairingCards,welcomeSlots} from './availability.mjs'
+import {fixtureActions,pairingCards,sharedWelcomeTimes,suggestExtras} from './availability.mjs'
 import {firstMatchStep,personalWeekly} from './league/activity.mjs'
 import {founderSnapshot,showMembership,membership} from './membership.mjs?v=billing1'
 import {accountBilling,renderBilling} from './billing.mjs'
@@ -326,14 +326,28 @@ function updateWelcomeEmail(){
   }
   $('welcomeEmail').href='mailto:info@ochecrew.com?subject=Welcome%20match&body='+encodeURIComponent(message)
 }
+// Keep only timestamps, scoped to this dashboard, across fixture refreshes.
+const welcomeSelection=new Set()
+function syncWelcomeSelection(){
+  const boxes=$('welcomeChoices').querySelectorAll('input')
+  welcomeSelection.clear()
+  for(const box of boxes)if(box.checked)welcomeSelection.add(Number(box.dataset.at))
+  for(const box of boxes)box.disabled=!box.checked&&(welcomeSelection.size>=3||Number(box.dataset.at)<Date.now()+60000)
+  $('welcomeSelectionStatus').textContent=welcomeSelection.size===3?'3 times selected. Untick one to choose another.':welcomeSelection.size+' of 3 times selected.'
+  updateWelcomeEmail()
+}
 function checkWelcomeTimes(){
+  if(welcomeSelection.size&&!$('welcomeChoices').childElementCount){
+    $('welcomeDraftStatus').textContent='Your selected times still need checking. Wait for them to load or refresh the player area.'
+    return false
+  }
   const stale=Array.from($('welcomeChoices').querySelectorAll('input:checked')).filter(el=>Number(el.dataset.at)<Date.now()+60000)
   if(!stale.length)return true
   for(const el of stale){
     el.checked=false
     el.disabled=true
   }
-  updateWelcomeEmail()
+  syncWelcomeSelection()
   $('welcomeDraftStatus').textContent='A selected time is too close or has passed. Check your remaining choices or refresh the player area for new times.'
   return false
 }
@@ -366,7 +380,13 @@ if($('draftWelcomeChat'))$('draftWelcomeChat').onclick=()=>{
 }
 function welcomeChoices(matches){
   const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-  const slots=welcomeSlots(saved.hours,saved.hours,matches,Date.now(),[auth.currentUser.uid])
+  const slots=sharedWelcomeTimes(saved.hours,saved.hours,matches,Date.now(),[auth.currentUser.uid])
+  const host=$('welcomeChoices')
+  host.replaceChildren()
+  const previous=welcomeSelection.size
+  const retained=slots.filter(at=>welcomeSelection.has(at))
+  const top=retained.length?[...retained]:slots.slice(0,1)
+  if(top.length)top.push(...suggestExtras(top[0],slots,top.slice(1)))
   if(!slots.length){
     const hint=document.createElement('p')
     hint.textContent='No free times found in your saved hours over the next 14 days. Suggest a date and time below or update your hours.'
@@ -376,16 +396,42 @@ function welcomeChoices(matches){
     edit.onclick=()=>$('edit').click()
     $('welcomeChoices').append(hint,edit)
   }
-  for(const at of slots){
+  function addChoice(parent,at){
     const label=document.createElement('label'),box=document.createElement('input')
     box.type='checkbox'
     box.style.cssText='display:inline;width:auto;margin:0 10px 0 0'
     box.value=clock.format(at)
     box.dataset.at=String(at)
     label.append(box,box.value)
-    $('welcomeChoices').append(label)
+    box.checked=welcomeSelection.has(at)
+    parent.append(label)
   }
-  $('welcomeChoices').onchange=updateWelcomeEmail
+  for(const at of top)addChoice(host,at)
+  if(slots.length>top.length){
+    const more=document.createElement('details')
+    const summary=document.createElement('summary')
+    summary.textContent='Other times in the next 14 days'
+    more.append(summary)
+    const day=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'long',day:'numeric',month:'short'})
+    let group,lastDay
+    for(const at of slots){
+      if(top.includes(at))continue
+      const date=day.format(at)
+      if(date!==lastDay){
+        lastDay=date
+        group=document.createElement('details')
+        const heading=document.createElement('summary')
+        heading.textContent=date
+        group.append(heading)
+        more.append(group)
+      }
+      addChoice(group,at)
+    }
+    host.append(more)
+  }
+  host.onchange=syncWelcomeSelection
+  syncWelcomeSelection()
+  if(previous>retained.length)$('welcomeSelectionStatus').textContent+=' Some times are no longer available. Review your draft before sending.'
 }
 function refreshDashboard(){
   const approval=getDoc(approvalRef()).then(doc=>doc.metadata?.fromCache?null:doc.exists()).catch(()=>null)
@@ -396,6 +442,7 @@ async function showFixtures(approval){
   const box=$('fixtureSummary')
   if($('membership'))showMembership($('membership'))
   $('welcomeChoices').replaceChildren()
+  $('welcomeSelectionStatus').textContent='Checking your saved hours…'
   updateWelcomeEmail()
   box.replaceChildren()
   $('formCard').hidden=true
@@ -403,6 +450,7 @@ async function showFixtures(approval){
     const list=await getDocs(query(collection(db,'fixtures'),where('players','array-contains',uid)))
     if(request!==summaryRequest||auth.currentUser?.uid!==uid)return
     if(list.metadata?.fromCache){
+      $('welcomeSelectionStatus').textContent='Reconnect and refresh to check available times.'
       box.textContent='Reconnect and choose Refresh player area to check your fixtures and results.'
       return
     }
@@ -594,10 +642,14 @@ async function showFixtures(approval){
       box.append(line)
     }
   }catch{
-    if(request===summaryRequest)box.textContent='Open My fixtures to check your next match.'
+    if(request===summaryRequest){
+      if(!$('welcomeChoices').childElementCount)$('welcomeSelectionStatus').textContent='Refresh the player area to retry loading times.'
+      box.textContent='Open My fixtures to check your next match.'
+    }
   }
 }
 function dashboard(){
+  welcomeSelection.clear()
   const county=saved.county
   const level=Array.from($('level').options).find(option=>option.value===saved.level)
   $('experienceLabel').textContent='Experience · '+(level?.textContent||'Choose your level')

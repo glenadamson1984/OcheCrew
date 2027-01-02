@@ -70,6 +70,9 @@ details{margin-top:25px}
 .weekly-prompt p{margin:8px 0}
 .weekly-prompt h2{font-size:1.28rem;margin:8px 0}
 .weekly-prompt a+strong{display:block;border-top:1px solid #497160;margin-top:14px;padding-top:12px}
+#welcomeChoices label,#welcomeChoices summary{display:flex;align-items:center;min-height:44px}
+#welcomeChoices summary{display:list-item;padding:10px 0;cursor:pointer}
+#welcomeChoices details details{margin-left:12px}
 #welcomeStart{margin:16px 0;padding:16px;background:#103c33;border-radius:16px;overflow-wrap:anywhere}
 #welcomeChat,#welcomeStatus{scroll-margin-top:60px}
 #membership{background:#092923;border:1px solid #71948a;border-radius:15px;padding:18px;margin:18px 0}
@@ -154,8 +157,9 @@ details{margin-top:25px}
 <div id="welcomeChat"></div>
 <details id="welcomeRequest" hidden>
 <summary>Suggest welcome times by chat or email</summary>
-<p>Choose any times that suit you from your saved hours (Ireland time), or suggest another time in your message.</p>
+<p>Choose up to three times from your saved hours (Ireland time), or suggest another time in your message.</p>
 <div id="welcomeChoices"></div>
+<p id="welcomeSelectionStatus" role="status"></p>
 <label>Message for the league admin<input id="welcomeNote" maxlength="300" placeholder="Could we play after 8 on Thursday?"></label>
 <details id="welcomePreview">
 <summary>Preview my message</summary>
