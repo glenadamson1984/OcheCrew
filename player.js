@@ -310,8 +310,12 @@ function showForm(legs){
 let summaryRequest=0
 // Only replace a suggestion while it is still untouched. Never store chat text.
 const suggestedDrafts=new WeakSet()
+function selectedWelcomeTimes(){
+  return Array.from($('welcomeChoices').querySelectorAll('input:checked'))
+    .sort((a,b)=>Number(a.dataset.at)-Number(b.dataset.at))
+}
 function welcomeMessage(){
-  const choices=Array.from($('welcomeChoices').querySelectorAll('input:checked'),el=>el.value)
+  const choices=selectedWelcomeTimes().map(box=>box.value)
   return ['Hi, I’d like to arrange a welcome leg. My player name is '+saved.alias+'.',
     choices.length?'I can play at these times in Ireland:\n'+choices.join('\n'):'',
     $('welcomeNote').value.trim()||(!choices.length?'When are you free?':'')].filter(Boolean).join('\n\n')
@@ -328,12 +332,31 @@ function updateWelcomeEmail(){
 }
 // Keep only timestamps, scoped to this dashboard, across fixture refreshes.
 const welcomeSelection=new Set()
+function showSelectedTimes(selected){
+  const list=$('selectedWelcomeTimes')
+  if(!list)return
+  list.replaceChildren()
+  selected.forEach((box,index)=>{
+    const remove=document.createElement('button')
+    remove.type='button'
+    remove.textContent='Remove '+box.value
+    remove.onclick=()=>{
+      box.checked=false
+      syncWelcomeSelection()
+      const next=list.children[index]||list.lastElementChild||$('welcomeNote')
+      next.focus()
+    }
+    list.append(remove)
+  })
+}
 function syncWelcomeSelection(){
   const boxes=$('welcomeChoices').querySelectorAll('input')
   welcomeSelection.clear()
-  for(const box of boxes)if(box.checked)welcomeSelection.add(Number(box.dataset.at))
+  const selected=selectedWelcomeTimes()
+  for(const box of selected)welcomeSelection.add(Number(box.dataset.at))
+  showSelectedTimes(selected)
   for(const box of boxes)box.disabled=!box.checked&&(welcomeSelection.size>=3||Number(box.dataset.at)<Date.now()+60000)
-  $('welcomeSelectionStatus').textContent=welcomeSelection.size===3?'3 times selected. Untick one to choose another.':welcomeSelection.size+' of 3 times selected.'
+  $('welcomeSelectionStatus').textContent=welcomeSelection.size===3?'3 times selected. Remove one to choose another.':welcomeSelection.size+' of 3 times selected.'
   updateWelcomeEmail()
 }
 function checkWelcomeTimes(){
@@ -442,6 +465,7 @@ async function showFixtures(approval){
   const box=$('fixtureSummary')
   if($('membership'))showMembership($('membership'))
   $('welcomeChoices').replaceChildren()
+  showSelectedTimes([])
   $('welcomeSelectionStatus').textContent='Checking your saved hours…'
   updateWelcomeEmail()
   box.replaceChildren()
