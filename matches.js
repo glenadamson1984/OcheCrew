@@ -309,16 +309,16 @@ function timeChoices(panel,form,record,m,restored,selected=[]){
   for(const field of fields)field.onchange=updateOptions
   const controls=()=>[panel.querySelector('summary'),...fields,form.querySelector('button')]
   let initial=restored?.values??selected.map(t=>String(t.toMillis()))
-  timeEditors.set(panel.closest('article'),()=>({
+  const snapshot=()=>({
     key:bookingKey(m),status:m.status,open:panel.open,
     values:initial??fields.map(field=>field.value),
     focus:controls().indexOf(document.activeElement)
-  }))
+  })
   if(restored?.open)panel.open=true
   const empty=node(form,'p',m.weeklyId?'No other free start times remain in this week. Contact the league admin for help.':'No other times are available in the next fortnight.')
   const warning=node(form,'small','')
   warning.setAttribute('role','status')
-  panel.ontoggle=()=>{
+  function refreshTimes(){
     if(!panel.open)return
     const draft=initial??fields.map(field=>field.value)
     const focus=initial?restored?.focus:-1
@@ -341,6 +341,8 @@ function timeChoices(panel,form,record,m,restored,selected=[]){
     if(focus>=0&&document.activeElement===document.body)
       controls()[focus].focus({preventScroll:true})
   }
+  panel.ontoggle=refreshTimes
+  timeEditors.set(panel.closest('article'),{snapshot,refreshTimes})
   return ()=>fields.map(f=>f.value).filter(Boolean).map(Number)
 }
 function counterOffer(card,record,match,review,draft){
@@ -742,6 +744,7 @@ function needsResultReview(card,m,name){
   if(m.visits.length)showVisits(card,m,name,true)
   return true
 }
+let lastReservations
 function render(){
   if(sessionEnded)return
   clearTimeout(timer)
@@ -754,11 +757,19 @@ function render(){
   for(const [id,card] of existing)if(!liveIds.has(id))card.remove()
   let position=0
   const now=Date.now()
+  // Pickers exclude incoming offers too, even though those don't block acceptance.
+  // Include fixture IDs because a rearrangement ignores its own reservations.
+  const slots=new Map(records.map(r=>[r.id,reservedTimes(r.data(),now,uid)]))
+  const signature=JSON.stringify([...slots].filter(([,starts])=>starts.length))
+  const availabilityChanged=lastReservations!==undefined&&signature!==lastReservations
+  lastReservations=signature
+  const book=$('book')
+  if(availabilityChanged&&book?.open&&!book.inert)reopenInvitation()
   const reservations=records.flatMap(r=>{
     const m=r.data()
     if(!blocksAcceptance(m,uid))return []
     const opponent=m.names[1-m.players.indexOf(uid)]
-    return reservedTimes(m,now,uid).map(start=>({
+    return slots.get(r.id).map(start=>({
       id:r.id,opponent,start,
       kind:m.status==='invited'?'invitation':start===m.at.toMillis()?'booking':'time change request'
     }))
@@ -795,13 +806,14 @@ function render(){
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
     if(!finished&&m.status==='accepted'&&now<at+4*3600000)next=Math.min(next,at+4*3600000)
     if(!finished && previous && previous.dataset.version===version){
+      if(availabilityChanged)timeEditors.get(previous)?.refreshTimes()
       const prompt=previous.querySelector('[data-waiting]')
       if(prompt)prompt.hidden=now<reviewAt
       if(active.children[position]!==previous)active.insertBefore(previous,active.children[position]||null)
       position++
       continue
     }
-    const saved=timeEditors.get(previous)?.()
+    const saved=timeEditors.get(previous)?.snapshot()
     const draft=saved?.status===m.status&&saved.key===bookingKey(m)?saved:null
     previous?.remove()
     const card=document.createElement('article')
