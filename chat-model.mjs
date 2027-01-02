@@ -1,3 +1,7 @@
+export function alertFailure(error){
+  return ['unavailable','deadline-exceeded','aborted','internal'].includes(error?.code)?'retryable':'failed'
+}
+
 export const seenKey=(uid,kind,room)=>['ochecrew-seen',uid,kind,room].join(':')
 export const lifetime=14*86400000
 export function messageDeadline(sent,closes){

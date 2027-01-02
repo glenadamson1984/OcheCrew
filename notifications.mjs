@@ -91,9 +91,7 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesRead
   return {actions:[...starts.map(item=>item.action),...offers.map(offer=>offer.action),...results,...arrange.map(item=>item.action)],rooms}
 }
 
-export function alertFailure(error){
-  return ['unavailable','deadline-exceeded','aborted','internal'].includes(error?.code)?'retryable':'failed'
-}
+export {alertFailure} from './chat-model.mjs'
 
 // Only subscribe to message indexes for conversations this player can open.
 export function watchAlerts(uid,listen,watch,update){

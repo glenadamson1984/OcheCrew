@@ -1,5 +1,5 @@
 import {readMarker} from './chat-seen.mjs'
-import {readMessage,senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow,historyPage} from './chat-model.mjs'
+import {alertFailure,readMessage,senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow,historyPage} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -201,10 +201,11 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   status.setAttribute('role','status')
   const connection=add(panel,'p')
   connection.setAttribute('role','status')
+  let interrupted=false,generation=0
   function updateConnection(){
     if(stopped)return
     const offline=!navigator.onLine
-    send.disabled=offline||input.disabled
+    send.disabled=offline||input.disabled||interrupted
     connection.hidden=!offline
     connection.textContent=!offline?'':input.disabled?
       'Offline. Waiting for delivery confirmation. Keep this page open and avoid sending twice.':
@@ -307,7 +308,9 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     unreadCount(unread,unread?active.findLast(row=>row.sender!==uid).sent:0,adminCount)
     const mine=active.findLast(row=>row.sender===uid)
     const waiting=panel.dataset.history==='waiting'
-    summary.textContent=(waiting?'Checking message history… ':panel.dataset.history==='failed'?'Could not check history. Refresh to retry. ':'')+
+    summary.textContent=interrupted?
+      (waiting?'Reconnecting chat…':'Chat interrupted. Reconnect to send. Your draft stays on this page.'):
+      (waiting?'Checking message history… ':panel.dataset.history==='failed'?'Could not check history. Refresh to retry. ':'')+
       (mine?'Last sent by you · '+clock.format(mine.sent)+' Ireland':'')
     if(!panel.open){retryOnReconnect=false;seekUnread=true;latest.hidden=retry.hidden=true;list.replaceChildren();cache.clear();return}
     older.hidden=active.length<=count
@@ -414,7 +417,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   })
   panel.ontoggle=()=>{pendingFirstId=undefined;count=20;showEarlier=false;draw()}
   send.onclick=async()=>{
-    if(stopped||input.disabled)return
+    if(stopped||input.disabled||interrupted)return
     if(!navigator.onLine)return updateConnection()
     if(closes&&Date.now()>=closes)return stop('This fixture week has ended.')
     try{messageBody(input.value)}catch(e){status.textContent=e.message;return}
@@ -445,7 +448,13 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     draw()
   }
   async function reload(expected=missingMessage){
-    if(stopped||!store.refresh)return
+    if(stopped)return
+    if(interrupted){
+      if(expected)missingMessage=expected
+      if(panel.dataset.history==='failed')connect()
+      return
+    }
+    if(!store.refresh)return
     const ticket=++version
     historyConnection=reconnections
     activeReload=ticket
@@ -469,8 +478,51 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   }
   refresh.onclick=()=>reload()
   if(store.refresh)historyRetries.set(panel,refresh.onclick)
-  unsubscribe=store.watch(receive,()=>stop('Conversation closed or unavailable. Refresh to check your access.'),()=>{
-    if(!stopped){version++;historyState('waiting');draw()}
-  })
+  function connect(){
+    const attempt=++generation
+    const current=()=>!stopped&&attempt===generation
+    if(interrupted){
+      historyConnection=reconnections
+      refresh.disabled=true
+      historyState('waiting')
+      draw()
+      if(stopped)return
+    }
+    const detach=store.watch(data=>{
+      if(!current())return
+      if(interrupted){
+        interrupted=false
+        refresh.disabled=false
+        refresh.textContent='Refresh messages'
+        updateConnection()
+      }
+      receive(data)
+    },error=>{
+      if(!current())return
+      if(alertFailure(error)!=='retryable')return stop('Conversation closed or unavailable. Refresh to check your access.')
+      // Firestore ends this listener on error. Invalidate late reads and
+      // preserve only the local draft until a new server snapshot arrives.
+      generation++
+      activeReload=undefined
+      version++
+      interrupted=true
+      historyConnection=reconnections
+      rows=[]
+      cache.clear()
+      list.replaceChildren()
+      refresh.disabled=false
+      refresh.textContent='Reconnect chat'
+      updateConnection()
+      historyState('failed')
+      draw()
+      unsubscribe?.()
+      unsubscribe=undefined
+    },()=>{
+      if(current()){version++;historyState('waiting');draw()}
+    })
+    if(current())unsubscribe=detach
+    else detach()
+  }
+  connect()
   return {panel,stop,draw}
 }

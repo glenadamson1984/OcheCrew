@@ -26,6 +26,7 @@ export function thread(db,auth,kind,room){
   }
   return {
     watch(update,fail,waiting){
+      if(auth.currentUser?.uid!==uid){fail();return ()=>{}}
       return onSnapshot(history,{includeMetadataChanges:true},snap=>{
         if(auth.currentUser?.uid!==uid)return fail()
         if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return waiting()
