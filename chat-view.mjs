@@ -194,15 +194,15 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   }
   const help=add(panel,'small','Report opens an email draft. Include the relevant text if you want it reviewed. Avoid sharing personal contact details.')
   let rows=[],timer,revision=0,count=20,stopped=false,unsubscribe,showEarlier=false
-  let retryOnReconnect=false,reconnections=0,missingMessage
+  let retryOnReconnect=false,reconnections=0,historyConnection=0,missingMessage
   function viewingChat(){
     return !stopped&&navigator.onLine&&panel.open&&!document.hidden&&visibleLog
   }
   function reconnect(){
     updateConnection()
-    if(!viewingChat())return
     reconnections++
-    if(panel.dataset.history==='failed')return reload(missingMessage)
+    if(!viewingChat())return
+    if(panel.dataset.history==='failed')return draw()
     // An offline read can reject just after the browser reports it is online.
     if(retry.disabled)retryOnReconnect=true
     else if(!retry.hidden)draw()
@@ -259,6 +259,10 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     const rev=++revision,now=Date.now()
     clearTimeout(timer)
     if(closes&&now>=closes)return stop('This fixture week has ended.')
+    // A reconnect can precede a slow failure or happen while the tab is
+    // hidden. Retry once when visible unless a live snapshot already won.
+    if(panel.dataset.history==='failed'&&historyConnection!==reconnections&&viewingChat())
+      return reload()
     const {active,expired,unread,next}=timeline(rows,uid,seen,now)
     // While older messages load, the DOM still starts at the previous page.
     // Preserve the requested row if a live reply shifts the end of the window.
@@ -423,7 +427,8 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   }
   async function reload(expected=missingMessage){
     if(stopped||!store.refresh)return
-    const ticket=++version,connectionAtStart=reconnections
+    const ticket=++version
+    historyConnection=reconnections
     activeReload=ticket
     refresh.disabled=true
     historyState('waiting')
@@ -436,9 +441,6 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       receive(data)
     }catch{
       if(stopped||ticket!==version)return
-      // A slow offline request can fail just after the online event. Retry
-      // once for that reconnect, keeping the committed message check intact.
-      if(connectionAtStart!==reconnections&&viewingChat())return reload(expected)
       missingMessage=expected
       historyState('failed')
       draw()
