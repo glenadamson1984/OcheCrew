@@ -6,7 +6,7 @@ import {timeline,seenKey} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
 export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
-  const actions=[],rooms=[],finished=new Set()
+  const offers=[],results=[],rooms=[],finished=new Set()
   for(const m of fixtures){
     const side=m.players.indexOf(uid)
     if(side<0)continue
@@ -28,13 +28,16 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
       if(m.status==='accepted')lines.unshift('Still booked for '+fixtureClock.format(m.at.toMillis()))
       const summary=options.length===offered.length?'':options.length?
         ' · '+options.length+' of '+offered.length+' free':' · All times clash'
-      actions.push({title:title+' · '+name+summary,detail:lines.join('\n'),href})
+      offers.push({
+        free:options.length>0,at:options[0]??offered[0],
+        action:{title:title+' · '+name+summary,detail:lines.join('\n'),href}
+      })
     }
     if(m.status==='invited'&&side===1&&!closedOffer(m,now))offer('Match invitation')
     if(m.status!=='accepted'||missedStart(m,now))continue
     if(!m.weeklyId)rooms.push({kind:'fixture',id,title:'Match chat · '+name,href})
     if(m.left.includes(0)&&!m.confirmed.includes(uid)){
-      actions.push({title:'Confirm result · '+name,detail:fixtureClock.format(m.at.toMillis()),href})
+      results.push({title:'Confirm result · '+name,detail:fixtureClock.format(m.at.toMillis()),href})
     }else if(!m.visits?.length&&m.move?.by===m.players[1-side]){
       offer('Time change request')
     }
@@ -45,7 +48,9 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
     expireAt(pair.closes.toMillis())
     rooms.push({kind:'weekly',id:pair.id,title:'Weekly chat · '+pair.names[1-side],href})
   }
-  return {actions,rooms}
+  // A clashing first choice must not hide an earlier usable time in another offer.
+  offers.sort((a,b)=>Number(b.free)-Number(a.free)||a.at-b.at||a.action.href.localeCompare(b.action.href))
+  return {actions:[...offers.map(offer=>offer.action),...results],rooms}
 }
 
 // Only subscribe to message indexes for conversations this player can open.

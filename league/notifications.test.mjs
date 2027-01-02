@@ -128,3 +128,18 @@ test('bell releases clashes when my outgoing invitation or change expires withou
   sources.fixtures('ready',[incoming,{...fixture,at:stamp(hour)}, {...fixture,id:'third',at:stamp(3*hour)}])
   assert.match(feed.actions[0].title,/All times clash/)
 })
+
+test('prioritise the earliest free start across invitations and moves, then fully blocked offers',()=>{
+  const hour=3600000
+  const at=h=>stamp(h*hour)
+  const booked={...fixture,id:'booked',at:at(1)}
+  const mixed={...invitation,id:'mixed',at:at(1),alternatives:[at(8)]}
+  const blocked={...invitation,id:'blocked',at:at(1.5)}
+  const move={...fixture,id:'change',at:at(12),move:{by:'host',options:[at(5)]}}
+  const early={...invitation,id:'early',at:at(9),alternatives:[at(3)]}
+  const rows=[blocked,booked,mixed,move,early]
+  const order=(data,now)=>playerAlerts(data,[],'me',now).actions.map(a=>a.href.split('=')[1])
+  assert.deepEqual(order(rows,0),['early','change','mixed','blocked'])
+  assert.deepEqual(order([...rows].reverse(),0),order(rows,0))
+  assert.deepEqual(order(rows,3*hour),['change','mixed','early'])
+})
