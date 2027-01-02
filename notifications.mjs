@@ -1,12 +1,12 @@
 import {readMarker} from './chat-seen.mjs'
-import {closedOffer,fixtureClock,invitationOptions,lastWeeklyOffer,pairingLink,missedStart,moveTimes,times} from './availability.mjs'
+import {closedOffer,fixtureClock,invitationOptions,lastWeeklyOffer,pairingLink,missedStart,moveTimes,reviewAfter,times,weekBounds} from './availability.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {timeline,seenKey} from './chat-model.mjs'
 
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
 export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesReady=true){
-  const offers=[],results=[],arrange=[],rooms=[],linked=new Map(),finished=new Set()
+  const starts=[],offers=[],results=[],arrange=[],rooms=[],linked=new Map(),finished=new Set()
   for(const m of fixtures){
     const side=m.players.indexOf(uid)
     if(side<0)continue
@@ -40,8 +40,21 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesRead
     if(!m.weeklyId)rooms.push({kind:'fixture',id,title:'Match chat · '+name,href})
     if(m.left.includes(0)&&!m.confirmed.includes(uid)){
       results.push({title:'Confirm result · '+name,detail:fixtureClock.format(m.at.toMillis()),href})
-    }else if(!m.visits?.length&&m.move?.by===m.players[1-side]){
+    }else if(!m.visits?.length&&m.move?.by===m.players[1-side]&&moveTimes(m,now).length){
+      // The request already shows the agreed start. Avoid counting it twice.
       offer('Time change request')
+    }else if(m.weeklyId&&m.weekOf&&m.visits?.length===0&&!m.left.includes(0)){
+      const review=reviewAfter(m)
+      if(review===null)continue
+      const at=m.at.toMillis(),remind=at-15*60000
+      if(now<remind){expireAt(remind);continue}
+      const waiting=now>=review
+      const title=waiting?'No score recorded':now>=at?'Scheduled start reached':'Starting soon'
+      const detail='Weekly match · '+fixtureClock.format(at)+
+        (waiting?' · Open the match to play or request an admin review. No automatic forfeit applies.':'')
+      starts.push({at,action:{title:title+' · '+name,detail,href}})
+      expireAt(weekBounds(m.weekOf)[1])
+      if(!waiting)expireAt(now<at?at:review)
     }
   }
   for(const pair of pairs){
@@ -73,8 +86,9 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesRead
   }
   // A clashing first choice must not hide an earlier usable time in another offer.
   offers.sort((a,b)=>Number(b.free)-Number(a.free)||a.at-b.at||a.action.href.localeCompare(b.action.href))
+  starts.sort((a,b)=>a.at-b.at)
   arrange.sort((a,b)=>a.deadline-b.deadline)
-  return {actions:[...offers.map(offer=>offer.action),...results,...arrange.map(item=>item.action)],rooms}
+  return {actions:[...starts.map(item=>item.action),...offers.map(offer=>offer.action),...results,...arrange.map(item=>item.action)],rooms}
 }
 
 // Only subscribe to message indexes for conversations this player can open.

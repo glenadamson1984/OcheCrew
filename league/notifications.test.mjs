@@ -203,7 +203,32 @@ test('expired weekly invitations direct both players to the blocked fixture unti
   assert.match(alerts('host',deadline)[0].detail,/Withdraw the invitation/)
   assert.ok(wakes.includes(deadline+1))
   assert.deepEqual(alerts('host',deadline+1),[])
-  assert.deepEqual(alerts('me',last,{...offer,status:'accepted'}),[])
+  assert.deepEqual(alerts('me',last,{...offer,status:'accepted'}).map(a=>a.title),['No score recorded · Host'])
   assert.equal(alerts('me',last,{...offer,status:'cancelled'})[0].href,'matches.html#pair=pair')
   assert.deepEqual(alerts('me',last,{...offer,id:'bad/id'}),[])
+})
+
+test('weekly start reminders track the agreed time and stop after scoring or week close',()=>{
+  const at=Date.UTC(2027,0,4,12),quarter=15*60000,end=Date.UTC(2027,0,11)
+  const match={...fixture,id:'wk_pair',weeklyId:'pair',weekOf:'2027-01-04',at:stamp(at)}
+  const wakes=[]
+  const actions=(now,patch={})=>playerAlerts([{...match,...patch}],[],'me',now,t=>wakes.push(t)).actions
+  assert.deepEqual(actions(at-quarter-1),[])
+  assert.equal(wakes.pop(),at-quarter)
+  const [soon]=actions(at-quarter)
+  assert.equal(soon.title,'Starting soon · Host')
+  assert.equal(soon.href,'matches.html#fixture=wk_pair')
+  assert.match(soon.detail,/12:00/)
+  assert.equal(wakes.pop(),at)
+  assert.match(actions(at)[0].title,/Scheduled start reached/)
+  assert.equal(wakes.pop(),at+quarter)
+  assert.match(actions(at+quarter)[0].detail,/request an admin review.*No automatic forfeit/)
+  assert.equal(wakes.pop(),end)
+  assert.deepEqual(actions(end),[])
+  assert.deepEqual(actions(at,{visits:[{score:60}]}),[])
+  assert.deepEqual(actions(at,{status:'cancelled'}),[])
+  assert.deepEqual(actions(at,{at:stamp(at+3600000)}),[])
+  const move={by:'host',options:[stamp(at+3600000)]}
+  assert.deepEqual(actions(at,{move}).map(a=>a.title),['Time change request · Host'])
+  assert.match(actions(at+3600000,{move})[0].title,/No score recorded/)
 })
