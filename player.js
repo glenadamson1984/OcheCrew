@@ -257,14 +257,19 @@ $('reviewPool').onclick=()=>{
   $('pool').focus({preventScroll:true})
   $('pool').scrollIntoView({block:'center'})
 }
-function poolStatus(){
+function poolStatus(approved){
   $('reviewPool').hidden=pooled!==false
   if(pooled===null){
     $('poolStatus').textContent='Pool preference unavailable. Reconnect and retry loading your profile before editing.'
     $('retryProfile').hidden=false
     return
   }
-  $('poolStatus').textContent=pooled?'All-island pool · Find opponents across Ireland in My fixtures.':'County only · Local friendlies unlock after approval. Join the optional all-island pool for cross-county welcome legs and weekly pairings.'
+  const area=pooled?'All-island pool':'County only'
+  const guidance=approved===true
+    ? (pooled?'Find approved opponents across Ireland in My fixtures.':'Find approved opponents in your county in My fixtures.')
+    : approved===false?'Only an admin can invite you for a welcome leg. Friendlies unlock after approval.'
+    : approved===null?'Approval status unavailable.':'Checking welcome match approval…'
+  $('poolStatus').textContent=area+' · '+guidance
 }
 async function syncAddress(user,action='sync'){
   try{
@@ -610,6 +615,8 @@ function dashboard(){
   $('welcomeNote').value=''
   $('welcomeNote').oninput=updateWelcomeEmail
   poolStatus()
+  $('welcomeStatus').textContent=''
+  $('welcomeChat').hidden=true
   void refreshDashboard()
 }
 async function table(approval){
@@ -619,14 +626,20 @@ async function table(approval){
   $('count').textContent='Loading county players…'
   approval.then(approved=>{
     if(request!==summaryRequest||accountChanged())return
+    poolStatus(approved)
+    const host=$('welcomeChat'),uid=auth.currentUser.uid
+    host.hidden=approved!==false
+    $('welcomeStart').hidden=approved!==false
+    $('welcomeRequest').hidden=approved!==false
     alerts.adminFailed=approved===null
     alerts.adminWaiting=approved===false
     alerts.refresh()
     if(approved===null){
+      const chat=host.querySelector('details.private-chat')
+      if(chat)chat.open=false
       $('welcomeStatus').textContent='Welcome match status unavailable. Reconnect and choose Refresh player area.'
       return
     }
-    const host=$('welcomeChat'),uid=auth.currentUser.uid
     if(approved)host.replaceChildren()
     else Promise.all([import('./chat.mjs'),import('https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js')])
       .then(([chat,sdk])=>{
@@ -644,10 +657,8 @@ async function table(approval){
           openWelcomeLink(host)
         }
       })
-    $('welcomeStart').hidden=approved
     $('welcomeTitle').textContent='Welcome, '+saved.alias
-    $('welcomeRequest').hidden=approved
-    $('welcomeStatus').textContent=approved?'Welcome match approved. Welcome chat is now closed.':'Send a few times that suit you. Accept the invitation in My fixtures to book your welcome leg.'
+    $('welcomeStatus').textContent=approved?'Welcome match approved. Welcome chat is now closed.':'Need a time? Send your availability below. Check My fixtures for invitations and confirmed bookings.'
     if(approved)openWelcomeLink($('welcomeStatus'))
   }).catch(()=>{
     if(request===summaryRequest&&!accountChanged())
