@@ -202,7 +202,17 @@ function button(parent,label,fn,primary=false){
   b.onclick=()=>act(fn)
   return b
 }
-function movePanel(card,record,m,change,now,confirmFixture){
+function showClashes(parent,at,conflicts){
+  for(const {id,opponent,kind,start} of conflicts){
+    const jump=node(parent,'button','View '+kind+' with '+opponent+' · '+clock.format(start))
+    jump.type='button'
+    jump.setAttribute('aria-label',jump.textContent+' · Clashes with '+clock.format(at))
+    jump.onclick=()=>{
+      if(!focusFixture(id))notice('Refresh My Fixtures to check this booking.')
+    }
+  }
+}
+function movePanel(card,record,m,change,now,confirmFixture,clashes){
   const others=()=>records.filter(r=>r.id!==record.id).map(r=>r.data())
   const save=(action,values=[])=>change(rearrange(m,uid,action,values,others(),Date.now(),t=>Timestamp.fromMillis(t)))
   const mine=m.move?.by===uid
@@ -211,13 +221,15 @@ function movePanel(card,record,m,change,now,confirmFixture){
     box.className='request'
     node(box,'strong',mine?'Your time change request':'Your opponent wants to rearrange')
     node(box,'p','Still booked for '+clock.format(m.at.toMillis())+' unless you both agree.')
-    const busy=others().filter(other=>blocksAcceptance(other,uid)).flatMap(other=>reservedTimes(other,now,uid))
     const options=moveTimes(m,now)
     if(!options.length)node(box,'p','These proposed times have passed.')
     else if(mine)node(box,'p','Your proposed times are reserved until they expire, your opponent replies or you withdraw the request.')
     for(const at of options){
       if(mine)node(box,'p',clock.format(at))
-      else if(overlaps(busy,at))node(box,'p',clock.format(at)+' · Clashes with another fixture')
+      else if(clashes.get(at)?.length){
+        node(box,'p',clock.format(at)+' · Clashes with another fixture')
+        showClashes(box,at,clashes.get(at))
+      }
       else{
         const fits=available(profile.hours,at)&&available(profile.hours,at+3599999)
         const label=clock.format(at)
@@ -694,10 +706,16 @@ function render(){
   for(const [id,card] of existing)if(!liveIds.has(id))card.remove()
   let position=0
   const now=Date.now()
-  const booked=new Set(records.flatMap(r=>{
+  const reservations=records.flatMap(r=>{
     const m=r.data()
-    return blocksAcceptance(m,uid)?reservedTimes(m,now,uid):[]
-  }))
+    if(!blocksAcceptance(m,uid))return []
+    const opponent=m.names[1-m.players.indexOf(uid)]
+    return reservedTimes(m,now,uid).map(start=>({
+      id:r.id,opponent,start,
+      kind:m.status==='invited'?'invitation':start===m.at.toMillis()?'booking':'time change request'
+    }))
+  })
+  const booked=new Set(reservations.map(slot=>slot.start))
   $('history').replaceChildren()
   const series=seriesTable(records)
   updateRoom(records,series,now,$('continuing'))
@@ -721,7 +739,11 @@ function render(){
     if(choices)for(const choice of choices)next=Math.min(next,choice.at)
     const offered=m.move&&!m.visits.length&&!finished?moveTimes(m,now):[]
     if(offered.length)next=Math.min(next,...offered)
-    const version=JSON.stringify([m.status,m.visits,m.left,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,offered.length?[...booked]:null,protectedVisit])
+    // A replacement start may overlap its own original booking.
+    const blocked=choices&&me?choices.filter(c=>c.busy).map(c=>c.at):offered
+    const clashes=new Map(blocked.map(start=>[start,reservations.filter(slot=>
+      slot.id!==record.id&&overlaps([slot.start],start))]))
+    const version=JSON.stringify([m.status,m.visits,m.left,m.confirmed,bookingKey(m),at<=now,now<at+4*3600000,choices,offered,[...clashes],protectedVisit])
     if(!finished && m.status==='accepted' && at>now)next=Math.min(next,at)
     if(!finished&&m.status==='accepted'&&now<at+4*3600000)next=Math.min(next,at+4*3600000)
     if(!finished && previous && previous.dataset.version===version){
@@ -855,7 +877,11 @@ function render(){
         const label=clock.format(choice.at)
         const line=node(card,'p',label)
         if(!me)continue
-        if(choice.busy){line.append(' · Reserved by another match, invitation or time change');continue}
+        if(choice.busy){
+          line.append(' · Reserved by another match, invitation or time change')
+          showClashes(card,choice.at,clashes.get(choice.at))
+          continue
+        }
         line.append(choice.fits?' · Fits your saved hours':' · Outside your saved hours')
         button(card,'Accept '+label,()=>{
           const detail=(choice.fits?'Fits your saved hours.':'Outside your saved hours.')+
@@ -879,7 +905,7 @@ function render(){
       })
       continue
     }
-    if(!m.visits.length&&!finished)movePanel(card,record,m,change,now,confirmFixture)
+    if(!m.visits.length&&!finished)movePanel(card,record,m,change,now,confirmFixture,clashes)
     if(at>now){
       node(card,'p','Scheduled · Scoring opens at the start time.')
       if(m.status==='accepted'&&!finished&&!over)phoneCamera(card,record.id,previous,cameraBooking)
