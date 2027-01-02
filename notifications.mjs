@@ -5,7 +5,7 @@ import {timeline,seenKey} from './chat-model.mjs'
 
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
-export function playerAlerts(fixtures,pairs,uid,now){
+export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
   const actions=[],rooms=[],finished=new Set()
   for(const m of fixtures){
     const side=m.players.indexOf(uid)
@@ -19,6 +19,7 @@ export function playerAlerts(fixtures,pairs,uid,now){
     function offer(title){
       const {offered,options}=invitationOptions(m,uid,fixtures,now)
       if(!offered.length)return
+      expireAt(offered[0])
       const lines=offered.map(at=>fixtureClock.format(at)+(options.includes(at)?'':' · Clashes with another fixture'))
       if(m.status==='accepted')lines.unshift('Still booked for '+fixtureClock.format(m.at.toMillis()))
       actions.push({title:title+' · '+name,detail:lines.join('\n'),href})
@@ -35,6 +36,7 @@ export function playerAlerts(fixtures,pairs,uid,now){
   for(const pair of pairs){
     const side=pair.players.indexOf(uid),href=pairingLink(pair.id)
     if(side<0||!href||finished.has(pair.id)||!(pair.closes?.toMillis()>now))continue
+    expireAt(pair.closes.toMillis())
     rooms.push({kind:'weekly',id:pair.id,title:'Weekly chat · '+pair.names[1-side],href})
   }
   return {actions,rooms}
@@ -44,11 +46,16 @@ export function playerAlerts(fixtures,pairs,uid,now){
 export function watchAlerts(uid,listen,watch,update){
   const subscriptions=new Map(),data={fixtures:[],weekly:[]}
   const status={fixtures:'waiting',weekly:'waiting'}
-  let stopped=false,previous
+  let stopped=false,previous,timer
   function refresh(){
     if(stopped)return
     const now=Date.now()
-    const {actions,rooms}=playerAlerts(data.fixtures,data.weekly,uid,now)
+    // Keep the periodic clock check, but never wait for it to drop a stale option.
+    let wake=now+30000
+    function expireAt(at){
+      if(at>now&&at<wake)wake=at
+    }
+    const {actions,rooms}=playerAlerts(data.fixtures,data.weekly,uid,now,expireAt)
     const keys=new Set(),messages=[],states=Object.values(status)
     for(const room of rooms){
       const key=seenKey(uid,room.kind,room.id)
@@ -64,7 +71,8 @@ export function watchAlerts(uid,listen,watch,update){
       }
       const item=subscriptions.get(key)
       states.push(item.state)
-      const {active,unread}=timeline(item.rows,uid,item.marker.value,now)
+      const {active,unread,next}=timeline(item.rows,uid,item.marker.value,now)
+      expireAt(next)
       if(unread){
         const recent=active.findLast(row=>row.sender!==uid).sent
         messages.push({title:room.title,detail:unread+' unread · '+clock.format(recent)+' Ireland',
@@ -78,6 +86,8 @@ export function watchAlerts(uid,listen,watch,update){
     }
     const feed={actions,messages:messages.sort((a,b)=>b.recent-a.recent),
       checking:states.includes('waiting'),failed:states.includes('failed')}
+    clearTimeout(timer)
+    timer=setTimeout(refresh,Math.max(1,wake-Date.now()))
     const signature=JSON.stringify(feed)
     if(signature!==previous){previous=signature;update(feed)}
   }
@@ -86,11 +96,15 @@ export function watchAlerts(uid,listen,watch,update){
     data[source]=rows
     refresh()
   }))
-  const timer=setInterval(refresh,30000)
+  function resume(){
+    if(!window.document.hidden)refresh()
+  }
+  window.document?.addEventListener('visibilitychange',resume)
   window.addEventListener('pageshow',refresh)
   return ()=>{
     stopped=true
-    clearInterval(timer)
+    clearTimeout(timer)
+    window.document?.removeEventListener('visibilitychange',resume)
     window.removeEventListener('pageshow',refresh)
     for(const stop of stops)stop()
     for(const item of subscriptions.values()){

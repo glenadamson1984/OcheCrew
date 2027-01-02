@@ -73,3 +73,33 @@ test('a time change keeps the original booking distinct and checks other reserva
   assert.match(lines[2],/20:00.*Clashes/)
   assert.equal(action.href,'matches.html#fixture=friendly')
 })
+
+test('bell drops each time at its deadline and catches up after a hidden tab resumes',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:100})
+  globalThis.window=Object.assign(new EventTarget(),{document:new EventTarget()})
+  const {document}=window
+  const sources={}
+  let feed,updates=0
+  const stop=watchAlerts('me',(source,cb)=>{sources[source]=cb;return ()=>{}},
+    ()=>()=>{},value=>{feed=value;updates++})
+  t.after(()=>{stop();delete globalThis.window})
+  sources.weekly('ready')
+  sources.fixtures('ready',[{...invitation,alternatives:[stamp(400)]}])
+  assert.equal(feed.actions[0].detail.split('\n').length,2)
+  t.mock.timers.tick(99)
+  assert.equal(feed.actions[0].detail.split('\n').length,2)
+  t.mock.timers.tick(1)
+  assert.equal(feed.actions[0].detail.split('\n').length,1)
+  t.mock.timers.tick(200)
+  assert.deepEqual(feed.actions,[])
+  sources.fixtures('ready',[{...fixture,move:{by:'host',options:[stamp(600)]}}])
+  assert.equal(feed.actions.length,1)
+  t.mock.timers.setTime(700)
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.deepEqual(feed.actions,[])
+  stop()
+  const last=updates
+  document.dispatchEvent(new Event('visibilitychange'))
+  t.mock.timers.tick(31000)
+  assert.equal(updates,last)
+})
