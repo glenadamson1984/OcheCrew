@@ -76,10 +76,37 @@ function fillTimes(select,ignoreId,weekOf,shared=null){
   select.replaceChildren(...[both,preferred,other].filter(g=>g.childElementCount))
   return preferred.childElementCount+both.childElementCount
 }
+// A retained alternative is disabled in the other lists to prevent duplicates.
+// Let the player move it directly into an empty required slot.
+const promoteButtons=new WeakMap()
+function updatePromotion(first,alternative){
+  let button=promoteButtons.get(alternative)
+  if(first.value||!alternative.value){
+    if(button)button.hidden=true
+    return
+  }
+  if(!button){
+    button=document.createElement('button')
+    button.type='button'
+    alternative.closest('label').after(button)
+    promoteButtons.set(alternative,button)
+    button.onclick=()=>{
+      if(first.value||!alternative.value)return
+      first.value=alternative.value
+      if(!first.value)return
+      alternative.value=''
+      first.onchange()
+      first.focus()
+    }
+  }
+  button.textContent='Use '+clock.format(Number(alternative.value))+' as first choice'
+  button.hidden=false
+}
 function distinctTimes(fields){
   const chosen=new Set(fields.map(field=>field.value).filter(Boolean))
   for(const field of fields)for(const option of field.options)
     option.disabled=option.value!==field.value&&chosen.has(option.value)
+  for(const alternative of fields.slice(1))updatePromotion(fields[0],alternative)
 }
 function updateInvitationTimes(){
   const extras=[$('second'),$('third')]
@@ -334,8 +361,11 @@ function timeChoices(panel,form,record,m,restored,selected=[]){
   const fields=['New time','Second choice','Third choice'].map(label=>node(node(form,'label',label),'select',''))
   fields[0].required=true
   const updateOptions=()=>distinctTimes(fields)
-  for(const field of fields)field.onchange=updateOptions
-  const controls=()=>[panel.querySelector('summary'),...fields,form.querySelector('button')]
+  for(const field of fields)field.onchange=()=>{
+    warning.textContent=''
+    updateOptions()
+  }
+  const controls=()=>[panel.querySelector('summary'),...fields,form.querySelector('button.primary')]
   let initial=restored?.values??selected.map(t=>String(t.toMillis()))
   const snapshot=()=>({
     key:bookingKey(m),status:m.status,open:panel.open,
@@ -356,7 +386,7 @@ function timeChoices(panel,form,record,m,restored,selected=[]){
     if(m.move&&m.move.by!==uid)excluded.push(...moveTimes(m,Date.now()))
     for(const o of Array.from(fields[0].options))if(excluded.includes(Number(o.value)))o.remove()
     empty.hidden=fields[0].options.length>0
-    form.querySelector('button').disabled=!empty.hidden
+    form.querySelector('button.primary').disabled=!empty.hidden
     for(const field of fields.slice(1))field.replaceChildren(new Option('Optional',''),...Array.from(fields[0].children,g=>g.cloneNode(true)))
     fields[0].prepend(new Option('Choose a time',''))
     fields.forEach((field,i)=>{
