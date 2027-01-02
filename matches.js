@@ -63,6 +63,12 @@ function updateInvitationTimes(){
   $('moreTimes').querySelector('summary').textContent=count?
     count+(count===1?' additional time selected':' additional times selected'):'Offer up to two other times'
 }
+function addQuickOption(select,at){
+  select.querySelector('[data-quick]')?.remove()
+  const option=new Option(clock.format(at)+' · Quick start',String(at))
+  option.dataset.quick='true'
+  select.prepend(option)
+}
 function offerTimes(pair=null,welcome=null){
   // Collapsing a welcome draft must not replace shared choices with host-only times.
   $('book').toggleAttribute('data-welcome-draft',!!welcome)
@@ -98,10 +104,7 @@ function offerTimes(pair=null,welcome=null){
     const at=quickStart(Date.now())
     if(records.some(r=>overlaps(reservedTimes(r.data(),Date.now(),uid),at)))
       return notice('Another match or invitation overlaps the next hour. Choose a later time.')
-    select.querySelector('[data-quick]')?.remove()
-    const option=new Option(clock.format(at)+' · Quick start',String(at))
-    option.dataset.quick='true'
-    select.prepend(option)
+    addQuickOption(select,at)
     select.value=String(at)
     $('second').value=$('third').value=''
     $('moreTimes').open=false
@@ -359,6 +362,32 @@ function choosePurpose(){
   updateInvitationTimes()
   $('moreTimes').open=!!second
   $('hoursHint').textContent=first?'These times matched both players when paired. Check them before sending.':'Choose an available time in this week. If none remain, play a separate friendly.'
+}
+function reopenInvitation(){
+  if(needsPurpose())return
+  const fields=[$('time'),$('second'),$('third')]
+  const draft=fields.map(field=>field.value)
+  if(!fields[0].options.length)return choosePurpose()
+  const quick=fields[0].selectedOptions[0]?.hasAttribute('data-quick')
+  const expanded=$('moreTimes').open
+  const pair=weekly.find(p=>p.id===$('purpose').value)
+  offerTimes(pair)
+  // A quick start keeps its original instant. Never move it forward on reopen.
+  const now=Date.now(), at=Number(draft[0])
+  if(quick&&!pair&&!invitationTimeIssue([at],records.map(r=>r.data()),uid,now)){
+    addQuickOption(fields[0],at)
+  }
+  if(pair)fields[0].prepend(new Option('Choose a start time',''))
+  fields.forEach((field,i)=>{
+    field.value=draft[i]
+    if(field.selectedIndex<0)field.value=''
+  })
+  $('moreTimes').open=expanded
+  fields[0].onchange()
+  if(fields.some((field,i)=>field.value!==draft[i])){
+    $('moreTimes').open=true
+    $('hoursHint').textContent='A selected time is no longer available and was removed. Review the remaining choices before sending.'
+  }
 }
 function focusChat(card){
   if(new URLSearchParams(location.search).get('chat')!=='1')return false
@@ -1073,7 +1102,7 @@ async function start(){
     $('purpose').onchange=choosePurpose
     $('book').ontoggle=()=>{
       const book=$('book')
-      if(book.open&&!book.dataset.prefilled&&!book.hasAttribute('data-welcome-draft'))choosePurpose()
+      if(book.open&&!book.dataset.prefilled&&!book.hasAttribute('data-welcome-draft'))reopenInvitation()
       delete book.dataset.prefilled
     }
   }
@@ -1182,6 +1211,7 @@ async function start(){
       if(pair)await setDoc(doc(fixtures,'wk_'+pair.id),{...invitation,weeklyId:pair.id,weekOf:pair.weekOf})
       else if(bestOf)await setDoc(doc(fixtures,'bo'+bestOf+'_'+doc(fixtures).id+'_1'),invitation)
       else await addDoc(fixtures,invitation)
+      for(const id of ['time','second','third'])$(id).replaceChildren()
       book.removeAttribute('data-welcome-draft')
       book.open=false
     }).finally(()=>{
