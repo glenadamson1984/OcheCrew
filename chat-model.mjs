@@ -8,9 +8,17 @@ export function messageDeadline(sent,closes){
   const expiry=sent+lifetime
   return closes&&closes<expiry?{label:'Chat closes',at:closes}:{label:'Expires',at:expiry}
 }
+export const messageLimit=500
+export function draftLength(value){
+  const used=value.trim().length
+  const excess=used-messageLimit
+  return {tooLong:excess>0,label:excess>0?
+    'Remove '+excess+' more character'+(excess===1?'':'s')+' to send.':
+    used+' of '+messageLimit+' characters'}
+}
 export function messageBody(value){
   const body=value.trim()
-  if(!body||body.length>500)throw Error('Enter a message of up to 500 characters.')
+  if(!body||body.length>messageLimit)throw Error('Enter a message of up to '+messageLimit+' characters.')
   return body
 }
 export function timeline(entries,uid,seen,now){

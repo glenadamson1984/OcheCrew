@@ -1,5 +1,5 @@
 import {readMarker} from './chat-seen.mjs'
-import {alertFailure,readMessage,senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow,historyPage} from './chat-model.mjs'
+import {alertFailure,draftLength,readMessage,senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow,historyPage} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -149,6 +149,7 @@ export function unreadShortcut(main,button,reveal,feed){
   return openPanel
 }
 
+let composerId=0
 export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   const panel=document.createElement('details')
   panel.className='private-chat'
@@ -211,7 +212,16 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   function updateLabel(n){
     label.textContent=title+(n?' · '+n+' new':'')+(panel.dataset.draft?' · Draft':'')
   }
+  // A native maxlength would silently discard the end of pasted booking details.
+  const counter=add(panel,'small',draftLength('').label)
+  counter.id='chat-length-'+(++composerId)
+  input.setAttribute('aria-describedby',counter.id)
   function syncDraft(){
+    const {tooLong,label}=draftLength(input.value)
+    counter.textContent=label
+    if(tooLong)input.setAttribute('aria-invalid','true')
+    else input.removeAttribute('aria-invalid')
+    updateConnection()
     const draft=!stopped&&!input.disabled&&!!input.value.trim()
     if(draft===!!panel.dataset.draft)return
     if(draft)panel.dataset.draft='true'
@@ -221,7 +231,6 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   }
   input.addEventListener('input',syncDraft)
   input.addEventListener('draft-prepared',syncDraft)
-  input.maxLength=500
   input.rows=2
   input.placeholder='Would Monday at 9pm suit?'
   const send=add(panel,'button','Send message')
@@ -234,7 +243,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   function updateConnection(){
     if(stopped)return
     const offline=!navigator.onLine
-    send.disabled=offline||input.disabled||interrupted
+    send.disabled=offline||input.disabled||interrupted||input.hasAttribute('aria-invalid')
     connection.hidden=!offline
     connection.textContent=!offline?'':input.disabled?
       'Offline. Waiting for delivery confirmation. Keep this page open and avoid sending twice.':
@@ -466,7 +475,6 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       if(!stopped){
         input.disabled=false
         syncDraft()
-        updateConnection()
       }
     }
   }

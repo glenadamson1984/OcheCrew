@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readMessage,senderLabel,timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow,historyPage} from '../chat-model.mjs'
+import {draftLength,readMessage,senderLabel,timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow,historyPage} from '../chat-model.mjs'
 test('new replies keep the oldest displayed message available while scrolling back without reviving expiry',()=>{
   const rows=Array.from({length:44},(_,i)=>({id:'m'+i,sent:i+1,sender:'other'}))
   assert.equal(readingWindow(rows,20,'m20'),24)
@@ -93,4 +93,14 @@ test('an old read failing after refresh leaves the replacement cached',async()=>
   await assert.rejects(stale,/old/)
   assert.equal(cache.get('a'),fresh)
   assert.equal(await fresh,'new')
+})
+
+test('chat counter and send validation agree after trimming pasted messages',()=>{
+  const valid='a'.repeat(498)+'🎯'
+  assert.deepEqual(draftLength(' '+valid+'\n'),{tooLong:false,label:'500 of 500 characters'})
+  assert.equal(messageBody(' '+valid+'\n'),valid)
+  assert.equal(draftLength(valid+'!').label,'Remove 1 more character to send.')
+  assert.equal(draftLength(valid+'!!').label,'Remove 2 more characters to send.')
+  assert.equal(draftLength(valid+'!').tooLong,true)
+  assert.throws(()=>messageBody(valid+'!'))
 })

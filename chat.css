@@ -23,3 +23,6 @@ button.chat-bell[aria-expanded=true]{color:#082922;background:#c3fc83}
 .chat-inbox:focus-visible,.chat-inbox :is(button,a):focus-visible,.chat-bell:focus-visible{outline:3px solid white;outline-offset:2px}
 .chat-inbox[hidden],button.chat-bell[hidden]{display:none}
 .private-chat .unread-start{display:block;color:#c3fc83;font-size:.95rem;margin-bottom:4px}
+
+.private-chat label:has(textarea[aria-invalid=true]) + small{color:#ffcfaa;font-weight:700}
+.private-chat textarea[aria-invalid=true]{border-color:#ffcfaa}
