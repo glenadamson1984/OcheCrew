@@ -194,10 +194,15 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   }
   const help=add(panel,'small','Report opens an email draft. Include the relevant text if you want it reviewed. Avoid sharing personal contact details.')
   let rows=[],timer,revision=0,count=20,stopped=false,unsubscribe,showEarlier=false
-  let retryOnReconnect=false
+  let retryOnReconnect=false,reconnections=0,missingMessage
+  function viewingChat(){
+    return !stopped&&navigator.onLine&&panel.open&&!document.hidden&&visibleLog
+  }
   function reconnect(){
     updateConnection()
-    if(stopped||!navigator.onLine||!panel.open||document.hidden||!visibleLog)return
+    if(!viewingChat())return
+    reconnections++
+    if(panel.dataset.history==='failed')return reload(missingMessage)
     // An offline read can reject just after the browser reports it is online.
     if(retry.disabled)retryOnReconnect=true
     else if(!retry.hidden)draw()
@@ -407,17 +412,19 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       }
     }
   }
-  let version=0
+  let version=0,activeReload
   function receive(data){
     if(stopped)return
     version++
     rows=data
+    missingMessage=undefined
     historyState('ready')
     draw()
   }
-  async function reload(expected){
+  async function reload(expected=missingMessage){
     if(stopped||!store.refresh)return
-    const ticket=++version
+    const ticket=++version,connectionAtStart=reconnections
+    activeReload=ticket
     refresh.disabled=true
     historyState('waiting')
     draw()
@@ -428,8 +435,16 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       cache.clear()
       receive(data)
     }catch{
-      if(!stopped&&ticket===version){historyState('failed');draw()}
-    }finally{refresh.disabled=false}
+      if(stopped||ticket!==version)return
+      // A slow offline request can fail just after the online event. Retry
+      // once for that reconnect, keeping the committed message check intact.
+      if(connectionAtStart!==reconnections&&viewingChat())return reload(expected)
+      missingMessage=expected
+      historyState('failed')
+      draw()
+    }finally{
+      if(activeReload===ticket)refresh.disabled=false
+    }
   }
   refresh.onclick=()=>reload()
   unsubscribe=store.watch(receive,()=>stop('Conversation closed or unavailable. Refresh to check your access.'),()=>{
