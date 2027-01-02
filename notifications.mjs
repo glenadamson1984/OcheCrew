@@ -6,17 +6,17 @@ import {timeline,seenKey} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
 export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesReady=true){
-  const offers=[],results=[],arrange=[],rooms=[],linked=new Set(),finished=new Set()
+  const offers=[],results=[],arrange=[],rooms=[],linked=new Map(),finished=new Set()
   for(const m of fixtures){
     const side=m.players.indexOf(uid)
     if(side<0)continue
     // Even an expired offer occupies the pairing until it is cancelled.
-    if(m.weeklyId&&m.status!=='cancelled')linked.add(m.weeklyId)
+    if(m.weeklyId&&m.status!=='cancelled')linked.set(m.weeklyId,m)
     if(m.confirmed?.length===2){
       if(m.weeklyId)finished.add(m.weeklyId)
       continue
     }
-    // Outgoing offers reserve slots too, even though they have no bell entry.
+    // Outgoing offers reserve slots until their start times.
     // Recheck incoming clashes as each temporary reservation expires.
     if(m.status==='invited'&&side===0)times(m,now).forEach(expireAt)
     if(m.status==='accepted'&&m.move?.by===uid&&!m.visits?.length)moveTimes(m,now).forEach(expireAt)
@@ -50,13 +50,26 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{},fixturesRead
     expireAt(pair.closes.toMillis())
     const opponent=pair.names[1-side]
     rooms.push({kind:'weekly',id:pair.id,title:'Weekly chat · '+opponent,href})
-    if(!fixturesReady||!pair.opens||linked.has(pair.id))continue
+    if(!fixturesReady||!pair.opens)continue
+    const booking=linked.get(pair.id)
+    if(booking&&(booking.status!=='invited'||booking.weekOf!==pair.weekOf||
+      !booking.players.includes(pair.players[1-side])))continue
     let deadline
     try{deadline=lastWeeklyOffer(pair.weekOf)}catch{continue}
     if(now>deadline)continue
+    const due='Offer a time by '+fixtureClock.format(deadline)
+    if(booking){
+      // A live alternative still allows acceptance. Only prompt for recovery
+      // after the final valid start passes, and link to the existing invitation.
+      if(times(booking,now).length||!times(booking).length||!fixtureFromHash('#fixture='+booking.id))continue
+      const guidance=booking.players[0]===uid?'Withdraw the invitation before offering new times.':'Suggest another time or decline the invitation.'
+      arrange.push({deadline,action:{title:'Weekly invitation expired · '+opponent,
+        detail:guidance+' '+due,href:'matches.html#fixture='+booking.id}})
+    }else{
+      arrange.push({deadline,action:{title:'Arrange weekly match · '+opponent,
+        detail:'Week of '+pair.weekOf+' · '+due,href}})
+    }
     expireAt(deadline+1)
-    arrange.push({deadline,action:{title:'Arrange weekly match · '+opponent,
-      detail:'Week of '+pair.weekOf+' · Offer a time by '+fixtureClock.format(deadline),href}})
   }
   // A clashing first choice must not hide an earlier usable time in another offer.
   offers.sort((a,b)=>Number(b.free)-Number(a.free)||a.at-b.at||a.action.href.localeCompare(b.action.href))

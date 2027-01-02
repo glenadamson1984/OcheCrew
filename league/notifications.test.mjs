@@ -183,3 +183,27 @@ test('weekly chat remains available while the bell waits for a verified fixture 
   sources.fixtures('failed')
   assert.deepEqual(feed.actions,[])
 })
+
+test('expired weekly invitations direct both players to the blocked fixture until the offer cutoff',()=>{
+  const start=Date.UTC(2027,0,4),end=start+7*86400000,deadline=end-3660000
+  const pair={...weekly,opens:stamp(start),closes:stamp(end),weekOf:'2027-01-04'}
+  const last=start+7200000
+  const offer={...invitation,id:'wk_pair',weeklyId:pair.id,weekOf:pair.weekOf,
+    at:stamp(start+3600000),alternatives:[stamp(last)]}
+  const wakes=[]
+  const alerts=(uid,now,m=offer)=>playerAlerts([m],[pair],uid,now,t=>wakes.push(t)).actions
+  assert.deepEqual(alerts('host',last-1),[])
+  assert.ok(wakes.includes(last))
+  assert.match(alerts('me',last-1)[0].title,/Match invitation/)
+  const incoming=alerts('me',last)
+  assert.equal(incoming.length,1)
+  assert.equal(incoming[0].href,'matches.html#fixture=wk_pair')
+  assert.equal(incoming[0].title,'Weekly invitation expired · Host')
+  assert.match(incoming[0].detail,/Suggest another time.*22:59/)
+  assert.match(alerts('host',deadline)[0].detail,/Withdraw the invitation/)
+  assert.ok(wakes.includes(deadline+1))
+  assert.deepEqual(alerts('host',deadline+1),[])
+  assert.deepEqual(alerts('me',last,{...offer,status:'accepted'}),[])
+  assert.equal(alerts('me',last,{...offer,status:'cancelled'})[0].href,'matches.html#pair=pair')
+  assert.deepEqual(alerts('me',last,{...offer,id:'bad/id'}),[])
+})
