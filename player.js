@@ -49,28 +49,37 @@ let day=0, saved, registering=false, dirty=false
 const hours=Array(168).fill('0')
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const clock=h=>String(h).padStart(2,'0')+':00'
-let beforeRepeat
-function resetRepeat(){
-  beforeRepeat=null
+let lastHoursChange
+function resetHoursUndo(){
+  lastHoursChange=null
   $('undoHours').hidden=true
 }
-$('repeatHours').onclick=()=>{
+function editHours(kind,change){
   const previous=hours.slice()
+  change()
+  if(previous.join('')===hours.join(''))return
+  lastHoursChange={previous,day,kind}
+  $('undoHours').textContent=kind==='clear'?'Undo clearing '+days[day]:'Undo repeat'
+  $('undoHours').hidden=false
+  paint()
+  if(kind==='clear')$('undoHours').focus({preventScroll:true})
+}
+$('clearDay').onclick=()=>editHours('clear',()=>hours.fill('0',day*24,(day+1)*24))
+$('repeatHours').onclick=()=>editHours('repeat',()=>{
   const first=day<5?0:5, end=day<5?5:7
   for(let d=first;d<end;d++){
     for(let h=0;h<24;h++){
       if(hours[day*24+h]==='1')hours[d*24+h]='1'
     }
   }
-  if(previous.join('')===hours.join(''))return
-  beforeRepeat=previous
-  $('undoHours').hidden=false
-  paint()
-}
+})
 $('undoHours').onclick=()=>{
-  hours.splice(0,168,...beforeRepeat)
-  resetRepeat()
+  const {previous,day:original,kind}=lastHoursChange
+  day=original
+  hours.splice(0,168,...previous)
+  resetHoursUndo()
   paint()
+  $(kind==='clear'?'clearDay':'repeatHours').focus({preventScroll:true})
 }
 function warnBeforeLeaving(event){
   event.preventDefault()
@@ -96,7 +105,7 @@ function loadSavedProfile(){
   $('setupHint').hidden=true
   $('cancel').hidden=false
   $('save').textContent='Save changes'
-  resetRepeat()
+  resetHoursUndo()
 }
 $('edit').onclick=()=>{
   loadSavedProfile()
@@ -120,9 +129,15 @@ $('cancel').onclick=()=>{
 function paint(){
   trackChanges()
   $('repeatHours').textContent='Repeat '+days[day]+' hours '+(day<5?'Mon–Fri':'Sat–Sun')
-  $('repeatHours').disabled=!hours.slice(day*24,day*24+24).includes('1')
+  $('clearDay').textContent='Clear '+days[day]+' hours'
+  const empty=!hours.slice(day*24,day*24+24).includes('1')
+  $('repeatHours').disabled=empty
+  $('clearDay').disabled=empty
   Array.from($('days').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(day===i)))
-  Array.from($('hours').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(hours[day*24+i]==='1')))
+  Array.from($('hours').children).forEach((b,i)=>{
+    b.setAttribute('aria-label',days[day]+' '+clock(i)+(i===0?' (midnight)':i===12?' (noon)':''))
+    b.setAttribute('aria-pressed',String(hours[day*24+i]==='1'))
+  })
   const total=hours.filter(v=>v==='1').length
   $('selection').textContent=total?total+' hour'+(total===1?'':'s')+' available each week':'No hours selected yet'
   $('week').replaceChildren()
@@ -152,7 +167,7 @@ function buttons(id,labels,choose){
 }
 buttons('days',days,i=>day=i)
 buttons('hours',Array.from({length:24},(_,i)=>clock(i)),i=>{
-  resetRepeat()
+  resetHoursUndo()
   const slot=day*24+i
   hours[slot]=hours[slot]==='1'?'0':'1'
 })
@@ -816,7 +831,7 @@ action('profile',async()=>{
   pooled=optedIn
   saved=data
   trackChanges()
-  resetRepeat()
+  resetHoursUndo()
   dashboard()
   notice('Profile saved for '+counties[data.county]+(optedIn?'. You’re in the all-island pool.':'. County-only friendlies selected.'))
   window.scrollTo(0,0)
