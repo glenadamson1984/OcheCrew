@@ -30,10 +30,36 @@ function setSyncWarning(message){
     form.dispatchEvent(new Event('scoreconnection'))
 }
 const notice=s=>$('notice').textContent=s||syncWarning
+// One timer for all open pickers. Recheck on return from a suspended tab.
+let pickerTimer,pickerWake=Infinity
+function schedulePicker(at){
+  if(at>=pickerWake)return
+  clearTimeout(pickerTimer)
+  pickerWake=at
+  pickerTimer=setTimeout(refreshExpiredPickers,Math.min(2147483647,Math.max(0,at-Date.now())))
+}
+function refreshExpiredPickers(){
+  clearTimeout(pickerTimer)
+  pickerWake=Infinity
+  if(sessionEnded||document.hidden)return
+  const now=Date.now()
+  for(const select of document.querySelectorAll('details[open] select[data-refresh-at]')){
+    const panel=select.closest('details')
+    if(!panel.open||panel.inert)continue
+    const deadline=Number(select.dataset.refreshAt)
+    if(deadline>now)schedulePicker(deadline)
+    else if(panel===$('book'))reopenInvitation()
+    else timeEditors.get(panel.closest('article'))?.refreshTimes()
+  }
+}
 function fillTimes(select,ignoreId,weekOf,shared=null){
   const hour=3600000, now=Date.now()
   const [start,end]=weekOf?weekBounds(weekOf):[now,now+14*24*hour+60000]
   const first=Math.ceil(Math.max(now+60000,start)/hour)*hour
+  // Hourly starts require at least one minute of lead time.
+  const cutoff=first-60000+1
+  select.dataset.refreshAt=String(cutoff)
+  schedulePicker(cutoff)
   const preferred=document.createElement('optgroup'), other=document.createElement('optgroup')
   const both=document.createElement('optgroup')
   both.label='Shared available hours'
@@ -68,6 +94,8 @@ function addQuickOption(select,at){
   const option=new Option(clock.format(at)+' · Quick start',String(at))
   option.dataset.quick='true'
   select.prepend(option)
+  select.dataset.refreshAt=String(Math.min(at,Number(select.dataset.refreshAt)))
+  schedulePicker(at)
 }
 // Keep the shared-hours snapshot only for the current welcome invitation.
 let welcomeDraft=null
@@ -1127,11 +1155,14 @@ async function start(){
     return
   }
   uid=auth.currentUser.uid
+  document.addEventListener('visibilitychange',refreshExpiredPickers)
   unreadShortcut(document.querySelector('main'),$('unreadChats'))
   // Another tab may sign out or change player during a live call.
   onAuthStateChanged(auth,user=>{
     if(sessionEnded||user?.uid===uid&&user.emailVerified)return
     sessionEnded=true
+    clearTimeout(pickerTimer)
+    document.removeEventListener('visibilitychange',refreshExpiredPickers)
     clashReturn=null
     clearTimeout(timer)
     clearTimeout(weekTimer)
@@ -1314,6 +1345,7 @@ async function start(){
     }).finally(()=>{
       book.inert=false
       book.removeAttribute('aria-busy')
+      if(book.open)refreshExpiredPickers()
     })
   }
   let requested=fixtureFromHash(location.hash)
