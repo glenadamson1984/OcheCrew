@@ -7,6 +7,9 @@ function add(parent,tag,text=''){
   parent.append(el)
   return el
 }
+// Only a mounted conversation with a working refresh action can retry.
+// A terminal access failure must never offer a history read.
+const historyRetries=new WeakMap()
 // Reuse the existing conversation counters without fetching any message bodies.
 export function unreadShortcut(main,button,reveal,feed){
   if(!button)return
@@ -51,7 +54,8 @@ export function unreadShortcut(main,button,reveal,feed){
     const {actions=[],messages=[]}=feed||{}
     const count=actions.length+messages.reduce((n,m)=>n+m.unread,0)+pending.reduce((n,p)=>n+Number(p.dataset.unread),0)
     const checking=feed?.checking||feed?.adminWaiting||all.some(p=>p.dataset.history==='waiting')
-    const failed=feed?.failed||feed?.adminFailed||all.some(p=>p.dataset.history==='failed')
+    const unavailable=feed?.failed||feed?.adminFailed||all.some(p=>p.dataset.history==='failed'&&!historyRetries.has(p))
+    const failed=unavailable||all.some(p=>p.dataset.history==='failed')
     const text=scope+' · '+(count?count+' unread':checking?'Checking…':failed?'Check chats':'0 unread')
     const label=feed?scope+' · '+count+' pending'+(failed?' · Some unavailable':checking?' · Checking…':''):text
     const value=feed?(count?String(count):failed?'!':checking?'…':''):text
@@ -73,19 +77,26 @@ export function unreadShortcut(main,button,reveal,feed){
         add(link,'small',alert.detail)
       }
     }
-    if(!feed||pending.length)add(tray,'h3',feed?'Admin messages':'Unread conversations')
     if(!count&&!checking&&!failed)add(tray,'p',feed?'You’re all caught up.':'No unread messages here.')
     if(checking)add(tray,'p',feed?'Checking notifications…':'Checking for messages…')
-    if(failed)add(tray,'p',feed?'Some notifications are unavailable. Reload to try again.':'Some chats are unavailable. Reload to check access.')
-    for(const panel of pending){
+    if(unavailable)add(tray,'p','Some notifications are unavailable. Save any drafts before reloading to check access.')
+    const retryable=all.filter(p=>p.dataset.history==='failed'&&historyRetries.has(p))
+    const otherFailures=retryable.filter(p=>!pending.includes(p))
+    if(pending.length)add(tray,'h3',feed?'Admin messages':'Unread conversations')
+    for(const panel of [...pending,...otherFailures]){
+      if(panel===otherFailures[0])add(tray,'h3','Check message history')
       const item=add(tray,'button')
       item.type='button'
       targets.set(item,panel)
       add(item,'span',panel.querySelector('[data-recipient]').textContent)
-      add(item,'small',panel.dataset.unread+' unread · '+clock.format(Number(panel.dataset.recent))+' Ireland')
+      if(Number(panel.dataset.unread)>0)
+        add(item,'small',panel.dataset.unread+' unread · '+clock.format(Number(panel.dataset.recent))+' Ireland')
       if(panel.dataset.breakdown)add(item,'small',panel.dataset.breakdown)
+      if(retryable.includes(panel))add(item,'small','Open chat and retry history')
       item.onclick=()=>{
         openPanel(panel)
+        if(panel.open&&!panel.closest('[hidden]')&&panel.dataset.history==='failed')
+          historyRetries.get(panel)?.()
       }
     }
     tray.scrollTop=scroll
@@ -120,8 +131,8 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   panel.className='private-chat'
   const label=add(panel,'summary',title)
   panel.dataset.history='waiting'
-  function historyState(state){
-    if(panel.dataset.history===state)return
+  function historyState(state,force=false){
+    if(!force&&panel.dataset.history===state)return
     panel.dataset.history=state
     panel.dispatchEvent(new Event('chat-count',{bubbles:true}))
   }
@@ -229,6 +240,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   const marker=readMarker(key,draw)
   function stop(reason){
     stopped=true
+    historyRetries.delete(panel)
     marker.close()
     window.removeEventListener('offline',updateConnection)
     window.removeEventListener('online',reconnect)
@@ -243,7 +255,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     pendingFirstId=undefined
     summary.textContent=''
     refresh.hidden=true
-    historyState(reason.startsWith('Conversation')?'failed':'closed')
+    historyState(reason.startsWith('Conversation')?'failed':'closed',true)
     input.value=''
     list.replaceChildren()
     input.disabled=send.disabled=true
@@ -449,6 +461,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     }
   }
   refresh.onclick=()=>reload()
+  if(store.refresh)historyRetries.set(panel,refresh.onclick)
   unsubscribe=store.watch(receive,()=>stop('Conversation closed or unavailable. Refresh to check your access.'),()=>{
     if(!stopped){version++;historyState('waiting');draw()}
   })
