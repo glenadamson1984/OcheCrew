@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {senderLabel,timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow,historyPage} from '../chat-model.mjs'
+import {readMessage,senderLabel,timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow,historyPage} from '../chat-model.mjs'
 test('new replies keep the oldest displayed message available while scrolling back without reviving expiry',()=>{
   const rows=Array.from({length:44},(_,i)=>({id:'m'+i,sent:i+1,sender:'other'}))
   assert.equal(readingWindow(rows,20,'m20'),24)
@@ -66,4 +66,31 @@ test('earlier chat pages stop at the first unread reply without loading more tha
   assert.deepEqual(historyPage(rows,40,'me',24),{count:41,firstUnread:true})
   assert.deepEqual(historyPage(rows,20,'me',45),{count:40,firstUnread:false})
   assert.deepEqual(historyPage(rows,60,'me',65),{count:65,firstUnread:false})
+})
+
+test('overlapping chat updates share reads within a conversation and allow retry after failure',async()=>{
+  const cache=new Map()
+  let reads=0
+  const store={async read(){
+    if(++reads===1)throw Error('offline')
+    return 'reply'
+  }}
+  const first=readMessage(cache,store,'a')
+  assert.equal(readMessage(cache,store,'a'),first)
+  await assert.rejects(first,/offline/)
+  assert.equal(await readMessage(cache,store,'a'),'reply')
+  assert.equal(await readMessage(cache,store,'a'),'reply')
+  assert.equal(reads,2)
+  await readMessage(new Map(),store,'a')
+  assert.equal(reads,3)
+})
+
+test('an old read failing after refresh leaves the replacement cached',async()=>{
+  const cache=new Map()
+  const stale=readMessage(cache,{async read(){throw Error('old')}},'a')
+  cache.clear()
+  const fresh=readMessage(cache,{async read(){return 'new'}},'a')
+  await assert.rejects(stale,/old/)
+  assert.equal(cache.get('a'),fresh)
+  assert.equal(await fresh,'new')
 })

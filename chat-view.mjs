@@ -1,5 +1,5 @@
 import {readMarker} from './chat-seen.mjs'
-import {senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow,historyPage} from './chat-model.mjs'
+import {readMessage,senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow,historyPage} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -302,7 +302,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     }
     if(!visibleLog||document.hidden)return
     retry.disabled=true
-    const results=await Promise.allSettled(visible.map(row=>cache.get(row.id)??store.read(row.id)))
+    const results=await Promise.allSettled(visible.map(row=>readMessage(cache,store,row.id)))
     if(rev!==revision||stopped)return
     // A suspended tab can finish its reads before the deadline timer runs.
     // Recheck both expiry and weekly closure before displaying or marking anything read.
@@ -323,7 +323,6 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
       if(deadline.at-Date.now()<=86400000)
         add(item,'small',deadline.label+' '+clock.format(deadline.at)+' (Irish time)')
       if(results[i].status==='fulfilled'){
-        cache.set(row.id,results[i].value)
         add(item,'p',results[i].value)
       }else{complete=false;add(item,'p','Message unavailable. Check your connection and retry below.')}
       if(!mine)add(item,'a','Report').href=reportLink(row.id)

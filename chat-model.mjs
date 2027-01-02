@@ -52,3 +52,15 @@ export function senderLabel(sender,uid,other,welcomePlayer){
   if(sender===welcomePlayer)return 'Player · '+other
   return uid===welcomePlayer?'League admin':'Another admin'
 }
+
+// Share reads across overlapping renders of one conversation. A stale failure
+// must not evict a newer request started after a refresh or reopen.
+export function readMessage(cache,store,id){
+  if(cache.has(id))return cache.get(id)
+  const request=store.read(id)
+  cache.set(id,request)
+  request.catch(()=>{
+    if(cache.get(id)===request)cache.delete(id)
+  })
+  return request
+}
