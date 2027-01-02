@@ -103,3 +103,28 @@ test('bell drops each time at its deadline and catches up after a hidden tab res
   t.mock.timers.tick(31000)
   assert.equal(updates,last)
 })
+
+test('bell releases clashes when my outgoing invitation or change expires without a new snapshot',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:100})
+  globalThis.window=new EventTarget()
+  const sources={}
+  let feed
+  const stop=watchAlerts('me',(source,cb)=>{sources[source]=cb;return ()=>{}},
+    ()=>()=>{},value=>feed=value)
+  t.after(()=>{stop();delete globalThis.window})
+  const hour=3600000
+  const other={...invitation,id:'out',players:['me','guest'],at:stamp(200)}
+  const change={...fixture,at:stamp(5*hour),move:{by:'me',options:[stamp(400)]}}
+  const incoming={...invitation,at:stamp(hour),alternatives:[stamp(3*hour)]}
+  sources.weekly('ready')
+  sources.fixtures('ready',[incoming,other,change])
+  assert.match(feed.actions[0].title,/1 of 2 free/)
+  t.mock.timers.tick(100)
+  assert.match(feed.actions[0].detail,/Clashes/)
+  t.mock.timers.tick(200)
+  assert.equal(feed.actions.length,1)
+  assert.equal(feed.actions[0].title,'Match invitation · Host')
+  assert.doesNotMatch(feed.actions[0].detail,/Clashes/)
+  sources.fixtures('ready',[incoming,{...fixture,at:stamp(hour)}, {...fixture,id:'third',at:stamp(3*hour)}])
+  assert.match(feed.actions[0].title,/All times clash/)
+})

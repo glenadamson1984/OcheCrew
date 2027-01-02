@@ -1,5 +1,5 @@
 import {readMarker} from './chat-seen.mjs'
-import {closedOffer,fixtureClock,invitationOptions,pairingLink,missedStart} from './availability.mjs'
+import {closedOffer,fixtureClock,invitationOptions,pairingLink,missedStart,moveTimes,times} from './availability.mjs'
 import {fixtureFromHash} from './calendar.mjs'
 import {timeline,seenKey} from './chat-model.mjs'
 
@@ -14,6 +14,10 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
       if(m.weeklyId)finished.add(m.weeklyId)
       continue
     }
+    // Outgoing offers reserve slots too, even though they have no bell entry.
+    // Recheck incoming clashes as each temporary reservation expires.
+    if(m.status==='invited'&&side===0)times(m,now).forEach(expireAt)
+    if(m.status==='accepted'&&m.move?.by===uid&&!m.visits?.length)moveTimes(m,now).forEach(expireAt)
     const name=m.names[1-side],id=m.id
     const href=fixtureFromHash('#fixture='+id)?'matches.html#fixture='+id:'matches.html#active'
     function offer(title){
@@ -22,7 +26,9 @@ export function playerAlerts(fixtures,pairs,uid,now,expireAt=()=>{}){
       expireAt(offered[0])
       const lines=offered.map(at=>fixtureClock.format(at)+(options.includes(at)?'':' · Clashes with another fixture'))
       if(m.status==='accepted')lines.unshift('Still booked for '+fixtureClock.format(m.at.toMillis()))
-      actions.push({title:title+' · '+name,detail:lines.join('\n'),href})
+      const summary=options.length===offered.length?'':options.length?
+        ' · '+options.length+' of '+offered.length+' free':' · All times clash'
+      actions.push({title:title+' · '+name+summary,detail:lines.join('\n'),href})
     }
     if(m.status==='invited'&&side===1&&!closedOffer(m,now))offer('Match invitation')
     if(m.status!=='accepted'||missedStart(m,now))continue
