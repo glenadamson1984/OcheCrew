@@ -374,6 +374,34 @@ function checkWelcomeTimes(){
   $('welcomeDraftStatus').textContent='A selected time is too close or has passed. Check your remaining choices or refresh the player area for new times.'
   return false
 }
+// A generated draft may outlive its selected slots. Recheck it at Send,
+// leaving manually composed or edited chat messages alone.
+function clearDraftWarning(){
+  $('welcomeChat').querySelector('[data-draft-warning]')?.remove()
+}
+$('welcomeChat').addEventListener('chat-before-send',event=>{
+  const input=event.target
+  if(!suggestedDrafts.has(input))return
+  clearDraftWarning()
+  if(checkWelcomeTimes()&&input.value===welcomeMessage())return
+  event.preventDefault()
+  const warning=document.createElement('div')
+  warning.dataset.draftWarning=''
+  const note=document.createElement('p')
+  note.setAttribute('role','alert')
+  note.textContent='Nothing sent. Your times or note may have changed. Review your suggestions and add them to chat again, or edit this message yourself.'
+  const review=document.createElement('button')
+  review.type='button'
+  review.textContent='Review welcome times'
+  review.onclick=()=>{
+    const request=$('welcomeRequest')
+    request.open=true
+    request.querySelector('summary').focus()
+  }
+  warning.append(note,review)
+  input.closest('label').after(warning)
+  review.focus()
+})
 if($('draftWelcomeChat'))$('welcomeEmail').onclick=event=>{if(!checkWelcomeTimes())event.preventDefault()}
 if($('draftWelcomeChat'))$('draftWelcomeChat').onclick=()=>{
   if(!checkWelcomeTimes())return
@@ -388,10 +416,14 @@ if($('draftWelcomeChat'))$('draftWelcomeChat').onclick=()=>{
     return
   }
   if(!input.value.trim()||suggestedDrafts.has(input)){
+    clearDraftWarning()
     input.value=text
     if(!suggestedDrafts.has(input)){
       suggestedDrafts.add(input)
-      input.addEventListener('input',()=>suggestedDrafts.delete(input),{once:true})
+      input.addEventListener('input',()=>{
+        suggestedDrafts.delete(input)
+        clearDraftWarning()
+      },{once:true})
     }
   }else if(input.value!==text){
     status.textContent='You already have a chat draft. Review or clear it before adding your times.'

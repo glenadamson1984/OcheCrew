@@ -390,6 +390,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     if(!navigator.onLine)return updateConnection()
     if(closes&&Date.now()>=closes)return stop('This fixture week has ended.')
     try{messageBody(input.value)}catch(e){status.textContent=e.message;return}
+    if(!input.dispatchEvent(new Event('chat-before-send',{bubbles:true,cancelable:true})))return
     send.disabled=input.disabled=true
     status.textContent='Sending…'
     try{
