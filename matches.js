@@ -69,12 +69,17 @@ function addQuickOption(select,at){
   option.dataset.quick='true'
   select.prepend(option)
 }
+// Keep the shared-hours snapshot only for the current welcome invitation.
+let welcomeDraft=null
 function offerTimes(pair=null,welcome=null){
-  // Collapsing a welcome draft must not replace shared choices with host-only times.
-  $('book').toggleAttribute('data-welcome-draft',!!welcome)
+  welcomeDraft=welcome
   const shared=welcome?.checked?new Set(welcome.slots):null
   const select=$('time')
   const preferredCount=fillTimes(select,null,pair?.weekOf,shared)
+  if(shared){
+    const availableTimes=new Set(Array.from(select.options,o=>Number(o.value)))
+    for(const at of shared)if(!availableTimes.has(at))shared.delete(at)
+  }
   $('soon').hidden=!!pair
   const welcomeOnly=$('opponent').selectedOptions[0]?.dataset.welcome==='true'
   $('format').disabled=!!pair||welcomeOnly
@@ -371,7 +376,8 @@ function reopenInvitation(){
   const quick=fields[0].selectedOptions[0]?.hasAttribute('data-quick')
   const expanded=$('moreTimes').open
   const pair=weekly.find(p=>p.id===$('purpose').value)
-  offerTimes(pair)
+  const welcome=!pair&&welcomeDraft?.target===$('opponent').value?welcomeDraft:null
+  offerTimes(pair,welcome)
   // A quick start keeps its original instant. Never move it forward on reopen.
   const now=Date.now(), at=Number(draft[0])
   if(quick&&!pair&&!invitationTimeIssue([at],records.map(r=>r.data()),uid,now)){
@@ -386,7 +392,8 @@ function reopenInvitation(){
   fields[0].onchange()
   if(fields.some((field,i)=>field.value!==draft[i])){
     $('moreTimes').open=true
-    $('hoursHint').textContent='A selected time is no longer available and was removed. Review the remaining choices before sending.'
+    const guidance=welcome?' '+$('hoursHint').textContent:''
+    $('hoursHint').textContent='A selected time is no longer available and was removed. Review the remaining choices before sending.'+guidance
   }
 }
 function focusChat(card){
@@ -1102,7 +1109,7 @@ async function start(){
     $('purpose').onchange=choosePurpose
     $('book').ontoggle=()=>{
       const book=$('book')
-      if(book.open&&!book.dataset.prefilled&&!book.hasAttribute('data-welcome-draft'))reopenInvitation()
+      if(book.open&&!book.dataset.prefilled)reopenInvitation()
       delete book.dataset.prefilled
     }
   }
@@ -1212,7 +1219,7 @@ async function start(){
       else if(bestOf)await setDoc(doc(fixtures,'bo'+bestOf+'_'+doc(fixtures).id+'_1'),invitation)
       else await addDoc(fixtures,invitation)
       for(const id of ['time','second','third'])$(id).replaceChildren()
-      book.removeAttribute('data-welcome-draft')
+      welcomeDraft=null
       book.open=false
     }).finally(()=>{
       book.inert=false
