@@ -202,13 +202,46 @@ function button(parent,label,fn,primary=false){
   b.onclick=()=>act(fn)
   return b
 }
+let clashReturn
+function updateClashReturn(){
+  if(!clashReturn)return
+  const {source,target,back,at}=clashReturn
+  const card=fixtureCard(target),origin=fixtureCard(source)
+  if(!card||!origin){
+    back.remove()
+    clashReturn=null
+    return
+  }
+  const link=Array.from(origin.querySelectorAll('[data-clash]')).find(el=>
+    el.dataset.clash===target&&el.dataset.proposed===String(at))
+  back.textContent='Back to '+origin.querySelector('h3').textContent+(link?' · '+clock.format(at):'')
+  back.onclick=()=>{
+    back.remove()
+    clashReturn=null
+    // A live change may have freed this time. Return to the updated fixture instead.
+    if(!link)return focusFixture(source)
+    link.focus({preventScroll:true})
+    link.scrollIntoView({block:'center'})
+  }
+  if(back.parentElement!==card)card.prepend(back)
+}
 function showClashes(parent,at,conflicts){
   for(const {id,opponent,kind,start} of conflicts){
     const jump=node(parent,'button','View '+kind+' with '+opponent+' · '+clock.format(start))
     jump.type='button'
     jump.setAttribute('aria-label',jump.textContent+' · Clashes with '+clock.format(at))
+    jump.dataset.clash=id
+    jump.dataset.proposed=String(at)
     jump.onclick=()=>{
-      if(!focusFixture(id))notice('Refresh My Fixtures to check this booking.')
+      const origin=jump.closest('article[data-fixture]')
+      if(!fixtureCard(id))return notice('Refresh My Fixtures to check this booking.')
+      clashReturn?.back.remove()
+      const source=origin.dataset.fixture
+      const back=document.createElement('button')
+      back.type='button'
+      clashReturn={source,target:id,at,back}
+      updateClashReturn()
+      focusFixture(id)
     }
   }
 }
@@ -418,8 +451,11 @@ function focusChat(card){
   panel.scrollIntoView({block:'start'})
   return true
 }
+function fixtureCard(id){
+  return Array.from(document.querySelectorAll('article[data-fixture]')).find(el=>el.dataset.fixture===id)
+}
 function focusFixture(id,chat=false){
-  const target=Array.from(document.querySelectorAll('article[data-fixture]')).find(el=>el.dataset.fixture===id)
+  const target=fixtureCard(id)
   if(!target)return false
   if(target.parentElement===$('history'))$('history').closest('details').open=true
   if(chat&&focusChat(target))return true
@@ -1024,6 +1060,7 @@ function render(){
     }
     if(!m.visits.length)button(card,'Cancel match',()=>confirmFixture('Cancel for both players?')&&change({status:'cancelled'}))
   }
+  updateClashReturn()
   updateCalendar(now)
   $('record').textContent=recordLine(resultRecords(records,series).map(record=>record.data()),uid)
   const summary=seriesRecord(records,uid,series)
@@ -1069,6 +1106,7 @@ async function start(){
   onAuthStateChanged(auth,user=>{
     if(sessionEnded||user?.uid===uid&&user.emailVerified)return
     sessionEnded=true
+    clashReturn=null
     clearTimeout(timer)
     clearTimeout(weekTimer)
     clearTimeout(reminderTimer)
