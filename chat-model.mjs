@@ -29,6 +29,14 @@ export function earlierUnread(active,count,uid,seen){
     .filter(row=>row.sender!==uid&&row.sent>seen).length
 }
 
+// Stop at the first unread reply when it fits in one more page.
+export function historyPage(active,count,uid,seen){
+  const first=active.findIndex(row=>row.sender!==uid&&row.sent>seen)
+  const needed=active.length-first
+  if(first>=0&&needed>count&&needed<=count+20)return {count:needed,firstUnread:true}
+  return {count:Math.min(active.length,count+20),firstUnread:false}
+}
+
 // Keep the first loaded row while the reader is above the latest reply.
 // Expired entries are already absent from the active timeline.
 export function readingWindow(active,count,firstId){

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {senderLabel,timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow} from '../chat-model.mjs'
+import {senderLabel,timeline,lifetime,messageBody,messageDeadline,reportLink,earlierUnread,readingWindow,historyPage} from '../chat-model.mjs'
 test('new replies keep the oldest displayed message available while scrolling back without reviving expiry',()=>{
   const rows=Array.from({length:44},(_,i)=>({id:'m'+i,sent:i+1,sender:'other'}))
   assert.equal(readingWindow(rows,20,'m20'),24)
@@ -56,4 +56,14 @@ test('welcome chat distinguishes the player from other admins without disclosing
   assert.equal(senderLabel('a','p','Admin','p'),'League admin')
   assert.equal(senderLabel('p','p','Admin','p'),'You')
   assert.equal(senderLabel('b','a','Opponent',null),'Opponent')
+})
+
+test('earlier chat pages stop at the first unread reply without loading more than 20 extra messages',()=>{
+  const rows=Array.from({length:65},(_,i)=>({sent:i+1,sender:i===41?'me':'other'}))
+  assert.deepEqual(historyPage(rows,20,'me',41),{count:23,firstUnread:true})
+  assert.deepEqual(historyPage(rows,20,'me',25),{count:40,firstUnread:true})
+  assert.deepEqual(historyPage(rows,20,'me',24),{count:40,firstUnread:false})
+  assert.deepEqual(historyPage(rows,40,'me',24),{count:41,firstUnread:true})
+  assert.deepEqual(historyPage(rows,20,'me',45),{count:40,firstUnread:false})
+  assert.deepEqual(historyPage(rows,60,'me',65),{count:65,firstUnread:false})
 })

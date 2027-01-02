@@ -1,5 +1,5 @@
 import {readMarker} from './chat-seen.mjs'
-import {senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow} from './chat-model.mjs'
+import {senderLabel,lifetime,messageBody,messageDeadline,reportLink,timeline,earlierUnread,readingWindow,historyPage} from './chat-model.mjs'
 const clock=new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,text=''){
   const el=document.createElement(tag)
@@ -272,7 +272,16 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     if(!panel.open){seekUnread=true;latest.hidden=retry.hidden=true;list.replaceChildren();cache.clear();return}
     older.hidden=active.length<=count
     const earlier=earlierUnread(active,count,uid,seen)
-    older.textContent=earlier?'Show earlier messages · '+earlier+' unread':'Show earlier messages'
+    const page=historyPage(active,count,uid,seen)
+    older.onclick=()=>{
+      count=page.count
+      seekUnread=page.firstUnread
+      showEarlier=!seekUnread
+      list.focus({preventScroll:true})
+      list.scrollIntoView({block:'nearest'})
+      draw()
+    }
+    older.textContent=page.firstUnread?'Go to first unread message':earlier?'Show earlier messages · '+earlier+' unread':'Show earlier messages'
     const visible=active.slice(-count)
     // A server cleanup may remove an index entry before the local expiry timer.
     const displayed=new Set(visible.map(row=>row.id))
@@ -352,7 +361,6 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     },{threshold:1})
     readObserver.observe(end)
   }
-  older.onclick=()=>{count+=20;showEarlier=true;draw()}
   panel.addEventListener('open-unread',()=>{
     seekUnread=true
     showEarlier=false
