@@ -49,6 +49,7 @@ export function unreadShortcut(main,button,reveal,feed){
   }
   function refresh(){
     const all=Array.from(main.querySelectorAll('.private-chat'))
+    const drafts=all.filter(panel=>panel.dataset.draft==='true')
     const pending=all.filter(p=>Number(p.dataset.unread)>0)
       .sort((a,b)=>Number(b.dataset.recent)-Number(a.dataset.recent))
     const {actions=[],messages=[]}=feed||{}
@@ -58,8 +59,9 @@ export function unreadShortcut(main,button,reveal,feed){
     const failed=unavailable||feed?.retryable||all.some(p=>p.dataset.history==='failed')
     const text=scope+' · '+(count?count+' unread':checking?'Checking…':failed?'Check chats':'0 unread')
     const label=feed?scope+' · '+count+' pending'+(failed?' · Some unavailable':checking?' · Checking…':''):text
-    const value=feed?(count?String(count):failed?'!':checking?'…':''):text
-    if(feed)button.setAttribute('aria-label',label)
+    const draftLabel=drafts.length?' · '+drafts.length+(drafts.length===1?' draft':' drafts'):''
+    const value=feed?(count?String(count):failed?'!':checking?'…':''):text+draftLabel
+    if(feed)button.setAttribute('aria-label',label+draftLabel)
     if(badge.textContent!==value)badge.textContent=value
     if(tray.hidden)return
     const active=document.activeElement
@@ -77,7 +79,7 @@ export function unreadShortcut(main,button,reveal,feed){
         add(link,'small',alert.detail)
       }
     }
-    if(!count&&!checking&&!failed)add(tray,'p',feed?'You’re all caught up.':'No unread messages here.')
+    if(!count&&!checking&&!failed&&!drafts.length)add(tray,'p',feed?'You’re all caught up.':'No unread messages here.')
     if(checking)add(tray,'p',feed?'Checking notifications…':'Checking for messages…')
     if(feed?.retry){
       add(tray,'p','Some match notifications could not load.')
@@ -106,6 +108,19 @@ export function unreadShortcut(main,button,reveal,feed){
           historyRetries.get(panel)?.()
       }
     }
+    if(drafts.length)add(tray,'h3','Unsent drafts on this page')
+    for(const panel of drafts){
+      const input=panel.querySelector('textarea')
+      const item=add(tray,'button')
+      item.type='button'
+      targets.set(item,input)
+      add(item,'span',panel.querySelector('[data-recipient]').textContent)
+      add(item,'small','Continue writing')
+      item.onclick=()=>{
+        openPanel(panel)
+        if(panel.open&&!panel.closest('[hidden]')&&!input.disabled)focusItem(input)
+      }
+    }
     tray.scrollTop=scroll
     if(focused){
       const same=Array.from(tray.children).find(item=>targets.get(item)===focused)
@@ -124,6 +139,7 @@ export function unreadShortcut(main,button,reveal,feed){
   button.onkeydown=e=>{if(e.key==='Escape')expand(false)}
   tray.onkeydown=e=>{if(e.key==='Escape'){expand(false);button.focus()}}
   main.addEventListener('chat-count',refresh)
+  main.addEventListener('chat-draft',refresh)
   const observer=new MutationObserver(changes=>{
     if(changes.some(c=>[...c.addedNodes,...c.removedNodes].some(n=>
       n.matches?.('.private-chat')||n.querySelector?.('.private-chat'))))refresh()
@@ -145,7 +161,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   }
   function unreadCount(n,recent=0,adminCount=0){
     const breakdown=adminCount?(n-adminCount)+' from player · '+adminCount+' from other admins':''
-    label.textContent=title+(n?' · '+n+' new':'')
+    updateLabel(n)
     if(panel.dataset.unread===String(n)&&panel.dataset.recent===String(recent)&&panel.dataset.breakdown===breakdown)return
     panel.dataset.breakdown=breakdown
     panel.dataset.recent=String(recent)
@@ -192,6 +208,19 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
   const destination=add(field,'strong',title)
   destination.dataset.recipient=''
   const input=add(field,'textarea')
+  function updateLabel(n){
+    label.textContent=title+(n?' · '+n+' new':'')+(panel.dataset.draft?' · Draft':'')
+  }
+  function syncDraft(){
+    const draft=!stopped&&!input.disabled&&!!input.value.trim()
+    if(draft===!!panel.dataset.draft)return
+    if(draft)panel.dataset.draft='true'
+    else delete panel.dataset.draft
+    if(!stopped)updateLabel(Number(panel.dataset.unread))
+    panel.dispatchEvent(new Event('chat-draft',{bubbles:true}))
+  }
+  input.addEventListener('input',syncDraft)
+  input.addEventListener('draft-prepared',syncDraft)
   input.maxLength=500
   input.rows=2
   input.placeholder='Would Monday at 9pm suit?'
@@ -265,6 +294,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     refresh.hidden=true
     historyState(reason.startsWith('Conversation')?'failed':'closed',true)
     input.value=''
+    syncDraft()
     list.replaceChildren()
     input.disabled=send.disabled=true
     latest.hidden=retry.hidden=older.hidden=help.hidden=true
@@ -423,6 +453,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     try{messageBody(input.value)}catch(e){status.textContent=e.message;return}
     if(!input.dispatchEvent(new Event('chat-before-send',{bubbles:true,cancelable:true})))return
     send.disabled=input.disabled=true
+    syncDraft()
     status.textContent='Sending…'
     try{
       const notice=await store.send(input.value,id=>{
@@ -434,6 +465,7 @@ export function conversation(store,{title,uid,other,key,closes,welcomePlayer}){
     }finally{
       if(!stopped){
         input.disabled=false
+        syncDraft()
         updateConnection()
       }
     }

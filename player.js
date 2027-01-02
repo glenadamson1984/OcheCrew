@@ -418,6 +418,7 @@ if($('draftWelcomeChat'))$('draftWelcomeChat').onclick=()=>{
   if(!input.value.trim()||suggestedDrafts.has(input)){
     clearDraftWarning()
     input.value=text
+    input.dispatchEvent(new Event('draft-prepared'))
     if(!suggestedDrafts.has(input)){
       suggestedDrafts.add(input)
       input.addEventListener('input',()=>{
